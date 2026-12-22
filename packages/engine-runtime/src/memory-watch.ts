@@ -4,7 +4,7 @@
 // Resident memory is what is measured, never address space: Godot and Vulkan map far more than they
 // touch, so an address-space limit (ulimit -v) would fail a healthy engine.
 
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 
 import { z } from 'zod'
@@ -124,13 +124,14 @@ const membersEvery = 4
  * Measures the run whose leader is `leader`: its process group and every descendant, as a
  * scenario's copies lead groups of their own, each with its resident memory: on Linux from the
  * process folder `proc` (/proc), where a process the run starts counts from the next of every
- * fourth measure; elsewhere from ps.
+ * fourth measure; elsewhere, or with no such folder, from ps.
  * @param leader - The run's leader.
  * @param proc - The proc filesystem.
  * @returns What takes one measure: the run's processes and their memory.
  */
 export function runMeasurer(leader: number, proc = '/proc'): () => ProcessMemory[] {
-  if (process.platform !== 'linux') return () => runMembers(psProcesses(), leader)
+  if (process.platform !== 'linux' || !existsSync(proc))
+    return () => runMembers(psProcesses(), leader)
   let members: readonly ProcessEntry[] = []
   let measures = 0
   return () => {

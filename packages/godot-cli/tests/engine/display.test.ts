@@ -18,7 +18,7 @@ import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { vulkanDriver } from '../../src/engine/visuals.ts'
-import { withGnuRm } from '../support/fixtures.ts'
+import { likeLinux } from '../support/fixtures.ts'
 import { withLinuxDisplay } from '../support/linux-display.ts'
 
 const cleanup: string[] = []
@@ -144,7 +144,7 @@ function swaySession(serve: string): Record<string, string | undefined> {
   return { ...standIn(sway(serve), 'sway'), ...session }
 }
 
-withGnuRm(
+likeLinux(
   'display wayland draws on a headless sway in a runtime folder of its own, which no bus reaches, removed after',
   async () => {
     const env = swaySession('echo wayland-7\nexec sleep 30')
@@ -177,7 +177,7 @@ withGnuRm(
   },
 )
 
-withGnuRm(
+likeLinux(
   'a sway that exits before it is ready fails the run and leaves no runtime folder',
   async () => {
     const env = swaySession('exit 1')

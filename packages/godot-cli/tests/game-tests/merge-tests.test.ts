@@ -9,7 +9,7 @@ import { z } from 'zod'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { loggedEngine } from '../support/fake-engine.ts'
-import { inNamespace, useFixtures } from '../support/fixtures.ts'
+import { inIsolation, useFixtures } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -62,7 +62,7 @@ function withTests() {
 const reusedOf = (data: unknown) =>
   z.looseObject({ reused: z.string().optional() }).parse(data).reused
 
-inNamespace(
+inIsolation(
   "a second run on the commit returns the first's pass, naming its job, and plays nothing",
   async () => {
     const { engine, run } = withTests()
@@ -77,7 +77,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'a resource git ignores in the checkout is no part of the commit: a test that needs it fails',
   async () => {
     const { root, commitAll, run } = withTests()
@@ -98,7 +98,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'a checkout that no longer holds the commit is refused before an earlier pass is returned',
   async () => {
     const { root, engine, commit, commitAll, run } = withTests()

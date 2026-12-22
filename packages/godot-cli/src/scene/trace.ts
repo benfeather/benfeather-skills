@@ -88,7 +88,7 @@ define({
         .enum(renders)
         .default('headless')
         .describe(
-          "headless (the default), or drawn on a private Xvfb display: software or gpu. gpu takes the machine's GPU lease, waiting its turn for it; run under an extension operation, it needs that parent started with --mode gpu, or it fails GPU_NOT_INHERITED.",
+          "headless (the default), or drawn on a private Xvfb display: software or gpu (on macOS gpu alone, with no window). gpu takes the machine's GPU lease, waiting its turn for it; run under an extension operation, it needs that parent started with --mode gpu, or it fails GPU_NOT_INHERITED.",
         ),
       resolution,
       out: z

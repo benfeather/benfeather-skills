@@ -14,7 +14,7 @@ import {
   gitCommand,
 } from '../../src/setup/hook-commands.ts'
 import { hook } from '../../src/setup/hooks.ts'
-import { cliPath, fixture, packageRoot, withProcfs } from '../support/fixtures.ts'
+import { cliPath, fixture, packageRoot } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -158,33 +158,33 @@ async function around(root: string, command: string, between = () => {}) {
   return bashHook(root, 'bash-after', command)
 }
 
-withProcfs('a plain write beside the editor says to undo it', async () => {
+it('a plain write beside the editor says to undo it', async () => {
   const answer = await around(editorRepo(), 'python3 .tmp/edit.py')
   expect(answer?.decision).toBe('block')
   expect(answer?.reason).toContain('game/a.gd')
   expect(answer?.reason).toContain('undo the change')
 })
 
-withProcfs('a git merge says only to refresh, through editor refresh', async () => {
+it('a git merge says only to refresh, through editor refresh', async () => {
   const answer = await around(editorRepo(), 'git merge --ff-only worktree-agent-x')
   expect(answer?.reason).toContain('Git wrote them, so keep them')
   expect(answer?.reason).toContain('godot-cli editor refresh game/a.gd')
   expect(answer?.reason).not.toContain('undo')
 })
 
-withProcfs('a git pull after cd says only to refresh', async () => {
+it('a git pull after cd says only to refresh', async () => {
   expect((await around(editorRepo(), 'cd /x && git pull --rebase'))?.reason).toContain(
     'Git wrote them',
   )
 })
 
-withProcfs('a formatter says only to refresh', async () => {
+it('a formatter says only to refresh', async () => {
   const answer = await around(editorRepo(), 'godot-cli check scripts game/a.gd')
   expect(answer?.reason).toContain('A formatter wrote them')
   expect(answer?.reason).toContain('godot-cli editor refresh')
 })
 
-withProcfs('a git log is not a git write', async () => {
+it('a git log is not a git write', async () => {
   expect((await around(editorRepo(), 'git log -1 && python3 x.py'))?.reason).toContain(
     'undo the change',
   )
@@ -196,7 +196,7 @@ it('a bridge call passes', async () => {
   ).toBeNull()
 })
 
-withProcfs('a script that called the bridge itself passes, by the bridge stamp', async () => {
+it('a script that called the bridge itself passes, by the bridge stamp', async () => {
   const root = editorRepo()
   const stamp = join(root, '.tmp/godot-cli/hooks/editor-write')
   const answer = await around(root, 'bash .tmp/push.sh', () => {
@@ -207,7 +207,7 @@ withProcfs('a script that called the bridge itself passes, by the bridge stamp',
   expect(answer).toBeNull()
 })
 
-withProcfs('a bridge stamp older than the command does not pass', async () => {
+it('a bridge stamp older than the command does not pass', async () => {
   const root = editorRepo()
   const stamp = join(root, '.tmp/godot-cli/hooks/editor-write')
   mkdirSync(join(root, '.tmp/godot-cli/hooks'), { recursive: true })
@@ -234,26 +234,23 @@ it('a shell command without a tool use id, or with no before half, passes', asyn
   expect(await bashHook(root, 'bash-after', 'python3 .tmp/edit.py')).toBeNull()
 })
 
-withProcfs(
-  'a command run in another checkout, by a leading cd or git -C, is not blamed for this one',
-  async () => {
-    const root = editorRepo()
-    const other = fixture({ 'game/b.gd': 'extends Node\n' })
-    cleanup.push(other.close)
-    const worktree = other.ws.root
-    expect(await around(root, `cd ${worktree} && git commit -qm "A change"`)).toBeNull()
-    expect(await around(root, `cd '${worktree}/game'; bash .tmp/edit.sh`)).toBeNull()
-    expect(
-      await around(root, `git -C ${worktree} add game && git -C ${worktree} commit -qm x`),
-    ).toBeNull()
-    // A command that also runs here, or names this checkout, is still checked here.
-    expect(
-      (await around(root, `git -C ${worktree} add game && python3 .tmp/edit.py`))?.decision,
-    ).toBe('block')
-    expect((await around(root, `cd ${root}/game && python3 edit.py`))?.decision).toBe('block')
-    expect((await around(root, `ls ${worktree} && python3 .tmp/edit.py`))?.decision).toBe('block')
-  },
-)
+it('a command run in another checkout, by a leading cd or git -C, is not blamed for this one', async () => {
+  const root = editorRepo()
+  const other = fixture({ 'game/b.gd': 'extends Node\n' })
+  cleanup.push(other.close)
+  const worktree = other.ws.root
+  expect(await around(root, `cd ${worktree} && git commit -qm "A change"`)).toBeNull()
+  expect(await around(root, `cd '${worktree}/game'; bash .tmp/edit.sh`)).toBeNull()
+  expect(
+    await around(root, `git -C ${worktree} add game && git -C ${worktree} commit -qm x`),
+  ).toBeNull()
+  // A command that also runs here, or names this checkout, is still checked here.
+  expect(
+    (await around(root, `git -C ${worktree} add game && python3 .tmp/edit.py`))?.decision,
+  ).toBe('block')
+  expect((await around(root, `cd ${root}/game && python3 edit.py`))?.decision).toBe('block')
+  expect((await around(root, `ls ${worktree} && python3 .tmp/edit.py`))?.decision).toBe('block')
+})
 
 it('the command directory falls back to the session for what is not a plain cd or git -C', () => {
   const here = packageRoot
@@ -272,39 +269,29 @@ it('without an open editor nothing is flagged', async () => {
   expect(await around(f.ws.root, 'python3 .tmp/edit.py')).toBeNull()
 })
 
-withProcfs(
-  'the write guard refuses an editor-owned script beside an open editor, and only that',
-  async () => {
-    const root = editorRepo()
-    const guard = async (path: string) =>
-      JSON.stringify(
-        await hook('guard', { cwd: root, tool_input: { file_path: join(root, path) } }),
-      )
-    expect(await guard('game/a.gd')).toContain('"permissionDecision":"deny"')
-    expect(await guard('tests/a_test.gd')).toBe('null')
-    expect(await guard('docs/a.md')).toBe('null')
-    expect(await hook('guard', { cwd: root, tool_input: { file_path: '' } })).toBeNull()
-  },
-)
+it('the write guard refuses an editor-owned script beside an open editor, and only that', async () => {
+  const root = editorRepo()
+  const guard = async (path: string) =>
+    JSON.stringify(await hook('guard', { cwd: root, tool_input: { file_path: join(root, path) } }))
+  expect(await guard('game/a.gd')).toContain('"permissionDecision":"deny"')
+  expect(await guard('tests/a_test.gd')).toBe('null')
+  expect(await guard('docs/a.md')).toBe('null')
+  expect(await hook('guard', { cwd: root, tool_input: { file_path: '' } })).toBeNull()
+})
 
-withProcfs(
-  "a worktree's open editor owns that worktree's sources, and only that worktree's",
-  async () => {
-    const { main, worktree } = editorRepo(true)
-    const guard = async (root: string, path: string) =>
-      JSON.stringify(
-        await hook('guard', { cwd: root, tool_input: { file_path: join(root, path) } }),
-      )
-    expect(await guard(worktree, 'game/a.gd')).toContain('"permissionDecision":"deny"')
-    expect(await guard(worktree, 'game/a.tscn')).toContain('"permissionDecision":"deny"')
-    // The main checkout has no editor of its own open.
-    expect(await guard(main, 'game/a.gd')).toBe('null')
-    const answer = await around(worktree, 'python3 .tmp/edit.py')
-    expect(answer?.decision).toBe('block')
-    expect(answer?.reason).toContain('game/a.gd')
-    expect(await around(worktree, 'godot-cli mcp call --input .tmp/calls.json')).toBeNull()
-  },
-)
+it("a worktree's open editor owns that worktree's sources, and only that worktree's", async () => {
+  const { main, worktree } = editorRepo(true)
+  const guard = async (root: string, path: string) =>
+    JSON.stringify(await hook('guard', { cwd: root, tool_input: { file_path: join(root, path) } }))
+  expect(await guard(worktree, 'game/a.gd')).toContain('"permissionDecision":"deny"')
+  expect(await guard(worktree, 'game/a.tscn')).toContain('"permissionDecision":"deny"')
+  // The main checkout has no editor of its own open.
+  expect(await guard(main, 'game/a.gd')).toBe('null')
+  const answer = await around(worktree, 'python3 .tmp/edit.py')
+  expect(answer?.decision).toBe('block')
+  expect(answer?.reason).toContain('game/a.gd')
+  expect(await around(worktree, 'godot-cli mcp call --input .tmp/calls.json')).toBeNull()
+})
 
 it('the format hook sorts and formats a written JSON file, and skips what it does not format', async () => {
   const f = fixture({ 'a.json': '{"b": 1,   "a": 2}', 'game/a.gd': 'extends Node\n' })
@@ -362,15 +349,12 @@ it('the hook operation runs the hook its kind names on the input given', async (
   expect(guarded).toMatchObject({ ok: true, data: null })
 })
 
-withProcfs(
-  'a shell command whose after half carries no command is read as one with none',
-  async () => {
-    const root = editorRepo()
-    await bashHook(root, 'bash-before', 'python3 x.py')
-    writeFileSync(join(root, 'game/a.gd'), 'extends Node2D\n# Edit by a bare after half\n')
-    const later = new Date(Date.now() + 2000)
-    utimesSync(join(root, 'game/a.gd'), later, later)
-    const answer = await hook('bash-after', { cwd: root, tool_use_id: 'toolu_1' })
-    expect(answer).toMatchObject({ decision: 'block' })
-  },
-)
+it('a shell command whose after half carries no command is read as one with none', async () => {
+  const root = editorRepo()
+  await bashHook(root, 'bash-before', 'python3 x.py')
+  writeFileSync(join(root, 'game/a.gd'), 'extends Node2D\n# Edit by a bare after half\n')
+  const later = new Date(Date.now() + 2000)
+  utimesSync(join(root, 'game/a.gd'), later, later)
+  const answer = await hook('bash-after', { cwd: root, tool_use_id: 'toolu_1' })
+  expect(answer).toMatchObject({ decision: 'block' })
+})

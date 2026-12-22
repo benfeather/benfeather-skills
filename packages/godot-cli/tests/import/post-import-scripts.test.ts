@@ -11,7 +11,7 @@ import {
   postImportCheckout,
   postImportScript as script,
 } from '../support/post-import-fixture.ts'
-import { inNamespace } from '../support/fixtures.ts'
+import { inIsolation } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -37,7 +37,7 @@ it("a warm cache's import plan reimports the sources of a changed script, and no
   expect(scripts.map((change) => change.script)).toEqual([script])
 })
 
-inNamespace(
+inIsolation(
   'import reports the sources it reimported for a changed script, until the script changes again',
   async () => {
     const f = checkout()

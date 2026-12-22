@@ -8,7 +8,7 @@ import { importProject, ensureImportCache } from '../../src/engine/godot.ts'
 import { classCacheDrift, describeDrift, onlyRemoved } from '../../src/import/class-cache.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { cache, fakeEngine, fakeEditor } from '../support/fake-engine.ts'
-import { defined, fixture, inNamespace, withProcfs } from '../support/fixtures.ts'
+import { defined, fixture, inIsolation } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -87,7 +87,7 @@ it('a cache left with only deleted classes is what a rescan keeps and a restart 
   ).toBe('lacks New')
 })
 
-withProcfs('a stale class cache fails fast while an editor has the checkout open', async () => {
+it('a stale class cache fails fast while an editor has the checkout open', async () => {
   const f = setup({ 'a.gd': 'class_name HivePlanner\n' })
   // Any process whose command line reads as an editor on this checkout counts as one.
   cleanup.push(await fakeEditor(f.ws.root))
@@ -98,20 +98,17 @@ withProcfs('a stale class cache fails fast while an editor has the checkout open
   expect(String(error)).toContain('godot-cli editor refresh')
 })
 
-withProcfs(
-  'import with an editor open only checks that the editor imported every asset',
-  async () => {
-    const f = setup({ 'icon.png.import': 'dest_files=["res://.godot/imported/icon.ctex"]\n' })
-    cleanup.push(await fakeEditor(f.ws.root))
-    const ctx = { ws: f.ws, env: ownEnv(), signal: new AbortController().signal }
-    const error = await importProject(ctx).catch((e: unknown) => e)
-    expect(error).toMatchObject({ code: 'EDITOR_IMPORT_PENDING', details: ['icon.png.import'] })
-    f.write('.godot/imported/icon.ctex', '')
-    expect(await importProject(ctx)).toMatchObject({ skipped: true })
-  },
-)
+it('import with an editor open only checks that the editor imported every asset', async () => {
+  const f = setup({ 'icon.png.import': 'dest_files=["res://.godot/imported/icon.ctex"]\n' })
+  cleanup.push(await fakeEditor(f.ws.root))
+  const ctx = { ws: f.ws, env: ownEnv(), signal: new AbortController().signal }
+  const error = await importProject(ctx).catch((e: unknown) => e)
+  expect(error).toMatchObject({ code: 'EDITOR_IMPORT_PENDING', details: ['icon.png.import'] })
+  f.write('.godot/imported/icon.ctex', '')
+  expect(await importProject(ctx)).toMatchObject({ skipped: true })
+})
 
-inNamespace('a stale class cache is imported before the run and reported', async () => {
+inIsolation('a stale class cache is imported before the run and reported', async () => {
   const f = setup({ 'a.gd': 'class_name HivePlanner\n' })
   f.write('fresh_cache.cfg', cache([['HivePlanner', 'a.gd']]))
   const godot = fakeEngine(f.ws.root)
@@ -144,7 +141,7 @@ function withEngine(initial: Readonly<Record<string, string>>) {
   return f
 }
 
-inNamespace(
+inIsolation(
   'engine run fails on a script error Godot exits 0 after, unless errors are allowed',
   async () => {
     const f = withEngine({ 'script_error.gd': 'extends SceneTree\n' })
@@ -161,7 +158,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'engine run stops at a script error rather than wait out its timeout',
   async () => {
     const f = withEngine({ 'error_then_hang.gd': 'extends SceneTree\n' })
@@ -173,7 +170,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'engine run stops a run that finds no display, naming --headless as the way out',
   async () => {
     // The fake logs the failed display whatever its arguments; --headless keeps the test off Xvfb.
@@ -193,7 +190,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'engine run loads a -s script once the autoloads are up, so a class naming one compiles',
   async () => {
     const f = withEngine({ 'reads_autoload.gd': 'extends SceneTree\n' })
@@ -207,7 +204,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'engine run runs Godot on the checkout itself, so its saves change the checkout',
   async () => {
     const f = withEngine({

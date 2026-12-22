@@ -9,7 +9,7 @@ import { extensionPath } from '../../src/mcp-extension/mcp-extension.ts'
 import { addonVersion, releaseBase, serverVersion } from '../../src/mcp/addon.ts'
 import { editorProject } from '../support/editor-project.ts'
 import { type Fakes, humanEditor } from '../support/fakes.ts'
-import { packageRoot, withProcfs } from '../support/fixtures.ts'
+import { packageRoot } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
 const cleanup: (() => void)[] = []
@@ -151,41 +151,35 @@ it('mcp addon of a version with no release changes nothing', async () => {
   expect(read(root, `${addon}/plugin.cfg`)).toBe('version="1.1.0"\n')
 })
 
-withProcfs(
-  'mcp addon is refused while an editor has the main checkout open, even from a worktree',
-  async () => {
-    const { root, f } = project()
-    release(f, '1.2.0', { [`${addon}/plugin.cfg`]: 'version="1.2.0"\n' })
-    await humanEditor(f, root)
-    const wt = join(root, '.tmp/wt')
-    Bun.spawnSync(['git', 'worktree', 'add', '-q', '-b', 'side', wt], { cwd: root })
-    const result = await addonCall(wt, f)('1.2.0')
-    expect(result.error?.code).toBe('EDITOR_BUSY')
-    expect(read(root, `${addon}/plugin.cfg`)).toBe('version="1.1.0"\n')
-  },
-)
+it('mcp addon is refused while an editor has the main checkout open, even from a worktree', async () => {
+  const { root, f } = project()
+  release(f, '1.2.0', { [`${addon}/plugin.cfg`]: 'version="1.2.0"\n' })
+  await humanEditor(f, root)
+  const wt = join(root, '.tmp/wt')
+  Bun.spawnSync(['git', 'worktree', 'add', '-q', '-b', 'side', wt], { cwd: root })
+  const result = await addonCall(wt, f)('1.2.0')
+  expect(result.error?.code).toBe('EDITOR_BUSY')
+  expect(read(root, `${addon}/plugin.cfg`)).toBe('version="1.1.0"\n')
+})
 
-withProcfs(
-  'mcp addon --extension-only installs the extension alone, with an editor open, and no release',
-  async () => {
-    const { root, f } = project()
-    await humanEditor(f, root)
-    // No release is published, so any download would fail MCP_RELEASE_NOT_FOUND.
-    const result = await inProcess(
-      root,
-      'mcp addon',
-      { extensionOnly: true },
-      f.env({ GODOT_CLI_MCP_RELEASES: releaseServer(f) }),
-    )
-    expect(result.error).toBeNull()
-    expect(result.data).toHaveProperty(
-      'installed',
-      expect.arrayContaining([extensionPath]) as unknown,
-    )
-    expect(result.data).toHaveProperty('health.standing', 'current')
-    expect(read(root, `${addon}/plugin.cfg`)).toBe('version="1.1.0"\n')
-  },
-)
+it('mcp addon --extension-only installs the extension alone, with an editor open, and no release', async () => {
+  const { root, f } = project()
+  await humanEditor(f, root)
+  // No release is published, so any download would fail MCP_RELEASE_NOT_FOUND.
+  const result = await inProcess(
+    root,
+    'mcp addon',
+    { extensionOnly: true },
+    f.env({ GODOT_CLI_MCP_RELEASES: releaseServer(f) }),
+  )
+  expect(result.error).toBeNull()
+  expect(result.data).toHaveProperty(
+    'installed',
+    expect.arrayContaining([extensionPath]) as unknown,
+  )
+  expect(result.data).toHaveProperty('health.standing', 'current')
+  expect(read(root, `${addon}/plugin.cfg`)).toBe('version="1.1.0"\n')
+})
 
 it('mcp addon --extension-only refuses a version, which only the add-on release has', async () => {
   const { root, f } = project()

@@ -8,7 +8,7 @@ import { afterEach, expect, vi } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { cliPath, fixture, inNamespace } from '../support/fixtures.ts'
+import { cliPath, fixture, inIsolation } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -16,14 +16,15 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-inNamespace(
+inIsolation(
   'two engine runs inside a network run play at once from one checkout, on its network',
   async () => {
     const f = fixture({ 'project.godot': '[application]\n' })
     try {
       const seen = join(f.ws.root, '.tmp/networks')
       const engine = join(f.ws.root, '.tmp/meeting-godot')
-      const network = 'readlink /proc/self/ns/net'
+      // macOS has one network, which every run shares
+      const network = process.platform === 'linux' ? 'readlink /proc/self/ns/net' : 'echo loopback'
       // Each copy notes its network, then ends only once both have: runs in turn would never meet.
       writeFileSync(
         engine,

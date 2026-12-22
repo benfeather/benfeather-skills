@@ -1,17 +1,11 @@
 // An editor holds an engine slot and a drawn memory claim while it runs, like any engine.
 import { memoryPool, poolStatus } from '@benfeather-skills/engine-runtime'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'
 import { godotPool } from '../../src/core/engine-limits.ts'
 import { editorProject } from '../support/editor-project.ts'
-import { cli, procfs } from '../support/fakes.ts'
-import { linuxNote } from '../support/fixtures.ts'
-
-// The editor is found in /proc (fixtures.ts), so the file skips where there is none (macOS).
-beforeEach(({ skip }) => {
-  skip(!procfs, linuxNote('/proc, where godot-cli finds open editors'))
-})
+import { cli } from '../support/fakes.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

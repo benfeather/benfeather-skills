@@ -9,7 +9,7 @@ import { expect, it } from 'vitest'
 
 import { capWatch, printedVerdicts, runningTest } from '../../src/game-tests/cap.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { inNamespace, useFixtures } from '../support/fixtures.ts'
+import { inIsolation, useFixtures } from '../support/fixtures.ts'
 import { passedTests } from '../support/gut-run.ts'
 import { execute } from '../support/in-process.ts'
 
@@ -41,7 +41,7 @@ it("GUT's printed summaries give each file's tests run and passed, an inner clas
   expect(printedVerdicts(text)).toEqual(new Map([['tests/a_test.gd', { ran: 3, passed: 2 }]]))
 })
 
-inNamespace(
+inIsolation(
   'a test function past the profile tests.testBudget fails the run, named; quicker ones may sum past it',
   async () => {
     const f = setup({

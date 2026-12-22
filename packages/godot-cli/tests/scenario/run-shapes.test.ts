@@ -6,7 +6,7 @@ import { afterEach, expect, vi } from 'vitest'
 
 import { execute, z } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
-import { inNamespace, useFixtures } from '../support/fixtures.ts'
+import { inIsolation, useFixtures } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -71,7 +71,7 @@ const played = z.object({
   ),
 })
 
-inNamespace(
+inIsolation(
   'a run passes the seed it was given and its step, and says --no-shots lost its shots',
   async () => {
     const f = project({ memoryGB: 0 }, 'echo "args: $*"\necho "Scenario: 1 checks, 0 failures"')
@@ -89,7 +89,7 @@ inNamespace(
   },
 )
 
-inNamespace(
+inIsolation(
   'a run of a random seed names the seed it played, and a replay claims by its peak',
   async () => {
     const f = project(

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { ToolError } from '@benfeather-skills/engine-runtime'
 
-import type { Display, DisplayServer } from './display-server.ts'
+import type { DisplayServer } from './display-server.ts'
 import { makeRuntimeFolder, removeRuntimeFolder } from './runtime-folder.ts'
 import type { Environment, Render } from './visuals.ts'
 import { onPath } from '../core/on-path.ts'
@@ -93,13 +93,4 @@ export function swayServer(render: Exclude<Render, 'headless'>, env: Environment
       removeRuntimeFolder(runtime)
     },
   }
-}
-
-/**
- * The Godot arguments that open its window on `display`: Godot tries X11 first unless told.
- * @param display - The display.
- * @returns The Godot arguments that open its window on `display`.
- */
-export function displayDriverArgs(display: Display | undefined): string[] {
-  return display === 'wayland' ? ['--display-driver', 'wayland'] : []
 }

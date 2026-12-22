@@ -6,7 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import { bareLoad, parseBareLoad } from '../../src/checks/bare-load.ts'
 import { Job } from '../../src/core/jobs.ts'
-import { fixture, inNamespace } from '../support/fixtures.ts'
+import { fixture, inIsolation } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 import { instance } from '../support/shapes.ts'
 
@@ -75,7 +75,7 @@ function engineFixture(output: string, exitCode = 0) {
   return { f, ctx, args: () => readFileSync(join(f.ws.root, 'args.txt'), 'utf8') }
 }
 
-inNamespace(
+inIsolation(
   'bare-load loads the named scripts and passes on a clean tally, and with none skips',
   async () => {
     const { ctx, args } = engineFixture('2 scripts loaded bare.\n')
@@ -89,7 +89,7 @@ inNamespace(
     expect(await bareLoad(ctx, [])).toMatchObject({ skipped: true })
   },
 )
-inNamespace('bare-load fails naming the root error and the fix', async () => {
+inIsolation('bare-load fails naming the root error and the fix', async () => {
   const { ctx } = engineFixture(broken)
   const error = instance(
     ToolError,
@@ -102,7 +102,7 @@ inNamespace('bare-load fails naming the root error and the fix', async () => {
     errors: ['game/run/run.gd:12: Compile Error: Identifier not found: Lobby'],
   })
 })
-inNamespace('bare-load fails when the engine exits early with no tally', async () => {
+inIsolation('bare-load fails when the engine exits early with no tally', async () => {
   const { ctx } = engineFixture('Segmentation fault\n', 139)
   const error = instance(
     ToolError,
@@ -111,7 +111,7 @@ inNamespace('bare-load fails when the engine exits early with no tally', async (
   expect(error.code).toBe('BARE_LOAD_FAILED')
   expect(error.message).toContain('no compile error')
 })
-inNamespace(
+inIsolation(
   'check bare-load loads the .gd files named, as res:// paths too, after importing a stale cache',
   async () => {
     const { f, ctx, args } = engineFixture('1 scripts loaded bare.\n')

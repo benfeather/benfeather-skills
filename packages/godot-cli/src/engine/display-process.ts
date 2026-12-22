@@ -4,6 +4,7 @@ import type { Display } from './display-server.ts'
 import { withDisplay } from './private-display.ts'
 import type { Environment, Render } from './visuals.ts'
 
+export { displayArgs } from './private-display.ts'
 export type { Environment, Render } from './visuals.ts'
 
 const gpuFallback = /switching to OpenGL|^.*(?:Vulkan|OpenGL (?:API|ES)).*\bllvmpipe\b.*$/imu

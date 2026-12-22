@@ -9,7 +9,7 @@ import { z } from 'zod'
 
 import { Job } from '../../src/core/jobs.ts'
 import { importProject } from '../../src/engine/godot.ts'
-import { fixture, inNamespace } from '../support/fixtures.ts'
+import { fixture, inIsolation } from '../support/fixtures.ts'
 import { instance } from '../support/shapes.ts'
 
 // A message of the import's log, as its warnings list it.
@@ -79,7 +79,7 @@ exit ${exitCode}
   }
 }
 
-inNamespace(
+inIsolation(
   'an import whose Godot exits 0 but logs a script error fails naming the line and its file',
   async () => {
     const error = await importProject(importing(missingTextures + parseError)).then(
@@ -96,7 +96,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   "an import that logs only a model's missing textures passes, warning of them and the model",
   async () => {
     const result = z
@@ -111,7 +111,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'an import that logs only errors the project knows about passes, warning of each',
   async () => {
     const line = "ERROR: Object 'Player' already has member 'play'."
@@ -127,7 +127,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'an import whose Godot exits non-zero fails naming the exit, with the end of its output',
   async () => {
     const error = await importProject(importing('Godot crashed here.\n', 3)).then(
@@ -146,7 +146,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   "an import passes when a model's only engine errors are its missing textures and empty meshes",
   async () => {
     const result = z
@@ -160,7 +160,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   "under a staged gate, an import that fails drops the tree's cache, and a clean one keeps it",
   async () => {
     const dropped: boolean[] = []

@@ -5,7 +5,7 @@ import { afterEach, expect, vi } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { inNamespace, useFixtures } from '../support/fixtures.ts'
+import { inIsolation, useFixtures } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -28,7 +28,7 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-inNamespace('check types fails when its member check times out', async () => {
+inIsolation('check types fails when its member check times out', async () => {
   const f = setup({
     'project.godot': '[application]\n',
     'game/base.gd': 'class_name Base\nextends Node\n',

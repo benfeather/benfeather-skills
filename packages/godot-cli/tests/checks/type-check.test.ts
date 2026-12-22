@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { fixture, inNamespace } from '../support/fixtures.ts'
+import { fixture, inIsolation } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -33,7 +33,7 @@ function withEngine() {
   return f
 }
 
-inNamespace(
+inIsolation(
   'check types compiles the scripts and their subclasses, then fails unknown members',
   async () => {
     const f = withEngine()
@@ -50,7 +50,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace('check types fails a script that does not compile', async () => {
+inIsolation('check types fails a script that does not compile', async () => {
   const f = withEngine()
   f.write('compile_fail', '')
   const failed = await execute('check types', { files: ['game/child.gd'] }, f.ws.root)
@@ -61,7 +61,7 @@ inNamespace('check types fails a script that does not compile', async () => {
   expect(details.output).not.toContain('leaked at exit')
 })
 
-inNamespace(
+inIsolation(
   'check types compiles a draft in a folder the private project leaves out, by its own path',
   async () => {
     const f = withEngine()

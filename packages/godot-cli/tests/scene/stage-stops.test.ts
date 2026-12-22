@@ -4,7 +4,7 @@ import { afterEach, expect } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { inNamespace, restoreEnv, useFixtures } from '../support/fixtures.ts'
+import { inIsolation, restoreEnv, useFixtures } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -14,7 +14,7 @@ afterEach(() => {
   restoreEnv('GODOT', before)
 })
 
-inNamespace(
+inIsolation(
   "a scene command stops at its runner's first SCRIPT ERROR, naming it, as engine run does",
   async () => {
     const f = fixtures({ 'project.godot': '[application]\n', 'hangs_on_error.tres': '' })

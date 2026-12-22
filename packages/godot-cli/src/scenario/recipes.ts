@@ -139,6 +139,20 @@ export function lateJoinerRisk(recipe: RecipeView, peersFlag: string | undefined
 }
 
 /**
+ * A host that never logged its ready line: a start the machine's load starved, or a hung launch.
+ * @param pattern - The pattern.
+ * @param seconds - The seconds.
+ * @returns A host that never logged its ready line.
+ */
+export const hostNotReady = (pattern: string, seconds: number): ToolError =>
+  new ToolError(
+    'HOST_NOT_READY',
+    `The host didn't start within ${seconds} s: it never logged the ready line /${pattern}/, so its peers never started. A start this slow is the machine's load or a hung launch, not the scenario's budget: rerun it, or read host.log for where it hung.`,
+    null,
+    { retryable: true },
+  )
+
+/**
  * The failure of a run whose host never logged the recipe's late marker, and why it may not have.
  * @param recipe - The recipe.
  * @param peersFlag - The peers flag.

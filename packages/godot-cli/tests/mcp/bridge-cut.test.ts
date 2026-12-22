@@ -4,12 +4,11 @@
 import { writeFileSync } from 'node:fs'
 
 import { ToolError, type ProcessResult } from '@benfeather-skills/engine-runtime'
-import { afterEach, expect, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { editorProject } from '../support/editor-project.ts'
 import { humanEditor } from '../support/fakes.ts'
 import { inProcess } from '../support/in-process.ts'
-import { withProcfs } from '../support/fixtures.ts'
 
 /**
  * How the fake relay's process ends: killed before it reports, cancelled, out of memory, past its
@@ -66,7 +65,7 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-withProcfs.each<[ProcessEnd, string]>([
+it.each<[ProcessEnd, string]>([
   ['killed', 'wrote no report'],
   ['aborted', 'aborted'],
   ['over-memory', 'too much memory'],
@@ -86,7 +85,7 @@ withProcfs.each<[ProcessEnd, string]>([
   expect(result.error?.message).toContain(why)
 })
 
-withProcfs('a relay that reports a failure without saying why is MCP_TOOL_FAILED', async () => {
+it('a relay that reports a failure without saying why is MCP_TOOL_FAILED', async () => {
   end = 'unexplained'
   const { root, f } = editorProject((close) => {
     cleanup.push(close)

@@ -15,7 +15,7 @@ import { afterEach, expect } from 'vitest'
 import { z } from 'zod'
 
 import { fakes } from '../support/fakes.ts'
-import { inNamespace, useFixtures } from '../support/fixtures.ts'
+import { inIsolation, useFixtures } from '../support/fixtures.ts'
 import { ageSources, importBase, importFile, importedAssets } from '../support/import-fixture.ts'
 import { inProcess } from '../support/in-process.ts'
 
@@ -62,7 +62,7 @@ function worktrees() {
   }
 }
 
-inNamespace('setup revalidates a same-commit worktree cache on its first import', async () => {
+inIsolation('setup revalidates a same-commit worktree cache on its first import', async () => {
   const { donor, root, setup, importLog } = worktrees()
   expect(await setup()).toMatchObject({
     error: null,
@@ -85,7 +85,7 @@ inNamespace('setup revalidates a same-commit worktree cache on its first import'
 })
 
 // A seed's .md5 times are another checkout's, so they never stand in for a hash (#410).
-inNamespace(
+inIsolation(
   "setup reimports a seeded source changed before the seed's import, as the seed's times show nothing",
   async () => {
     const { donor, root, setup } = worktrees()
@@ -101,7 +101,7 @@ inNamespace(
   },
 )
 
-inNamespace('setup seeds an existing empty cache from a sibling worktree', async () => {
+inIsolation('setup seeds an existing empty cache from a sibling worktree', async () => {
   const { donor, root, setup } = worktrees()
   const sibling = join(donor.ws.state, 'sibling worktree')
   git(donor.ws.root, ['worktree', 'add', '--quiet', '--detach', sibling, 'HEAD'])
@@ -110,7 +110,7 @@ inNamespace('setup seeds an existing empty cache from a sibling worktree', async
   expect(await setup()).toMatchObject({ error: null, data: { import: { seededFrom: sibling } } })
 })
 
-inNamespace(
+inIsolation(
   'setup does a cold import when the complete cache is at a different commit',
   async () => {
     const { donor, root, setup } = worktrees()
@@ -123,7 +123,7 @@ inNamespace(
   },
 )
 
-inNamespace.each(['.godot/editor/filesystem_cache10', `${importBase(asset.source)}.scn`])(
+inIsolation.each(['.godot/editor/filesystem_cache10', `${importBase(asset.source)}.scn`])(
   'setup skips a donor cache missing %s',
   async (missing) => {
     const { donor, root, setup } = worktrees()
@@ -135,7 +135,7 @@ inNamespace.each(['.godot/editor/filesystem_cache10', `${importBase(asset.source
   },
 )
 
-inNamespace('setup keeps an existing non-empty .godot cache', async () => {
+inIsolation('setup keeps an existing non-empty .godot cache', async () => {
   const { root, setup } = worktrees()
   mkdirSync(join(root, '.godot'))
   const uid = join(root, '.godot/uid_cache.bin')
@@ -147,7 +147,7 @@ inNamespace('setup keeps an existing non-empty .godot cache', async () => {
   expect(existsSync(join(root, '.godot/editor/filesystem_cache10'))).toBe(false)
 })
 
-inNamespace(
+inIsolation(
   'worktree add revalidates a same-commit seed when the scratch cache is empty',
   async () => {
     const { donor, root, env } = worktrees()
@@ -161,7 +161,7 @@ inNamespace(
   },
 )
 
-inNamespace("setup does a cold import when it can't read the sibling's cache", async () => {
+inIsolation("setup does a cold import when it can't read the sibling's cache", async () => {
   const { donor, root, setup } = worktrees()
   const unreadable = join(donor.ws.root, '.godot/uid_cache.bin')
   chmodSync(unreadable, 0o000)

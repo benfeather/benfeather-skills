@@ -79,7 +79,9 @@ it('the first copy whose GPU falls back to software fails, and stops the others'
     PATH: `${bin}:${ownEnv()['PATH'] ?? ''}`,
     GODOT_CLI_VULKAN_GPU: join(bin, 'gpu.json'),
   }
-  const script = 'echo Hosting\necho "Vulkan 1.3 - Forward+ - Using Device: llvmpipe"\nsleep 30'
+  // Both copies play before either falls back, however slowly the host started.
+  const script =
+    'echo Hosting\nuntil [ -s client.log ]; do sleep 0.05; done\necho "Vulkan 1.3 - Forward+ - Using Device: llvmpipe"\nsleep 30'
   try {
     const w = { ...work(script, {}), render: 'gpu' as const }
     const { copies } = played.parse(await scenarioWorker(w, env, new AbortController().signal))

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect } from 'vitest'
 import { godotPool } from '../../src/core/engine-limits.ts'
 import { engine } from '../../src/core/environment.ts'
 import { holdSlots, rootContext } from '../support/admissions.ts'
-import { fixture, inNamespace, poll } from '../support/fixtures.ts'
+import { fixture, inIsolation, poll } from '../support/fixtures.ts'
 
 let project: ReturnType<typeof fixture>
 beforeEach(() => {
@@ -35,7 +35,7 @@ const take = (
   env?: Readonly<Record<string, string | undefined>>,
 ) => holdSlots(project.ws, slots, operation, env)
 
-inNamespace('an engine run queues for a slot, and its timeout starts once it has one', async () => {
+inIsolation('an engine run queues for a slot, and its timeout starts once it has one', async () => {
   const godot = join(project.ws.root, '.tmp/godot')
   project.write(
     '.tmp/godot',

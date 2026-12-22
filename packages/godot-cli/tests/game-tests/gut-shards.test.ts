@@ -8,7 +8,7 @@ import { z } from 'zod'
 
 import { holdSlots } from '../support/admissions.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
+import { defined, inIsolation, useFixtures } from '../support/fixtures.ts'
 import { caseNames, mergeFailure, passedTests } from '../support/gut-run.ts'
 import { execute } from '../support/in-process.ts'
 
@@ -77,7 +77,7 @@ function wideRun(count: number, shards: number, extra: Readonly<Record<string, s
   return f
 }
 
-inNamespace(
+inIsolation(
   'splits a wide run into shards played at once and merges them into one result',
   async () => {
     const f = wideRun(24, 2)
@@ -108,7 +108,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'a hang in one shard fails the run naming the shard, and the other shard keeps its verdicts',
   async () => {
     const f = wideRun(21, 2, { 'tests/hang_test.gd': 'extends GutTest\n' })
@@ -125,7 +125,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'a run inside an engine slot it inherits plays in one process, not shards sharing the grant',
   async () => {
     const f = wideRun(24, 2)
@@ -145,7 +145,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'gives each shard a scratch folder of its own, so sibling shards may write the same name',
   async () => {
     const f = wideRun(20, 2, {
@@ -199,7 +199,7 @@ function gatesReached(root: string, count: number): Promise<string[]> {
   )
 }
 
-inNamespace(
+inIsolation(
   'a shard the busy machine never starts fails the run as the machine, with its siblings’ verdicts',
   async () => {
     // Each shard plays 9 files, then a gated one. With one slot free, the first shard to start
@@ -252,7 +252,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'a wide run whose every shard is refused its launch fails as the launch did',
   async () => {
     const f = wideRun(24, 2)
@@ -273,7 +273,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'a wide run of one test function passes its name to every shard',
   async () => {
     const files = Object.fromEntries(

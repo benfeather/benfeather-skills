@@ -1,18 +1,31 @@
 // A pinned project's sources where reflinks can't serve (the fallback to links), and its
 // submodules, which it takes only as their gitlinks pin them.
-import { chmodSync, existsSync, mkdtempSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
+import type * as Fs from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readlinkSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { git } from '@benfeather-skills/engine-runtime'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
 import { pinnedEnv } from '../../src/core/pinned-sources.ts'
 import { engineProject } from '../../src/engine/godot.ts'
 import { fillPinned, pinnedSources } from '../../src/engine/pinned-project.ts'
-import { onLinux, useFixtures } from '../support/fixtures.ts'
+import { useFixtures } from '../support/fixtures.ts'
 
 const setup = useFixtures()
+beforeAll(() => {
+  mkdirSync(elsewhere, { recursive: true })
+})
 const made: string[] = []
 afterEach(() => {
   for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
@@ -20,7 +33,17 @@ afterEach(() => {
 
 /** A folder on a filesystem with no reflinks, which a reflink from the checkout can't reach. */
 const shm = '/dev/shm'
-const withShm = onLinux(existsSync(shm), shm)
+const elsewhere = existsSync(shm) ? shm : join(tmpdir(), 'no-reflinks')
+// A machine with no such filesystem (macOS) has reflinks into that folder refused as one refuses them
+vi.mock('node:fs', async (load) => {
+  const own = await load<typeof Fs>()
+  const copyFileSync: typeof own.copyFileSync = (from, to, mode) => {
+    if (String(to).includes('no-reflinks') && mode === own.constants.COPYFILE_FICLONE_FORCE)
+      throw Object.assign(new Error('no reflinks'), { code: 'ENOTSUP' })
+    own.copyFileSync(from, to, mode)
+  }
+  return { ...own, default: { ...own, copyFileSync }, copyFileSync }
+})
 
 const committed = () =>
   setup({
@@ -29,27 +52,24 @@ const committed = () =>
     'game/deep/b.gd': 'extends Node\n',
   })
 
-withShm(
-  'where the filesystem has no reflinks, sources are links to the checkout, warned of once',
-  () => {
-    const f = committed()
-    const project = mkdtempSync(join(shm, 'pinned-'))
-    made.push(project)
-    const warnings: string[] = []
-    const tree = git(f.ws.root, ['rev-parse', 'HEAD^{tree}'])
-    fillPinned(project, { checkout: f.ws.root, env: pinnedEnv(tree) }, (message) => {
-      warnings.push(message)
-    })
-    expect(readlinkSync(join(project, 'game/deep/b.gd'))).toBe(join(f.ws.root, 'game/deep/b.gd'))
-    expect(readlinkSync(join(project, 'game/a.gd'))).toBe(join(f.ws.root, 'game/a.gd'))
-    expect(warnings).toHaveLength(1)
-    expect(warnings[0]).toMatch(/can't reflink them \((?:EXDEV|ENOTSUP|EOPNOTSUPP)\)/u)
-  },
-)
-
-withShm("a job's private project that can't reflink the checkout warns of it on stderr", () => {
+it('where the filesystem has no reflinks, sources are links to the checkout, warned of once', () => {
   const f = committed()
-  const state = mkdtempSync(join(shm, 'state-'))
+  const project = mkdtempSync(join(elsewhere, 'pinned-'))
+  made.push(project)
+  const warnings: string[] = []
+  const tree = git(f.ws.root, ['rev-parse', 'HEAD^{tree}'])
+  fillPinned(project, { checkout: f.ws.root, env: pinnedEnv(tree) }, (message) => {
+    warnings.push(message)
+  })
+  expect(readlinkSync(join(project, 'game/deep/b.gd'))).toBe(join(f.ws.root, 'game/deep/b.gd'))
+  expect(readlinkSync(join(project, 'game/a.gd'))).toBe(join(f.ws.root, 'game/a.gd'))
+  expect(warnings).toHaveLength(1)
+  expect(warnings[0]).toMatch(/can't reflink them \((?:EXDEV|ENOTSUP|EOPNOTSUPP)\)/u)
+})
+
+it("a job's private project that can't reflink the checkout warns of it on stderr", () => {
+  const f = committed()
+  const state = mkdtempSync(join(elsewhere, 'state-'))
   made.push(state)
   const written: string[] = []
   const stderr = vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {

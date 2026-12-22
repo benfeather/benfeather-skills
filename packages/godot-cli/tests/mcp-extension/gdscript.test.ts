@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { execute } from '../../src/core/operations.ts'
 import { serverVersion } from '../../src/mcp/addon.ts'
 import { loadOperations } from '../../src/registry.ts'
-import { isolation, onLinux, packageRoot, useFixtures } from '../support/fixtures.ts'
+import { drawing, drawnRender, onLinux, packageRoot, useFixtures } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -16,12 +16,12 @@ const gd = join(packageRoot, 'gd')
 // The toolkit's own value readers, copied from the release matching the pinned MCP server, so
 // resource_write's tests fit values through the real coerce and declared-type fitter.
 const toolkit = join(packageRoot, 'tests', 'fixtures', 'godot-mcp-toolkit')
-// The real engine runs these, so they skip where no Godot or Xvfb is on PATH. They draw with
-// software Vulkan: headless, the rendering server answers null for every shader uniform's default,
+// The real engine runs these, so they skip where no Godot is on PATH or nothing can draw. They
+// draw: headless, the rendering server answers null for every shader uniform's default,
 // so a ShaderMaterial pins nothing and its tests would prove nothing.
 const missing = [
-  ...(isolation ? [] : ['a network namespace']),
-  ...[ownEnv()['GODOT'] ?? 'godot', 'Xvfb'].filter((tool) => Bun.which(tool) === null),
+  ...(drawing ? [] : ["Xvfb or a Mac's desktop session, off the network"]),
+  ...[ownEnv()['GODOT'] ?? 'godot'].filter((tool) => Bun.which(tool) === null),
 ]
 const withEngine = onLinux(missing.length === 0, missing.join(', '))
 // The dev shell, where CI's engine-tests job runs, gives them Godot, Xvfb and lavapipe, and CI
@@ -71,7 +71,7 @@ withEngine("the extension bundle's GDScript tests pass on the real engine", asyn
     'engine run',
     // The toolkit's readers load a Resource path to check it, so a missing one logs Godot's own
     // errors; the run allows those and the test holds them to the paths the tests leave missing.
-    { forward, grep: '^(TEST |ERROR|SCRIPT ERROR)', render: 'software', allowErrors: true },
+    { forward, grep: '^(TEST |ERROR|SCRIPT ERROR)', render: drawnRender, allowErrors: true },
     f.ws.root,
   )
   // A failed run's error names its first error lines; a passing one's lines are the tests'.

@@ -7,12 +7,12 @@ import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { drawnProject, setEnv } from '../support/drawn-project.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { inNamespace } from '../support/fixtures.ts'
+import { inIsolation } from '../support/fixtures.ts'
 import { heldGrant } from '../support/held-grant.ts'
 
 await loadOperations()
 
-inNamespace(
+inIsolation(
   'an engine run on the GPU takes one slot of the GPU lease, and a timed one takes all of it',
   async () => {
     const f = drawnProject()
@@ -34,7 +34,7 @@ inNamespace(
   },
 )
 
-inNamespace(
+inIsolation(
   'network run on the GPU takes one slot of the GPU lease, and a timed one takes all of it',
   async () => {
     const f = drawnProject()

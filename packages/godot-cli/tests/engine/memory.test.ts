@@ -20,7 +20,7 @@ import { z } from 'zod'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { defined, fixture, inNamespace } from '../support/fixtures.ts'
+import { defined, fixture, inIsolation } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -63,7 +63,7 @@ function realFloor(): void {
 
 const forward = (script: string) => ['--headless', '--path', '.', '-s', `res://${script}`]
 
-inNamespace(
+inIsolation(
   'an engine run that grows past engine.memoryGB is stopped and fails MEMORY_LIMIT naming it',
   async () => {
     const f = withEngine('1')
@@ -78,7 +78,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'an engine run that stays under engine.memoryGB passes',
   async () => {
     const f = withEngine('0.25')

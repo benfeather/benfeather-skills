@@ -3,9 +3,8 @@ import type { ProcessResult } from '@benfeather-skills/engine-runtime'
 import { holderName, withTurn } from '../core/engine-admission.ts'
 import { engine, type EngineOptions } from '../core/environment.ts'
 import type { Context } from '../core/operations.ts'
-import { type Render, runOnDisplay } from './display-process.ts'
+import { displayArgs, type Render, runOnDisplay } from './display-process.ts'
 import type { Display } from './display-server.ts'
-import { displayDriverArgs } from './wayland-display.ts'
 
 /** Godot on `args`, drawn as the turn's render asks, in `options.env` (the turn's, added to). */
 export type DrawEngine = (
@@ -31,7 +30,7 @@ export type Drawing = Readonly<{
  * all of it when `timed`, the checkout lease set down while it waits; GPU_NOT_INHERITED where
  * waiting would hold what the GPU's holder may wait on. The action gets the context as the turn
  * left it, whose env holds the grant, and `draw`, which runs Godot headless or on a private display
- * started for it, on that display's driver. Whatever the action reads from the tree (the import
+ * started for it (displayArgs). Whatever the action reads from the tree (the import
  * cache, a project snapshot), it reads after the wait, on the tree it took back.
  * @param ctx - The operation's context.
  * @param drawing - The drawing.
@@ -45,13 +44,16 @@ export function withEngineTurn<T>(
 ): Promise<T> {
   const { render, display, timed } = drawing
   const turn = { operation: holderName(ctx, 'engine run'), render, timed }
-  const driver = render === 'headless' ? [] : displayDriverArgs(display)
   return withTurn(ctx, turn, (now) =>
     action(now, (args, options) =>
       runOnDisplay(
         { render, display, env: options.env, signal: ctx.signal, failPattern: options.failPattern },
         (drawn, failOn) =>
-          engine(now, [...driver, ...args], { ...options, env: { ...drawn }, ...failOn }),
+          engine(now, [...displayArgs(args, display), ...args], {
+            ...options,
+            env: { ...drawn },
+            ...failOn,
+          }),
       ),
     ),
   )

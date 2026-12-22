@@ -1,6 +1,8 @@
 import { realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { workspace } from '../../src/core/context.ts'
+import { godotDataEnvironment, godotDataRoot } from '../../src/core/godot-data.ts'
 import { fakes, stopEditors, type Fakes } from './fakes.ts'
 import { fixture } from './fixtures.ts'
 
@@ -48,3 +50,11 @@ export function editorWorktree(
   })
   return realpathSync(wt)
 }
+
+/**
+ * The registry folder in a worktree editor's private Godot data, a link to the machine's.
+ * @param root - The worktree.
+ * @returns The folder.
+ */
+export const editorRegistry = (root: string): string =>
+  join(godotDataRoot(godotDataEnvironment(workspace(root))), 'godot-mcp-toolkit')

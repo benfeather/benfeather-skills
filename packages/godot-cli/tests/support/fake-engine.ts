@@ -2,6 +2,8 @@ import { spawn } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { processTable } from '../../src/core/process-table.ts'
+
 /**
  * A global class cache listing each [class, path].
  * @param classes - The classes.
@@ -220,9 +222,9 @@ export async function fakeEditor(root: string): Promise<() => void> {
     stdio: 'ignore',
   })
   // Until the shell execs, the child's command line is still this process's own.
-  const cmdline = `/proc/${String(editor.pid)}/cmdline`
+  const open = () => processTable()?.find(({ pid }) => pid === editor.pid)
   // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-  while (!readFileSync(cmdline, 'utf8').includes('--editor')) await Bun.sleep(1)
+  while (open()?.command.includes('--editor') !== true) await Bun.sleep(1)
   return () => {
     editor.kill('SIGKILL')
   }

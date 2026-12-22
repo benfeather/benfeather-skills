@@ -8,13 +8,13 @@ import { jobRequest } from '../../src/jobs/start.ts'
 import { scenarioReuse } from '../../src/scenario/reuse.ts'
 import { scenariosToPlay } from '../../src/scenario/run-selection.ts'
 import { changedPair, sinceInput } from '../support/changed-pair.ts'
-import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
+import { defined, inIsolation, useFixtures } from '../support/fixtures.ts'
 import { execute, inProcess } from '../support/in-process.ts'
 import { plansOf } from '../support/shapes.ts'
 
 const setup = useFixtures()
 
-inNamespace(
+inIsolation(
   'an earlier pass of one pick leaves --since picking the same checks for the same reasons, and the failure names the pass it reused',
   async () => {
     const { f, base, env, ctx, id } = changedPair(setup)

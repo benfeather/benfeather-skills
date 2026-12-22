@@ -1,12 +1,14 @@
-// Finding a checkout's open editors: from /proc on Linux, from the toolkit's registry elsewhere.
+// Finding a checkout's open editors: from the machine's processes, or from the toolkit's registry
+// where those can't be read.
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { checkoutEditors, displayOf, editorPids } from '../../src/core/editors.ts'
-import { fixture, poll, scratch, withProcfs } from '../support/fixtures.ts'
+import { processTable } from '../../src/core/process-table.ts'
+import { fixture, poll, scratch } from '../support/fixtures.ts'
 import { onPlatform } from '../support/platform.ts'
 
 const cleanup: (() => void)[] = []
@@ -33,34 +35,68 @@ function checkout() {
  */
 const ended = (): number => Bun.spawnSync(['true']).pid
 
-withProcfs(
-  'finds an editor started in the checkout with no project named, by its folder',
-  async () => {
-    const ws = checkout()
-    // It never forks, since a child has its command line and folder until it execs: it waits on
-    // a builtin read of the pipe the test holds, and has no $BASH_ENV to source.
-    const editor = spawn('sh', ['-c', 'read -r _', 'godot', '--editor'], {
-      argv0: 'godot',
-      cwd: ws.root,
-      env: {},
-      stdio: ['pipe', 'ignore', 'ignore'],
-    })
-    cleanup.push(() => {
-      editor.kill('SIGKILL')
-    })
-    await poll(() => checkoutEditors(ws.root).length > 0)
-    expect(checkoutEditors(ws.root)).toEqual([editor.pid])
-    expect(editorPids(ws)).toEqual([editor.pid])
-    // Off Linux no /proc is read: only the registry names editors.
-    expect(await onPlatform('darwin', () => checkoutEditors(ws.root))).toEqual([])
-  },
-)
+it('finds an editor started in the checkout with no project named, by its folder', async () => {
+  const ws = checkout()
+  // It never forks, since a child has its command line and folder until it execs: it waits on
+  // a builtin read of the pipe the test holds, and has no $BASH_ENV to source.
+  const editor = spawn('sh', ['-c', 'read -r _', 'godot', '--editor'], {
+    argv0: 'godot',
+    cwd: ws.root,
+    env: {},
+    stdio: ['pipe', 'ignore', 'ignore'],
+  })
+  cleanup.push(() => {
+    editor.kill('SIGKILL')
+  })
+  await poll(() => checkoutEditors(ws.root).length > 0)
+  expect(checkoutEditors(ws.root)).toEqual([editor.pid])
+  expect(editorPids(ws)).toEqual([editor.pid])
+})
+
+it('on macOS a headless editor counts as open, but an import that quits does not', async () => {
+  const ws = checkout()
+  const command = ['godot', '--headless', '--editor', '--path', ws.root]
+  const folder = () => ws.root
+  const gone = () => {
+    throw new Error('ended')
+  }
+  vi.resetModules()
+  vi.doMock('../../src/core/process-table.ts', () => ({
+    processTable: () => [
+      { pid: 1, command, folder },
+      { pid: 2, command: [...command, '--quit'], folder },
+      { pid: 3, command, folder: gone },
+      { pid: 4, command: ['godot', '--path', ws.root], folder },
+      { pid: 5, command: [], folder },
+    ],
+  }))
+  const { checkoutEditors: listed } = await import('../../src/core/editors.ts')
+  vi.doUnmock('../../src/core/process-table.ts')
+  expect(await onPlatform('darwin', () => listed(ws.root, true))).toEqual([1])
+  expect(await onPlatform('linux', () => listed(ws.root, true))).toEqual([])
+  expect(await onPlatform('linux', () => listed(ws.root))).toEqual([1, 2])
+})
+
+it('reads each process of a /proc, but one that ended as it was read', async () => {
+  const proc = mkdtempSync(join(scratch, 'proc-'))
+  cleanup.push(() => {
+    rmSync(proc, { recursive: true, force: true })
+  })
+  for (const name of ['7', '8', 'self']) mkdirSync(join(proc, name))
+  writeFileSync(join(proc, '7/cmdline'), 'godot\0--editor\0')
+  symlinkSync(proc, join(proc, '7/cwd'))
+  const table = await onPlatform('linux', () => processTable(proc))
+  expect(table?.map(({ pid, command }) => ({ pid, command }))).toEqual([
+    { pid: 7, command: ['godot', '--editor'] },
+  ])
+  expect(table?.[0]?.folder()).toBe(realpathSync(proc))
+})
 
 it('finds no editor for a checkout that is gone', () => {
   expect(checkoutEditors(join(scratch, 'no-such-checkout'))).toEqual([])
 })
 
-it("off Linux, a checkout's editors are the registry's live entries for it", async () => {
+it("where processes can't be read, a checkout's editors are the registry's live entries for it", async () => {
   const ws = checkout()
   const home = mkdtempSync(join(scratch, 'home-'))
   cleanup.push(() => {
@@ -78,7 +114,23 @@ it("off Linux, a checkout's editors are the registry's live entries for it", asy
   entry('unbound.json', { pid: process.pid, port: 0 })
   entry('other.json', { _key: join(ws.root, 'other').toLowerCase(), pid: process.pid, port: 6012 })
   writeFileSync(join(entries, 'torn.json'), '{')
-  expect(await onPlatform('darwin', () => editorPids(ws))).toEqual([process.pid])
+  vi.resetModules()
+  vi.doMock('../../src/core/process-table.ts', () => ({ processTable: () => null }))
+  const blind = await import('../../src/core/editors.ts')
+  vi.doUnmock('../../src/core/process-table.ts')
+  expect(await onPlatform('darwin', () => blind.editorPids(ws))).toEqual([process.pid])
+  expect(blind.checkoutEditors(ws.root)).toEqual([])
+  expect(blind.editorLspPort(ws.root)).toBeNull()
+})
+
+it('gives the display variables a process started with, and no other', () => {
+  const proc = mkdtempSync(join(scratch, 'proc-'))
+  cleanup.push(() => {
+    rmSync(proc, { recursive: true, force: true })
+  })
+  mkdirSync(join(proc, '7'))
+  writeFileSync(join(proc, '7/environ'), 'DISPLAY=:1\0HOME=/home/me\0XAUTHORITY=/a=b\0')
+  expect(displayOf(7, proc)).toEqual({ DISPLAY: ':1', XAUTHORITY: '/a=b' })
 })
 
 it('a process that has ended gives no display', () => {

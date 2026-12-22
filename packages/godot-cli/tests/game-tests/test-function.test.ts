@@ -7,7 +7,7 @@ import { parseArguments } from '../../src/core/command.ts'
 import { execute, operations } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { loggedEngine } from '../support/fake-engine.ts'
-import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
+import { defined, inIsolation, useFixtures } from '../support/fixtures.ts'
 import { caseNames } from '../support/gut-run.ts'
 
 await loadOperations()
@@ -42,7 +42,7 @@ it('--test is a flag of test, before its --', () => {
   expect(input).toMatchObject({ names: ['fine'], test: 'test_one' })
 })
 
-inNamespace(
+inIsolation(
   'runs the matching function of the files that declare one, passing its name to GUT',
   async () => {
     const { f, gutRuns } = withTests()
@@ -56,7 +56,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'runs a file whose matching function is inherited from a base script',
   async () => {
     const { f, gutRuns } = withTests()
@@ -70,7 +70,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'a name no function of the files matches fails before any run, naming the functions there are',
   async () => {
     const { f, gutRuns } = withTests()
@@ -83,7 +83,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   "a failed function's replay names it",
   async () => {
     const { f } = withTests()

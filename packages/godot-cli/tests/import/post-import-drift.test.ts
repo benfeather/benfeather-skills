@@ -7,7 +7,7 @@ import { afterEach, expect, it } from 'vitest'
 import { ensureImportCache } from '../../src/engine/godot.ts'
 import { importReadiness } from '../../src/import/state.ts'
 import { fakeEditor } from '../support/fake-engine.ts'
-import { inNamespace, withProcfs } from '../support/fixtures.ts'
+import { inIsolation } from '../support/fixtures.ts'
 import {
   importContext as contextOf,
   postImportCheckout,
@@ -38,25 +38,22 @@ it("doctor's imports name a changed post-import script, with its sources among t
   )
 })
 
-withProcfs(
-  'with an editor open, STALE_IMPORTS names a changed post-import script and the headless import that clears it',
-  async () => {
-    const f = checkout()
-    cleanup.push(await fakeEditor(f.ws.root))
-    const ctx = { ws: f.ws, env: ownEnv(), signal: new AbortController().signal }
-    const error = await ensureImportCache(ctx).catch((e: unknown) => e)
-    expect(error).toMatchObject({ code: 'STALE_IMPORTS' })
-    expect(String(error)).toContain(script)
-    expect(String(error)).toContain('godot-cli import')
-    // Nothing records the script while the editor is open, so the retry still finds them stale.
-    expect(await ensureImportCache(ctx).catch((e: unknown) => e)).toMatchObject({
-      code: 'STALE_IMPORTS',
-      details: { assets: expect.arrayContaining(['walk.fbx', 'art/idle.fbx']) as unknown },
-    })
-  },
-)
+it('with an editor open, STALE_IMPORTS names a changed post-import script and the headless import that clears it', async () => {
+  const f = checkout()
+  cleanup.push(await fakeEditor(f.ws.root))
+  const ctx = { ws: f.ws, env: ownEnv(), signal: new AbortController().signal }
+  const error = await ensureImportCache(ctx).catch((e: unknown) => e)
+  expect(error).toMatchObject({ code: 'STALE_IMPORTS' })
+  expect(String(error)).toContain(script)
+  expect(String(error)).toContain('godot-cli import')
+  // Nothing records the script while the editor is open, so the retry still finds them stale.
+  expect(await ensureImportCache(ctx).catch((e: unknown) => e)).toMatchObject({
+    code: 'STALE_IMPORTS',
+    details: { assets: expect.arrayContaining(['walk.fbx', 'art/idle.fbx']) as unknown },
+  })
+})
 
-inNamespace(
+inIsolation(
   'a run imports the sources of a changed post-import script first, though no asset is stale',
   async () => {
     const f = checkout()

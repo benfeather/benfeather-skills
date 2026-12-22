@@ -69,9 +69,11 @@ it('counts a process the run starts on Linux from the next look, at every fourth
   expect(counts).toEqual([2, 2, 2, 2, 3])
 })
 
-it('measures a run from ps elsewhere', async () => {
-  const members = await onPlatform('darwin', () => runMemory(process.pid))
-  expect(members.map((entry) => entry.pid)).toContain(process.pid)
+it('measures a run from ps elsewhere, and on a Linux with no process folder', async () => {
+  const elsewhere = await onPlatform('darwin', () => runMemory(process.pid))
+  const bare = await onPlatform('linux', () => runMemory(process.pid, '/nonexistent'))
+  for (const members of [elsewhere, bare])
+    expect(members.map((entry) => entry.pid)).toContain(process.pid)
 })
 
 const limit = {

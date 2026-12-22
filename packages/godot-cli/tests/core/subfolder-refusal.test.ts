@@ -8,7 +8,7 @@ import { git } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { fakes } from '../support/fakes.ts'
-import { inNamespace, inSubfolder, projectFolderName, useFixtures } from '../support/fixtures.ts'
+import { inIsolation, inSubfolder, projectFolderName, useFixtures } from '../support/fixtures.ts'
 import { ageSources, importBase, importFile, importedAssets } from '../support/import-fixture.ts'
 import { inProcess } from '../support/in-process.ts'
 
@@ -56,7 +56,7 @@ it('verify --staged refuses a subfolder project before setting any edit aside', 
   expect(readFileSync(join(project, 'notes.md'), 'utf8')).toBe('unstaged\n')
 })
 
-inNamespace(
+inIsolation(
   'setup of a subfolder project installs no hooks, saying why, and still imports',
   async () => {
     const { f, project, env } = subfolderProject()
@@ -72,7 +72,7 @@ inNamespace(
   },
 )
 
-inNamespace(
+inIsolation(
   "a subfolder project's import is never seeded from another checkout's complete cache",
   async () => {
     const asset = { source: 'model.glb', ext: 'scn', bytes: 'model', cached: 'model' }

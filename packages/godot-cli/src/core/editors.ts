@@ -6,6 +6,7 @@ import { z } from 'zod'
 
 import { godotArgs, type GodotArgs } from './godot-args.ts'
 import { godotDataRoot } from './godot-data.ts'
+import { processTable } from './process-table.ts'
 
 // Finds this checkout's Godot editors however they were started: from the toolkit, a shell, a
 // desktop launcher or the project manager. A command line names its project by --path, by a
@@ -14,7 +15,8 @@ import { godotDataRoot } from './godot-data.ts'
 
 function real(path: string): string | null {
   try {
-    return realpathSync(path)
+    // The native one gives a path in the case the disk has it, which macOS's lookups ignore.
+    return realpathSync.native(path)
   } catch {
     return null
   }
@@ -25,47 +27,57 @@ function projectOf(args: GodotArgs, cwd: string): string | null {
   return real(isAbsolute(given) ? given : resolve(cwd, given))
 }
 
+/**
+ * Whether a headless editor is one somebody works in rather than an import: on macOS, which has no
+ * private display, a worktree's editor is headless, and only an import is told to quit.
+ * @param args - The editor's arguments.
+ * @returns Whether it is.
+ */
+const staysOpen = (args: GodotArgs): boolean =>
+  process.platform === 'darwin' && !args.own.some((word) => word.startsWith('--quit'))
+
 // A Godot editor's command line, parsed; null for another program's. A windowed search skips one
-// started --headless.
+// started --headless, unless it stays open.
 function editorArgs(cmdline: readonly string[], windowed: boolean): GodotArgs | null {
   const program = cmdline[0]?.split('/').at(-1)?.toLowerCase() ?? ''
   if (!program.startsWith('godot')) return null
   const args = godotArgs(cmdline.slice(1))
-  return args.mode.kind === 'editor' && !(windowed && args.headless) ? args : null
+  if (args.mode.kind !== 'editor') return null
+  return windowed && args.headless && !staysOpen(args) ? null : args
 }
 
 /**
- * Each Godot editor process (Linux /proc) whose project is this checkout's root, parsed.
+ * Each Godot editor process whose project is this checkout's root, parsed; null where the machine's
+ * processes can't be read.
  * @param root - The root folder.
  * @param windowed - Whether windowed.
- * @returns Each Godot editor process.
+ * @returns Each Godot editor process, or null.
  */
-function editorsOn(root: string, windowed: boolean): { pid: number; args: GodotArgs }[] {
+function editorsOn(root: string, windowed: boolean): { pid: number; args: GodotArgs }[] | null {
   const want = real(root)
-  if (want === null || process.platform !== 'linux') return []
-  return readdirSync('/proc')
-    .filter((entry) => /^\d+$/u.test(entry))
-    .flatMap((name) => {
+  if (want === null) return []
+  return (
+    processTable()?.flatMap(({ pid, command, folder }) => {
+      const args = editorArgs(command, windowed)
+      if (args === null) return []
       try {
-        const cmdline = readFileSync(`/proc/${name}/cmdline`, 'utf8').split('\0').filter(Boolean)
-        const args = editorArgs(cmdline, windowed)
-        const own = args !== null && projectOf(args, realpathSync(`/proc/${name}/cwd`)) === want
-        return own ? [{ pid: Number(name), args }] : []
+        return projectOf(args, folder()) === want ? [{ pid, args }] : []
       } catch {
-        // Processes end while /proc is being scanned.
+        // It ended after the table was read.
         return []
       }
-    })
+    }) ?? null
+  )
 }
 
 /**
- * The pid of each Godot editor process (Linux /proc) whose project is this checkout's root.
+ * The pid of each Godot editor process whose project is this checkout's root.
  * @param root - The root folder.
  * @param windowed - Whether windowed.
  * @returns The pid of each Godot editor process.
  */
 export function checkoutEditors(root: string, windowed = false): number[] {
-  return editorsOn(root, windowed).map((editor) => editor.pid)
+  return editorsOn(root, windowed)?.map((editor) => editor.pid) ?? []
 }
 
 /**
@@ -77,7 +89,7 @@ export function checkoutEditors(root: string, windowed = false): number[] {
  */
 export function editorLspPort(root: string): number | null {
   return (
-    editorsOn(root, true).find((editor) => editor.args.lspPort !== undefined)?.args.lspPort ?? null
+    editorsOn(root, true)?.find((editor) => editor.args.lspPort !== undefined)?.args.lspPort ?? null
   )
 }
 
@@ -93,12 +105,13 @@ const displayKeys: ReadonlySet<string> = new Set([
 /**
  * The display variables a running process was started with, so its replacement opens there.
  * @param pid - The process ID.
+ * @param proc - Where Linux's /proc is; macOS, whose editors share one display, has none.
  * @returns The display variables a running process was started with, so its replacement opens
  *   there.
  */
-export function displayOf(pid: number): Record<string, string> {
+export function displayOf(pid: number, proc = '/proc'): Record<string, string> {
   try {
-    const entries = readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0')
+    const entries = readFileSync(`${proc}/${pid}/environ`, 'utf8').split('\0')
     return Object.fromEntries(
       entries
         .map((entry): [string, string] => [
@@ -113,18 +126,14 @@ export function displayOf(pid: number): Record<string, string> {
 }
 
 /**
- * The pids of the checkout's open editors: its registry's, and on Linux the processes found.
+ * The pids of the checkout's open editors: the processes found, or its registry's where the
+ * machine's processes can't be read.
  * @param ws - The checkout.
  * @param windowed - Whether windowed.
  * @returns The pids of the checkout's open editors.
  */
-export function editorPids(ws: Workspace, windowed = false): number[] {
-  if (process.platform !== 'linux') {
-    // Registry is the portable source; Linux additionally detects an editor with a lost registry.
-    return registryEditors(ws).map((entry) => entry.pid)
-  }
-  return checkoutEditors(ws.root, windowed)
-}
+export const editorPids = (ws: Workspace, windowed = false): number[] =>
+  (editorsOn(ws.root, windowed) ?? registryEditors(ws)).map((editor) => editor.pid)
 
 /**
  * The key the godot-mcp-toolkit registry files a checkout under: its path, lowercased on macOS,

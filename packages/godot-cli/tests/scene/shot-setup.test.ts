@@ -5,7 +5,7 @@ import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { fakes } from '../support/fakes.ts'
-import { inNamespace, useFixtures } from '../support/fixtures.ts'
+import { drawnRender, inIsolation, useFixtures } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
 const fixture = useFixtures()
@@ -43,7 +43,7 @@ writeFileSync(path, 'fake png')
 writeFileSync(job.result, JSON.stringify({ ok: true, shots: [{ label: 'current', path }] }))
 `
 
-inNamespace.each([
+inIsolation.each([
   ['resource', () => `res://${setup}`],
   ['absolute', (root: string) => join(root, setup)],
 ] as const)(
@@ -67,6 +67,7 @@ inNamespace.each([
         {
           scene: 'tiny.tscn',
           setup: setupPath(f.ws.root),
+          render: drawnRender,
         },
         display.env({ GODOT: engine }),
       )
@@ -120,7 +121,7 @@ async function shoot(
     return await inProcess(
       f.ws.root,
       'scene shot',
-      { scene: 'tiny.tscn', ...input },
+      { scene: 'tiny.tscn', render: drawnRender, ...input },
       display.env({ GODOT: engine, ...extra }),
     )
   } finally {
@@ -128,7 +129,7 @@ async function shoot(
   }
 }
 
-inNamespace('scene shot takes a setup from anywhere in the project, or the job store', async () => {
+inIsolation('scene shot takes a setup from anywhere in the project, or the job store', async () => {
   for (const script of ['setup.gd', '.tmp/godot-cli/scratch/setup.gd']) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
     const result = await shoot({ setup: script })
@@ -136,12 +137,12 @@ inNamespace('scene shot takes a setup from anywhere in the project, or the job s
   }
 })
 
-inNamespace('scene shot names a setup script that is not there', async () => {
+inIsolation('scene shot names a setup script that is not there', async () => {
   const result = await shoot({ setup: 'missing.gd' })
   expect(result.error?.code).toBe('FILE_NOT_FOUND')
 })
 
-inNamespace.each([
+inIsolation.each([
   ['a result that is not JSON', '{', 'not JSON'],
   ['no shots', '{"ok":true,"shots":[]}', 'saved no shots'],
   ['shots godot-cli cannot read', '{"ok":true,"shots":[{"label":3}]}', "can't read"],
@@ -150,7 +151,7 @@ inNamespace.each([
   expect(result.error?.message).toContain(said)
 })
 
-inNamespace('scene shot reports a shot the runner could not take, beside the rest', async () => {
+inIsolation('scene shot reports a shot the runner could not take, beside the rest', async () => {
   const written = '{"ok":false,"error":"","shots":[{"label":"current","error":"no camera"}]}'
   const result = await shoot({}, { FAKE_SHOT_RESULT: written })
   expect(result.data).toMatchObject({ shots: ['current: ERROR no camera'] })

@@ -9,7 +9,7 @@ import { z } from 'zod'
 
 import { loadOperations } from '../../src/registry.ts'
 import { godotRendered } from '../../src/scenario/godot-rendered.ts'
-import { inNamespace } from '../support/fixtures.ts'
+import { inIsolation } from '../support/fixtures.ts'
 import { soloCheckout } from '../support/gpu-runs.ts'
 import { heldGrant } from '../support/held-grant.ts'
 
@@ -22,7 +22,7 @@ it("--headless among Godot's own --godot-args makes the run headless; after Godo
   expect(godotRendered(scripts)).toEqual(scripts)
 })
 
-inNamespace(
+inIsolation(
   'a drawn recipe played with --godot-args --headless plays without the GPU and is recorded headless (#235)',
   async () => {
     const { execute } = await import('../../src/core/operations.ts')

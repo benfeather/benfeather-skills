@@ -14,7 +14,7 @@ import {
   postImportCheckout,
   postImportScript as script,
 } from '../support/post-import-fixture.ts'
-import { inNamespace } from '../support/fixtures.ts'
+import { inIsolation } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -44,7 +44,7 @@ function engineThat(f: Readonly<ReturnType<typeof checkout>>, ctx: Context, line
   return { ...ctx, env: { ...ctx.env, GODOT: engine } }
 }
 
-inNamespace(
+inIsolation(
   'an import records the script as planned, so an edit made while it runs stays pending',
   async () => {
     const f = checkout()
@@ -57,7 +57,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'an import that leaves a source invalid keeps its script pending, and says so',
   async () => {
     const f = checkout()
@@ -73,7 +73,7 @@ inNamespace(
 const scriptReturning = (body: string) =>
   `@tool\nextends EditorScenePostImport\n\n\nfunc _post_import(scene: Node) -> Object:\n${body}`
 
-inNamespace(
+inIsolation(
   'an import whose post-import script returns null keeps the script pending, though Godot marks the import valid',
   async () => {
     const f = checkout()
@@ -87,7 +87,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'an import whose post-import script throws fails, and keeps the script pending',
   async () => {
     const f = checkout()
@@ -100,7 +100,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'an import that never reaches one source of a script keeps the script pending',
   async () => {
     const f = checkout()
@@ -113,7 +113,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'a rewritten .md5 with no import destinations leaves the post-import script pending',
   async () => {
     const f = checkout()

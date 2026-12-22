@@ -7,7 +7,7 @@ import { afterEach, expect } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { fixture, inNamespace, restoreEnv } from '../support/fixtures.ts'
+import { fixture, inIsolation, restoreEnv } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -49,7 +49,7 @@ function alive(pid: number): boolean {
   }
 }
 
-inNamespace(
+inIsolation(
   "engine run stops a -s script that doesn't compile at once, failing on its compile error",
   async () => {
     const timeout = 20
@@ -61,7 +61,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'engine run ends a script that floods its output at its timeout, with its children',
   async () => {
     const timeout = 1

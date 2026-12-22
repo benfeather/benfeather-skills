@@ -12,7 +12,8 @@
 set -euo pipefail
 
 land=$(realpath "$(dirname "$0")/land.sh")
-tmp=$(mktemp -d)
+# By its real path: macOS's /var/folders is a link, which a script's own $PWD resolves
+tmp=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin"
 # The checks come from $GH_CI: check-runs<n>.json on the nth read, else check-runs.json, and

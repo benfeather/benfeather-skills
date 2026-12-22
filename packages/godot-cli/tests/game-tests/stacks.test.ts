@@ -108,12 +108,21 @@ const hung = () =>
     { '102/exe': '/usr/bin/sh' },
   )
 
+/**
+ * captureStacks as on Linux, whose /proc each test stands in for.
+ * @param pgid - The hung process group.
+ * @param sources - Where its processes are read from.
+ * @returns The group's stacks, as text.
+ */
+const stacksOn: typeof captureStacks = (pgid, sources) =>
+  onPlatform('linux', () => captureStacks(pgid, sources))
+
 it("describes each process of a hung group from /proc, leader first, with gdb's stacks", async () => {
   const gdb = binWith(
     ['gdb'],
     '#!/bin/sh\necho "[New LWP 7]"\necho "warning: Could not load shared library"\necho "#0 main () at $4"\n',
   )
-  const stacks = await captureStacks(100, { env: { PATH: gdb }, root: '', proc: hung() })
+  const stacks = await stacksOn(100, { env: { PATH: gdb }, root: '', proc: hung() })
   const lines = stacks.split('\n')
   expect(lines).toContain('--- process 100: godot --headless')
   expect(lines).toContain('  100 godot state=S wchan=futex_wait_queue')
@@ -128,18 +137,18 @@ it("describes each process of a hung group from /proc, leader first, with gdb's 
 })
 
 it('says when there is no gdb, when it ran out of time, and when it would not start', async () => {
-  const none = await captureStacks(100, { env: { PATH: bin() }, root: '', proc: hung() })
+  const none = await stacksOn(100, { env: { PATH: bin() }, root: '', proc: hung() })
   expect(none).toContain('(no gdb on PATH')
   const slow = binWith(['gdb'], `#!/bin/sh\n${Bun.which('sleep')} 5\n`)
   const timed = { env: { PATH: slow }, root: '', proc: hung(), gdbLimitMs: 50 }
-  expect(await captureStacks(100, timed)).toContain('(gdb timed out after 0.05 s)')
+  expect(await stacksOn(100, timed)).toContain('(gdb timed out after 0.05 s)')
   const broken = binWith(['gdb'], '#!/nonexistent/sh\n')
-  expect(await captureStacks(100, { env: { PATH: broken }, root: '' })).toContain('(gdb failed: ')
+  expect(await stacksOn(100, { env: { PATH: broken }, root: '' })).toContain('(gdb failed: ')
 })
 
 it('reads a group it cannot list as its leader alone, gone', async () => {
   const missing = join(tmpdir(), 'stacks-no-proc')
-  const stacks = await captureStacks(100, { env: { PATH: bin() }, root: '', proc: missing })
+  const stacks = await stacksOn(100, { env: { PATH: bin() }, root: '', proc: missing })
   expect(stacks).toContain('--- process 100: ?\nThreads:\n  (gone)')
 })
 

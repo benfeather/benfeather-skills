@@ -5,11 +5,11 @@ import { expect, vi } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
-import { fixture, inNamespace } from '../support/fixtures.ts'
+import { fixture, inIsolation } from '../support/fixtures.ts'
 
 await loadOperations()
 
-inNamespace.each([
+inIsolation.each([
   {
     names: ['look', 'aim'],
     out: { out: '.tmp/shots' },

@@ -10,7 +10,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
 import { importProject } from '../../src/engine/godot.ts'
-import { fixture, inNamespace } from '../support/fixtures.ts'
+import { fixture, inIsolation } from '../support/fixtures.ts'
 import { execute, inProcess } from '../support/in-process.ts'
 import { cleanup as mergeCleanup, commit, gateRuns, merge, repos } from '../support/merge-repos.ts'
 
@@ -156,7 +156,7 @@ function importContext(extra: Readonly<Record<string, string>> = {}) {
   }
 }
 
-inNamespace(
+inIsolation(
   'an import puts back the .import files an earlier failed import invalidated',
   async () => {
     const { f, ctx } = importContext()
@@ -167,7 +167,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'a failed import leaves no .import file it invalidated behind',
   async () => {
     const { f, ctx } = importContext({ FAKE_INVALIDATE: '1' })

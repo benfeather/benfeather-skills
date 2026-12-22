@@ -29,7 +29,7 @@ const installs: Readonly<Record<string, Install>> = {
   magick: { darwin: ['brew install imagemagick'], linux: aptOrNix('imagemagick', 'imagemagick') },
   gdformat: gdtoolkit,
   gdlint: gdtoolkit,
-  // The X and Wayland servers a Linux engine run draws on; macOS draws on its own display
+  // The X and Wayland servers a Linux engine run draws on; macOS draws with no window
   Xvfb: { linux: aptOrNix('xvfb', 'xvfb') },
   sway: { linux: aptOrNix('sway', 'sway-unwrapped') },
 }

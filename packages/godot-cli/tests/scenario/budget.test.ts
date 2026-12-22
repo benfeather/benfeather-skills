@@ -10,7 +10,7 @@ import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
-import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
+import { defined, inIsolation, useFixtures } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -95,7 +95,7 @@ it("the profile's scenarios.checkBudget and shotBudget set the budgets", async (
   ).toBeUndefined()
 })
 
-inNamespace(
+inIsolation(
   'a check stopped at its budget fails, saying to play it faster or mark it a sweep',
   async () => {
     const f = budgeted({ checkBudget: 1 })

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { afterEach, expect } from 'vitest'
 
 import { loggedEngine } from '../../support/fake-engine.ts'
-import { inNamespace } from '../../support/fixtures.ts'
+import { inIsolation } from '../../support/fixtures.ts'
 import { cleanup, commit, land, merge } from '../../support/merge-repos.ts'
 import { testJob, testsOf, withTests } from '../../support/merge-gut.ts'
 import { textOf } from '../../support/text-of.ts'
@@ -15,7 +15,7 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-inNamespace(
+inIsolation(
   'a rerun on the same merged tree returns the pass its tests gave, in one GUT run, naming its job',
   async () => {
     const { r, env, gutRuns } = withTests()
@@ -38,7 +38,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   "a whole-run cap or an engine from the worktree's own .env is another verdict, so the tests run again",
   async () => {
     const { r, env, gutRuns } = withTests()
@@ -68,7 +68,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   "the worktree's .env outranks the merge's environment; its keys are in the pass's key, a session's variables aren't",
   async () => {
     const { r, env, gutRuns } = withTests()
@@ -101,7 +101,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'a target that moved since a pass makes another merged tree, whose tests run again',
   async () => {
     const { r, env, gutRuns } = withTests()
@@ -116,7 +116,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'files a GUT run leaves behind stop the merge, and keep no pass for a rerun to return',
   async () => {
     const { r, env, gutRuns } = withTests()

@@ -46,11 +46,17 @@ export function mountsUnder(folder: string, mountinfo: string): string[] {
 }
 
 /**
- * The process's own mount table: a Wayland display, and so its runtime folder, is Linux's alone.
- * @returns The process's own mount table.
+ * The process's own mount table, empty where it can't be read: nothing is unmounted then, and
+ * removal still crosses no mount.
+ * @param path - Where it is.
+ * @returns The table.
  */
-function readMountTable(): string {
-  return readFileSync('/proc/self/mountinfo', 'utf8')
+export function readMountTable(path = '/proc/self/mountinfo'): string {
+  try {
+    return readFileSync(path, 'utf8')
+  } catch {
+    return ''
+  }
 }
 
 /**

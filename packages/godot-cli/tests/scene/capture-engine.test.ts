@@ -1,4 +1,4 @@
-// scene views and scene walk on the real engine, drawn in software: a floor with a hole in it, shot
+// scene views and scene walk on the real engine, drawn: a floor with a hole in it, shot
 // from two views through a setup hook, and walked past the hole. The dev shell, where CI's
 // engine-tests job runs, gives the engine, Xvfb, ImageMagick and ffmpeg.
 import { existsSync, readFileSync } from 'node:fs'
@@ -9,7 +9,7 @@ import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
-import { useFixtures, withXvfb } from '../support/fixtures.ts'
+import { drawnRender, useFixtures, withDrawing } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -87,19 +87,25 @@ const project = () =>
     }),
   })
 
-withXvfb(
+withDrawing(
   'scene views shoots each view through the hook, and pairs it with a before shot',
   async () => {
     const f = project()
     const first = await execute(
       'scene views',
-      { views: 'views.json', resolution: '320x180', out: '.tmp/a' },
+      { views: 'views.json', resolution: '320x180', render: drawnRender, out: '.tmp/a' },
       f.ws.root,
     )
     expect(first.error).toBeNull()
     const second = await execute(
       'scene views',
-      { views: 'views.json', resolution: '320x180', out: '.tmp/b', before: '.tmp/a' },
+      {
+        views: 'views.json',
+        resolution: '320x180',
+        render: drawnRender,
+        out: '.tmp/b',
+        before: '.tmp/a',
+      },
       f.ws.root,
     )
     expect(second.error).toBeNull()
@@ -114,13 +120,13 @@ withXvfb(
   240_000,
 )
 
-withXvfb(
+withDrawing(
   'scene walk records every frame, maps each to its pose, and flags the hole it passes',
   async () => {
     const f = project()
     const result = await execute(
       'scene walk',
-      { path: 'walk.json', resolution: '320x180', fps: 10, out: '.tmp/walk' },
+      { path: 'walk.json', resolution: '320x180', render: drawnRender, fps: 10, out: '.tmp/walk' },
       f.ws.root,
     )
     expect(result.error).toBeNull()
@@ -148,13 +154,20 @@ withXvfb(
   240_000,
 )
 
-withXvfb(
+withDrawing(
   'scene walk drawn once over a sound floor reports one run and no flags',
   async () => {
     const f = project()
     const result = await execute(
       'scene walk',
-      { path: 'floor.json', resolution: '320x180', fps: 10, every: 5, repeat: false },
+      {
+        path: 'floor.json',
+        resolution: '320x180',
+        render: drawnRender,
+        fps: 10,
+        every: 5,
+        repeat: false,
+      },
       f.ws.root,
     )
     expect(result.error).toBeNull()

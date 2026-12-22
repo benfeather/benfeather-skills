@@ -3,9 +3,14 @@ import { join } from 'node:path'
 import { ToolError, run, waitForLog, type ProcessResult } from '@benfeather-skills/engine-runtime'
 
 import type { ProjectConfig } from '../core/config.ts'
-import { runOnDisplay, type Environment, type Render } from '../engine/display-process.ts'
+import {
+  displayArgs,
+  runOnDisplay,
+  type Environment,
+  type Render,
+} from '../engine/display-process.ts'
 import { compileErrors } from '../engine/godot.ts'
-import { lateMarkerMissed, type RecipeView } from './recipes.ts'
+import { hostNotReady, lateMarkerMissed, type RecipeView } from './recipes.ts'
 import type { Stall } from './stall.ts'
 import { analyzeCopy, endStops, type CopyReport, type ProcessView } from './verdict.ts'
 import { copyFrames, type VideoWork } from './video.ts'
@@ -116,11 +121,13 @@ export function copyRender(
 export function copyCommand(work: ScenarioWork, executable: string, role = 'host'): string[] {
   const { network, recipe } = work
   const peersFlag = network.peersFlag ?? ''
+  const mode = copyRender(work, role) === 'headless' ? ['--headless'] : ['--audio-driver', 'Dummy']
   return [
     executable,
     '--log-file',
     join(work.directory, `${role}.godot.log`),
-    ...(copyRender(work, role) === 'headless' ? ['--headless'] : ['--audio-driver', 'Dummy']),
+    ...displayArgs([...mode, ...work.godotArgs]),
+    ...mode,
     ...work.godotArgs,
     ...copyFrames(work.video, role, work.stepFps),
     '--path',
@@ -138,20 +145,6 @@ export function copyCommand(work: ScenarioWork, executable: string, role = 'host
     ...copyArgs(work, role),
   ]
 }
-
-/**
- * A host that never logged its ready line: a start the machine's load starved, or a hung launch.
- * @param pattern - The pattern.
- * @param seconds - The seconds.
- * @returns A host that never logged its ready line.
- */
-const notReady = (pattern: string, seconds: number): ToolError =>
-  new ToolError(
-    'HOST_NOT_READY',
-    `The host didn't start within ${seconds} s: it never logged the ready line /${pattern}/, so its peers never started. A start this slow is the machine's load or a hung launch, not the scenario's budget: rerun it, or read host.log for where it hung.`,
-    null,
-    { retryable: true },
-  )
 
 /** The copies of one run: each starts on its cue, and the first to fail stops the others. */
 class CopyGroup {
@@ -193,7 +186,7 @@ class CopyGroup {
     const host = this.start('host')
     if (!work.recipe.alone) {
       const ready = work.network.hostReadyPattern
-      await this.waitForHost(host, ready, work.startup, () => notReady(ready, work.startup))
+      await this.waitForHost(host, ready, work.startup, () => hostNotReady(ready, work.startup))
       this.deadline = Date.now() + work.timeout * 1000
       for (let i = 1; i <= work.recipe.early; i++) this.start(`early${i}`)
       const late = work.recipe.late ?? ''

@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { fixture, inNamespace, restoreEnv } from '../support/fixtures.ts'
+import { fixture, inIsolation, restoreEnv } from '../support/fixtures.ts'
 import { heldGrant } from '../support/held-grant.ts'
 
 await loadOperations()
@@ -28,7 +28,7 @@ it('seed sweep needs a script, given or configured, and one that exists', async 
   ).toBe('FILE_NOT_FOUND')
 })
 
-inNamespace(
+inIsolation(
   "seed sweep stops a shard at its script's error and fails, naming the error and its line",
   async () => {
     const f = fixture({
@@ -65,7 +65,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'seed sweep fails a shard that exits 0 having reported none of its seeds',
   async () => {
     const f = fixture({
@@ -90,7 +90,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   "seed sweep's result says when a shard's claim took the machine's whole engine memory budget (#213)",
   async () => {
     const f = fixture({
@@ -111,7 +111,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'network run --mode gpu holds the GPU lease and its Godot slot for its command, whose admission names both',
   async () => {
     const f = fixture()

@@ -16,7 +16,7 @@ import {
   staleImports,
 } from '../../src/import/state.ts'
 import { cache, fakeEditor, fakeEngine } from '../support/fake-engine.ts'
-import { fixture, inNamespace, withProcfs } from '../support/fixtures.ts'
+import { fixture, inIsolation } from '../support/fixtures.ts'
 import {
   ageSources,
   importBase,
@@ -205,7 +205,7 @@ it('doctor names what readies a checkout: setup for LFS pointers, import for sta
   expect(nextStep(pointers)).toContain('godot-cli setup')
 })
 
-withProcfs('stale assets fail fast, naming them, while an editor owns the cache', async () => {
+it('stale assets fail fast, naming them, while an editor owns the cache', async () => {
   const f = checkoutImporting(hornet)
   f.write('hornet.glb', 'hornet v2')
   cleanup.push(await fakeEditor(f.ws.root))
@@ -234,7 +234,7 @@ function runContext(ws: Workspace) {
   }
 }
 
-inNamespace('stale assets are imported before the run and reported', async () => {
+inIsolation('stale assets are imported before the run and reported', async () => {
   const f = checkoutReimporting(hornet, 'hornet v2')
   const ctx = runContext(f.ws)
   expect(await ensureImportCache(ctx)).toEqual({ imported: true, assets: ['hornet.glb'] })
@@ -243,7 +243,7 @@ inNamespace('stale assets are imported before the run and reported', async () =>
   expect(await ensureImportCache(ctx)).toBeNull()
 })
 
-inNamespace('an asset the import leaves stale is reported unresolved', async () => {
+inIsolation('an asset the import leaves stale is reported unresolved', async () => {
   const f = checkoutImporting(hornet)
   f.write('hornet.glb', 'hornet v2')
   f.write('fresh_cache.cfg', cache([]))

@@ -8,7 +8,7 @@ import { displayPlan } from '../../src/engine/run-plan.ts'
 import type { Render } from '../../src/engine/visuals.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { drawnProject, setEnv } from '../support/drawn-project.ts'
-import { inNamespace } from '../support/fixtures.ts'
+import { inIsolation, likeLinux } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -50,7 +50,7 @@ it('engine run is headless unless render or render run gives it a display', () =
   expect(drawn(undefined, { ...marked, DISPLAY: ':0' }).godot.headless).toBe(true)
 })
 
-inNamespace(
+inIsolation(
   "engine run runs headless by default, even with the desktop's display in its environment",
   async () => {
     const f = drawnProject()
@@ -60,7 +60,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+likeLinux(
   "engine run's software render draws on a private Xvfb display, never the desktop's",
   async () => {
     const f = drawnProject()
@@ -74,7 +74,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+likeLinux(
   "engine run inside render run draws on render run's display",
   async () => {
     const f = drawnProject()
@@ -96,7 +96,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+likeLinux(
   "engine run's display wayland draws on a private Wayland display, Godot on its Wayland driver",
   async () => {
     const f = drawnProject()
@@ -134,7 +134,7 @@ it('an explicit GPU render stops at a software fallback and reports the renderer
   expect(result.error?.message).toContain(line)
 })
 
-inNamespace('a software render draws with the software driver it asked for', async () => {
+likeLinux('a software render draws with the software driver it asked for', async () => {
   const f = drawnProject()
   const software = await execute(
     'render run',

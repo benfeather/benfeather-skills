@@ -7,7 +7,7 @@ import { z } from 'zod'
 
 import { execute, operations } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
-import { useFixtures, withGodot, withXvfb } from '../support/fixtures.ts'
+import { drawnRender, useFixtures, withGodot, withDrawing } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -95,13 +95,13 @@ withGodot(
   120_000,
 )
 
-withXvfb(
+withDrawing(
   'scene movie records the scene drawn into a video and a strip of its frames',
   async () => {
     const f = project()
     const result = await execute(
       'scene movie',
-      { scene: 'main.tscn', seconds: 0.5, fps: 10, strip: '0:0.3' },
+      { scene: 'main.tscn', seconds: 0.5, fps: 10, strip: '0:0.3', render: drawnRender },
       f.ws.root,
     )
     expect(result.error).toBeNull()
@@ -117,11 +117,15 @@ withXvfb(
   180_000,
 )
 
-withXvfb(
+withDrawing(
   'scene shot tiles its shots into a sheet when asked',
   async () => {
     const f = project()
-    const result = await execute('scene shot', { scene: 'main.tscn', sheet: true }, f.ws.root)
+    const result = await execute(
+      'scene shot',
+      { scene: 'main.tscn', sheet: true, render: drawnRender },
+      f.ws.root,
+    )
     expect(result.error).toBeNull()
     expect(
       existsSync(z.looseObject({ sheet: z.string().optional() }).parse(result.data).sheet ?? ''),

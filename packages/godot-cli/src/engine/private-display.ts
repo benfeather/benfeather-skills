@@ -4,6 +4,7 @@ import { basename } from 'node:path'
 
 import { ToolError, gpuDriverProblem, stopGroup } from '@benfeather-skills/engine-runtime'
 
+import { godotArgs } from '../core/godot-args.ts'
 import type { Display, DisplayServer } from './display-server.ts'
 import { vulkanDriver, type Environment, type Render } from './visuals.ts'
 import { swayServer } from './wayland-display.ts'
@@ -66,10 +67,29 @@ function requireGpuDriver(render: Render, driver: string): void {
   if (problem !== undefined) throw new ToolError('RENDERER_UNAVAILABLE', problem)
 }
 
+// Godot's embedded mode, which the editor's Game tab runs a game in: a background process with no
+// window or Dock icon, drawing with the GPU, so a run never takes the focus of the person at the
+// Mac. It crashes without a debugger, which --debug gives it, and the last two keep that debugger
+// from stopping at a prompt.
+const windowless = ['--embedded', '--debug', '--ignore-error-breaks', '--skip-breakpoints']
+
 /**
- * The environment of a run drawn on the Mac's own display, as macOS has no private one: Godot opens
- * a window there and draws with the GPU. DISPLAY, which Godot ignores there, names it, so render
- * run can mark it as the display it provides.
+ * The Godot arguments that draw a run where withDisplay has it draw: none for a headless one, no
+ * window on macOS, and Wayland's driver on its display, as Godot tries X11 first unless told.
+ * @param args - The run's own Godot arguments, which say whether it is headless.
+ * @param display - The display it asks for: X11 unless given.
+ * @returns The arguments to put before the run's own.
+ */
+export function displayArgs(args: readonly string[], display?: Display): readonly string[] {
+  if (godotArgs(args).headless) return []
+  if (process.platform === 'darwin') return windowless
+  return display === 'wayland' ? ['--display-driver', 'wayland'] : []
+}
+
+/**
+ * The environment of a run drawn on macOS, which has no private display: Godot draws with the GPU
+ * and no window (displayArgs). DISPLAY, which Godot ignores there, stands for one, so render run can
+ * mark it as the display it provides.
  * @param options - The display's options.
  * @returns The run's environment.
  * @throws ToolError RENDERER_UNAVAILABLE for a software render, DISPLAY_UNAVAILABLE for Wayland.
@@ -82,17 +102,14 @@ function macDisplay(options: DisplayOptions): Environment {
       'macOS has no software Vulkan driver: draw with render gpu.',
     )
   if (display === 'wayland')
-    throw new ToolError(
-      'DISPLAY_UNAVAILABLE',
-      "macOS has no Wayland: leave display unset to draw on the Mac's own display.",
-    )
+    throw new ToolError('DISPLAY_UNAVAILABLE', 'macOS has no Wayland: leave display unset.')
   return { ...env, DISPLAY: 'macos' }
 }
 
 /**
  * Runs `action` headless in `env` as it is, or for software or gpu on a private display started for
  * it (an Xvfb, or a headless sway for display wayland) with the render's Vulkan driver pinned, then
- * stops the display and removes what it ran in. On macOS, gpu draws on the Mac's own display.
+ * stops the display and removes what it ran in. On macOS, gpu draws in no window (displayArgs).
  * @param options - Its options.
  * @param action - The action.
  * @returns The t.

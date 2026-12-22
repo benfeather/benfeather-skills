@@ -6,7 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { workspace } from '../../../src/core/context.ts'
-import { defined, inNamespace } from '../../support/fixtures.ts'
+import { defined, inIsolation } from '../../support/fixtures.ts'
 import { cleanup, commit, land, merge } from '../../support/merge-repos.ts'
 import { testsOf, withTests } from '../../support/merge-gut.ts'
 import { textOf } from '../../support/text-of.ts'
@@ -15,7 +15,7 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-inNamespace(
+inIsolation(
   'a branch whose diff reaches a failing GUT test is refused, naming the test',
   async () => {
     const { r, env } = withTests()
@@ -32,7 +32,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'imported assets committed without their .import files are refused before any check runs',
   async () => {
     const { r, env, gutRuns } = withTests()
@@ -48,7 +48,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   "a give-up on the machine keeps the run's code, details and retryable, and asks for a rerun",
   async () => {
     const { r, env } = withTests()
@@ -79,7 +79,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   "a branch behind its target tests the merged tree, for the branch's changes alone",
   async () => {
     const { r, env } = withTests()

@@ -7,13 +7,13 @@ import { expect, vi } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { inNamespace, useFixtures } from '../support/fixtures.ts'
+import { inIsolation, useFixtures } from '../support/fixtures.ts'
 
 await loadOperations()
 
 const setup = useFixtures()
 
-inNamespace(
+inIsolation(
   "an import whose cache can't be written back fails with the filesystem's refusal, restoring the .import files",
   async () => {
     const imported = '[remap]\ndest_files=["res://.godot/imported/a.png-x.ctex"]\n'

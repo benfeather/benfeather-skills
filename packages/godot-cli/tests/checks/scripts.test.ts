@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
+import { defined, inIsolation, useFixtures } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -224,7 +224,7 @@ async function checkScripts(source: string, gdlintrc: string): Promise<string> {
   return readFileSync(join(f.ws.root, 'a.gd'), 'utf8')
 }
 
-inNamespace.each([
+inIsolation.each([
   { limit: 101, expected: splitConstructor },
   { limit: oneLine.length - 1, expected: splitConstructor },
   { limit: oneLine.length, expected: joinedConstructor },
@@ -235,7 +235,7 @@ inNamespace.each([
   },
 )
 
-inNamespace.each([
+inIsolation.each([
   { limit: columns(joinedItem) - 1, expected: splitList },
   { limit: columns(joinedItem), expected: joinedList },
 ])(

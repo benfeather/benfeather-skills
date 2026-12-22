@@ -6,7 +6,7 @@ import { afterEach, expect, vi } from 'vitest'
 
 import { execute, z } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
-import { inNamespace, useFixtures } from '../support/fixtures.ts'
+import { inIsolation, useFixtures } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -59,7 +59,7 @@ function stepNames(result: Awaited<ReturnType<typeof execute>>): string[] {
     .steps.map(({ step }) => step)
 }
 
-inNamespace('a gate with Godot runs its engine steps and the scenarios it names', async () => {
+inIsolation('a gate with Godot runs its engine steps and the scenarios it names', async () => {
   const f = project()
   const result = await execute('verify', { scenarios: ['check'] }, f.ws.root)
   expect(stepNames(result)).toEqual(

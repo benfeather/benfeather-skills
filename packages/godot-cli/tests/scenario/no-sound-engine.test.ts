@@ -5,7 +5,7 @@ import { afterEach, expect, vi } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
-import { useFixtures, withXvfb } from '../support/fixtures.ts'
+import { drawnRender, useFixtures, withDrawing } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -22,7 +22,7 @@ func _initialize() -> void:
 \tquit()
 `
 
-withXvfb(
+withDrawing(
   'a drawn scenario run passes on a machine with no sound server or card',
   async () => {
     const recipe = {
@@ -43,7 +43,11 @@ withXvfb(
     f.write('.tmp/alsa.conf', '')
     vi.stubEnv('PULSE_SERVER', 'unix:/nonexistent')
     vi.stubEnv('ALSA_CONFIG_PATH', join(f.ws.root, '.tmp/alsa.conf'))
-    const result = await execute('scenario run', { names: ['solo'], render: 'software' }, f.ws.root)
+    const result = await execute(
+      'scenario run',
+      { names: ['solo'], render: drawnRender },
+      f.ws.root,
+    )
     expect(result.error).toBeNull()
   },
   180_000,

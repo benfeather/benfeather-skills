@@ -5,7 +5,7 @@ import { execute } from '../../src/core/operations.ts'
 import { renderResult } from '../../src/core/render.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { fixture, inNamespace, restoreEnv } from '../support/fixtures.ts'
+import { fixture, inIsolation, restoreEnv } from '../support/fixtures.ts'
 import { probeLines, probeLog } from '../support/probe-log.ts'
 
 await loadOperations()
@@ -39,7 +39,7 @@ function project(fail = false) {
   return f
 }
 
-inNamespace(
+inIsolation(
   "a passing engine run shows its own lines, without the engine's boilerplate",
   async () => {
     const f = project()
@@ -53,7 +53,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'engine run with grep returns the lines it matches',
   async () => {
     const f = project()
@@ -64,7 +64,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   "a failed engine run's error shows the lines its grep matched",
   async () => {
     const f = project(true)

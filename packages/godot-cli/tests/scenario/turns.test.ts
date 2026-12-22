@@ -6,7 +6,7 @@ import { expect } from 'vitest'
 import { z } from 'zod'
 
 import { loadOperations } from '../../src/registry.ts'
-import { withXvfb } from '../support/fixtures.ts'
+import { withDrawing } from '../support/fixtures.ts'
 import { gpuQueued, holdGpu, soloCheckout, until } from '../support/gpu-runs.ts'
 import { heldGrant } from '../support/held-grant.ts'
 
@@ -20,7 +20,7 @@ function unsetEngine(): void {
   delete ownEnv()['GODOT_CLI_VULKAN_GPU']
 }
 
-withXvfb(
+withDrawing(
   'a run with drawn and headless plays holds the GPU only through the drawn one',
   async () => {
     const { execute } = await import('../../src/core/operations.ts')
@@ -47,7 +47,7 @@ withXvfb(
   },
 )
 
-withXvfb(
+withDrawing(
   'a drawn play whose recipe became timed while it waited gives its slot back and takes the whole lease',
   async () => {
     const { execute } = await import('../../src/core/operations.ts')
@@ -74,7 +74,7 @@ withXvfb(
   },
 )
 
-withXvfb(
+withDrawing(
   'a play whose recipe changed to draw while an earlier play waited is recorded as it drew (#235)',
   async () => {
     const { execute } = await import('../../src/core/operations.ts')

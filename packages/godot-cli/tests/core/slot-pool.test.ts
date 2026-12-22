@@ -4,6 +4,7 @@ import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 
 import {
+  alive,
   atomicJson,
   git,
   processIdentity,
@@ -19,7 +20,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 import { workspace } from '../../src/core/context.ts'
 import { godotPool } from '../../src/core/engine-limits.ts'
 import { holdSlots } from '../support/admissions.ts'
-import { defined, fixture, withProcfs } from '../support/fixtures.ts'
+import { defined, fixture } from '../support/fixtures.ts'
 
 let project: ReturnType<typeof fixture>
 beforeEach(() => {
@@ -41,10 +42,10 @@ async function until(ready: () => boolean): Promise<void> {
   expect(ready()).toBe(true)
 }
 
-withProcfs('a dead holder is shown stale, then reaped by the next launch', async () => {
+it('a dead holder is shown stale, then reaped by the next launch', async () => {
   const sleeper = spawn('sleep', ['30'])
   const pid = defined(sleeper.pid)
-  await until(() => processIdentity(pid) !== String(pid))
+  await until(() => alive(pid))
   const holders = join(poolDirectory(project.ws), 'holders')
   atomicJson(
     join(holders, 'dead.json'),

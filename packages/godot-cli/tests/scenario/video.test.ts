@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { copyCommand } from '../../src/scenario/copies.ts'
 import { runRender } from '../../src/scenario/plan.ts'
 import { sheetMoments, videoMarks, videoOutput } from '../../src/scenario/video.ts'
-import { defined, fixture, isolation, onLinux } from '../support/fixtures.ts'
+import { defined, drawing, drawnRender, fixture, onLinux } from '../support/fixtures.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
 
 const cleanup: string[] = []
@@ -17,7 +17,7 @@ afterEach(() => {
   removeWork()
 })
 
-const tools = ['ffmpeg', 'ffprobe', 'magick', 'Xvfb'].every((tool) => Bun.which(tool) !== null)
+const tools = ['ffmpeg', 'ffprobe', 'magick'].every((tool) => Bun.which(tool) !== null)
 
 it('only the recorded copy writes a movie, at the video fps, whatever the recipe steps', () => {
   const plain = { ...work('', {}), render: 'gpu' as const }
@@ -169,8 +169,8 @@ function codec(path: string): string {
 }
 
 const withRecording = onLinux(
-  isolation && tools,
-  'ffmpeg, ffprobe, ImageMagick and Xvfb in a private network namespace',
+  drawing && tools,
+  "ffmpeg, ffprobe, ImageMagick and Xvfb or a Mac's desktop session, off the network",
 )
 
 withRecording(
@@ -186,7 +186,7 @@ withRecording(
       for (const path of [...staleSheets, ...otherSheets]) f.write(path, 'old sheet')
       const result = await execute(
         'scenario run',
-        { names: ['.tmp/draft.gd'], video: '.tmp/clip.mp4', render: 'software' },
+        { names: ['.tmp/draft.gd'], video: '.tmp/clip.mp4', render: drawnRender },
         f.ws.root,
       )
       expect(result.error).toBeNull()

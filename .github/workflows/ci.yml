@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The gate in the flake's dev shell, which holds every program the tests run, so the engine tests
-  # that skip on macOS run here and count towards coverage. The tests' skip notes name this job.
+  # The gate in the flake's dev shell, which holds every program the tests run, so the few
+  # engine tests that skip on macOS run here. The tests' skip notes name this job.
   engine-tests:
     name: bun run check with the engine tests
     runs-on: ubuntu-latest

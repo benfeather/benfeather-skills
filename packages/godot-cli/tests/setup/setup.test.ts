@@ -8,7 +8,7 @@ import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { fakes } from '../support/fakes.ts'
-import { defined, fixture, inNamespace } from '../support/fixtures.ts'
+import { defined, fixture, inIsolation } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
 await loadOperations()
@@ -88,7 +88,7 @@ function freshCheckout() {
   return { root: f.ws.root, calls, env }
 }
 
-inNamespace(
+inIsolation(
   'setup installs packages from a binary bun.lockb, before an LFS pull that can fail',
   async () => {
     const { root, calls, env } = freshCheckout()
@@ -99,7 +99,7 @@ inNamespace(
   },
 )
 
-inNamespace(
+inIsolation(
   "setup allows the checkout's direnv, pulls its LFS files, and names what its import changed beyond the cache",
   async () => {
     const f = fixture({

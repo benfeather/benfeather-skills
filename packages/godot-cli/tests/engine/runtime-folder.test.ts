@@ -1,13 +1,25 @@
 // A private Wayland display's runtime folder is removed without reaching through a mount, so a
 // document portal's mount of the user's files at doc/ never loses them (#435).
-import { mkdirSync, mkdtempSync, existsSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  existsSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { expect, it, vi } from 'vitest'
 
-import { mountsUnder, removeRuntimeFolder } from '../../src/engine/runtime-folder.ts'
-import { inNamespace, packageRoot, withGnuRm } from '../support/fixtures.ts'
+import {
+  mountsUnder,
+  readMountTable,
+  removeRuntimeFolder,
+} from '../../src/engine/runtime-folder.ts'
+import { packageRoot, withGnuRm, withMounts } from '../support/fixtures.ts'
 
 /**
  * A mountinfo line for a mount at `point`, its path escaped as the kernel writes it.
@@ -32,6 +44,10 @@ it('finds every mount under a runtime folder, each before the one holding it', (
   expect(found.indexOf('/tmp/run/doc/by-app')).toBeLessThan(found.indexOf('/tmp/run/doc'))
 })
 
+it('reads no mounts where there is no mount table', () => {
+  expect(readMountTable('/nonexistent/mountinfo')).toBe('')
+})
+
 withGnuRm('removes a runtime folder with what the compositor left in it', () => {
   const folder = mkdtempSync(join(tmpdir(), 'runtime-'))
   mkdirSync(join(folder, 'nested'))
@@ -42,7 +58,7 @@ withGnuRm('removes a runtime folder with what the compositor left in it', () => 
 
 // A mount namespace of its own lets the test mount a folder as the portal would, unprivileged; a
 // process holding it open keeps it busy, so it stands for a mount that would not come off.
-inNamespace('never deletes through a mount that stays: its files are kept', () => {
+withMounts('never deletes through a mount that stays: its files are kept', () => {
   const module = join(packageRoot, 'src/engine/runtime-folder.ts')
   const script = [
     'set -e',
@@ -60,6 +76,20 @@ inNamespace('never deletes through a mount that stays: its files are kept', () =
   ].join('\n')
   const result = Bun.spawnSync(['unshare', '-rm', 'sh', '-c', script, process.execPath])
   expect(result.stdout.toString()).toBe('kept\nremoved\n')
+})
+
+it('a mount under the folder comes off with whichever fusermount is installed', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'runtime-'))
+  const bin = mkdtempSync(join(tmpdir(), 'fusermount-'))
+  writeFileSync(join(bin, 'fusermount'), `#!/bin/sh\necho "$@" > ${bin}/asked\n`, { mode: 0o755 })
+  vi.stubEnv('PATH', bin)
+  try {
+    removeRuntimeFolder(folder, mount(40, join(folder, 'doc')))
+    expect(readFileSync(join(bin, 'asked'), 'utf8')).toBe(`-u ${join(folder, 'doc')}\n`)
+  } finally {
+    vi.unstubAllEnvs()
+    for (const made of [bin, folder]) rmSync(made, { recursive: true, force: true })
+  }
 })
 
 withGnuRm(

@@ -14,6 +14,8 @@ import { git, pidNamespace, type Workspace, ownEnv } from '@benfeather-skills/en
 import { afterEach, it } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'
+import { privateCommand } from '../../src/core/environment.ts'
+import { asOnLinux } from './like-linux.ts'
 
 /** The godot-cli package, and its command line. */
 /**
@@ -56,17 +58,17 @@ export const packageRoot = resolve(import.meta.dirname, '../..')
 export const cliPath = join(packageRoot, 'src/cli.ts')
 /** Where tests make their fixtures, fakes and pools. */
 export const scratch = join(tmpdir(), 'godot-cli-tests')
-// Engine runs start in a private network namespace; some runners (Ubuntu 24.04's AppArmor) forbid
-// unprivileged ones, and macOS has none, so the tests that start an engine, even a fake one, skip
-// there. Nix's Linux sandbox allows them, and the toolset's check gives it unshare and ip.
-export const isolation =
-  process.platform === 'linux' &&
-  Bun.which('unshare') !== null &&
-  Bun.which('ip') !== null &&
-  Bun.spawnSync(['unshare', '-rn', 'sh', '-c', 'ip link set lo up']).exitCode === 0
-// godot-cli finds a checkout's open editors in /proc (core/editors.ts), which macOS has none of, so
-// the tests of an open editor, a fake one included, skip there.
-export const procfs = existsSync('/proc/self/cmdline')
+// Engine runs start off the network: in a private network namespace on Linux, which some runners
+// (Ubuntu 24.04's AppArmor) forbid, and in a loopback-only sandbox-exec on macOS, which one sandbox
+// inside another (Nix's build) forbids. The tests that start an engine, even a fake one, skip there.
+const isolates = (): boolean => {
+  try {
+    return Bun.spawnSync(privateCommand(['true'])).exitCode === 0
+  } catch {
+    return false
+  }
+}
+export const isolation = isolates()
 // A pinned project copies its sources by reflink, and falls back to links where the filesystem has
 // none (ext4, GitHub's runners): the tests of the copies skip there.
 const reflinks = ((): boolean => {
@@ -82,9 +84,6 @@ const reflinks = ((): boolean => {
     rmSync(probe, { recursive: true, force: true })
   }
 })()
-// A record from another pid namespace is told apart only where this process reads its own (Linux):
-// elsewhere every record is observable, and the tests of foreign ones skip.
-const namespaces = pidNamespace() !== ''
 /**
  * A committed Git checkout holding the initial files, as setup leaves one: with an import cache (an
  * empty .godot/) unless `setUp` is false, since the operations that start Godot refuse a checkout
@@ -177,8 +176,8 @@ export function useFixtures(): (
   }
 }
 
-// The tests that need Linux (a network namespace, /proc, Xvfb, sway, GNU rm, Godot) skip where it
-// is missing, each with a note naming what it needs and the CI job that runs it.
+// The tests that need what a machine may lack (Godot, or Linux's /proc, Xvfb, sway and namespaces)
+// skip there, each with a note naming what it needs and the CI job that runs it.
 
 /** The CI job that runs the tests needing Linux, with everything they use installed (#90). */
 const linuxJob = 'engine-tests'
@@ -188,21 +187,26 @@ const linuxJob = 'engine-tests'
  * @param needs - What the test needs.
  * @returns The note.
  */
-export const linuxNote = (needs: string): string => `needs ${needs}; CI's ${linuxJob} job runs it`
+const linuxNote = (needs: string): string => `needs ${needs}; CI's ${linuxJob} job runs it`
 
 /**
  * Vitest's `it` for tests that need what `available` says this machine has: where it is missing,
  * each test skips with `note`.
  * @param available - Whether this machine has what the tests need.
  * @param note - Why they skip.
+ * @param around - What each test runs inside, if anything.
  * @returns The `it` to declare them with.
  */
-function needing(available: boolean, note: string): typeof it {
+function needing(
+  available: boolean,
+  note: string,
+  around = (test: () => Promise<void>): Promise<void> => test(),
+): typeof it {
   return it.extend<{ needs: undefined }>({
     needs: [
       async ({ skip }, use) => {
         skip(!available, note)
-        await use(undefined)
+        await around(() => use(undefined))
       },
       { auto: true },
     ],
@@ -235,18 +239,51 @@ export const withReflinks = needing(
  */
 const has = (tool: string): boolean => Bun.which(tool) !== null
 
-/** Tests that start an engine, a fake one included, in a private network namespace. */
-export const inNamespace = onLinux(isolation, 'a private network namespace (unshare and ip)')
-/** Tests of what godot-cli reads in /proc: open editors, process command lines. */
-export const withProcfs = onLinux(procfs, '/proc')
-/** Tests that tell a record from another pid namespace apart. */
-export const inPidNamespaces = onLinux(namespaces, 'pid namespaces')
+/** Tests that start an engine, a fake one included, kept off the network. */
+export const inIsolation = onLinux(
+  isolation,
+  'to keep engine runs off the network (unshare and ip, or sandbox-exec)',
+)
+/** Tests of what engine runs do on Linux alone, such as its private displays (asOnLinux). */
+export const likeLinux = needing(
+  isolation,
+  linuxNote('to keep engine runs off the network'),
+  asOnLinux,
+)
+/** Tests that mount a folder in a mount namespace of their own. */
+export const withMounts = onLinux(isolation && process.platform === 'linux', 'a mount namespace')
+/** Tests of what godot-cli reads in /proc that no other OS gives: which process is an Xvfb. */
+export const withProcfs = onLinux(existsSync('/proc/self/comm'), '/proc')
+/** Tests that tell a record from another pid namespace apart, which macOS has none of. */
+export const inPidNamespaces = onLinux(pidNamespace() !== '', 'pid namespaces')
 /** Tests that run the real Godot, headless. */
 export const withGodot = onLinux(
   isolation && has(ownEnv()['GODOT'] ?? 'godot'),
-  'Godot in a private network namespace',
+  'Godot, kept off the network',
 )
-/** Tests that draw on a private Xvfb display. */
-export const withXvfb = onLinux(isolation && has('Xvfb'), 'Xvfb in a private network namespace')
-/** Tests of a private Wayland display's runtime folder, which Linux's `rm --one-file-system` removes. */
-export const withGnuRm = onLinux(process.platform === 'linux', "Linux's rm --one-file-system")
+/** Tests that draw in software on a private Xvfb display, off Linux a stand-in (asOnLinux). */
+export const withXvfb = needing(
+  isolation && (process.platform !== 'linux' || has('Xvfb')),
+  linuxNote('Xvfb in a private network namespace'),
+  asOnLinux,
+)
+/** How a drawn test's runs draw: in software on Linux's private Xvfb, on macOS with its GPU. */
+export const drawnRender = process.platform === 'darwin' ? 'gpu' : 'software'
+/** Whether drawn runs have a display: an Xvfb of their own, or a Mac's desktop session. */
+export const drawing =
+  isolation &&
+  (process.platform === 'darwin'
+    ? Bun.spawnSync(['launchctl', 'managername']).stdout.toString().trim() === 'Aqua'
+    : has('Xvfb'))
+/** Tests that draw, with {@link drawnRender}. */
+export const withDrawing = onLinux(drawing, "Xvfb or a Mac's desktop session, off the network")
+/** Tests of what a drawn run does to the desktop of the Mac it draws on. */
+export const onMacDesktop = needing(
+  process.platform === 'darwin' && drawing,
+  "needs a Mac's desktop session",
+)
+/** Tests of a private Wayland display's runtime folder, which GNU `rm --one-file-system` removes. */
+export const withGnuRm = onLinux(
+  Bun.spawnSync(['rm', '-f', '--one-file-system', join(scratch, 'none')]).exitCode === 0,
+  "GNU's rm --one-file-system",
+)

@@ -15,9 +15,10 @@ import { afterEach, expect } from 'vitest'
 
 import { stacksHeading } from '../../src/game-tests/run.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
+import { defined, inIsolation, likeLinux, useFixtures } from '../support/fixtures.ts'
 import { caseNames, gateTests } from '../support/gut-run.ts'
 import { execute } from '../support/in-process.ts'
+import { hostPlatform } from '../support/like-linux.ts'
 
 const setup = useFixtures()
 const path = ownEnv()['PATH']
@@ -53,7 +54,7 @@ function fakeGdb(root: string): string {
   return bin
 }
 
-inNamespace(
+likeLinux(
   'a hung test run keeps its log, stacks and all, beyond the job, and the newest 20 such logs',
   async () => {
     const f = withEngine({ ...gateTests, 'tests/clock/early_test.gd': 'extends GutTest\n' })
@@ -64,7 +65,7 @@ inNamespace(
       utimesSync(join(timeouts, `old-${i}.log`), i + 1, i + 1)
     }
     ownEnv()['CHECK_TEST_LIMIT'] = '1'
-    ownEnv()['PATH'] = `${fakeGdb(f.ws.root)}:${path}`
+    ownEnv()['PATH'] = `${fakeGdb(f.ws.root)}:${ownEnv()['PATH'] ?? ''}`
     const tests = await execute('test', { names: ['early', 'hang', 'fine'] }, f.ws.root)
     expect(tests.error?.code).toBe('TESTS_FAILED')
     // The cap names itself and where GUT was, and the file GUT finished keeps its passes.
@@ -82,17 +83,17 @@ inNamespace(
     expect(tests.error?.message).toContain(join(timeouts, hungLog))
     const log = readFileSync(join(timeouts, hungLog), 'utf8')
     expect(log).toContain('Dumping the backtrace')
-    // The stacks were taken while it hung: its threads from /proc, and gdb's stacks. The hung
-    // script waits on its sleep.
+    // The stacks were taken while it hung: its threads from /proc, where there is one, and gdb's
+    // stacks. The hung script waits on its sleep.
     expect(log).toContain(stacksHeading)
-    expect(log).toMatch(/Threads:\n {2}\d+ \S+ state=S/u)
+    expect(log).toMatch(hostPlatform === 'linux' ? /Threads:\n {2}\d+ \S+ state=S/u : /Threads:\n/u)
     expect(log).toMatch(/^Thread 1 .*\n#0 /mu)
     expect(existsSync(join(f.ws.state, 'jobs', defined(tests.jobId)))).toBe(true)
   },
   60_000,
 )
 
-inNamespace('a run that hangs before GUT names a test file says it hung between them', async () => {
+inIsolation('a run that hangs before GUT names a test file says it hung between them', async () => {
   const f = withEngine({ ...gateTests, 'tests/stall_test.gd': 'extends GutTest\n' })
   ownEnv()['CHECK_TEST_LIMIT'] = '0.3'
   const tests = await execute('test', { names: ['stall'] }, f.ws.root)

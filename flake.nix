@@ -37,10 +37,34 @@
             ruff
             uv
           ];
+          # Godot runs the engine tests. On macOS it is the official build, as nixpkgs' crashes drawing
+          # with Metal: its shader compiler calls MoltenVK's copy of SPIRV-Cross, of another version
+          godot =
+            if stdenv.hostPlatform.isDarwin then
+              pkgs.stdenvNoCC.mkDerivation {
+                pname = "godot-official";
+                inherit (pkgs.godot_4_7) version;
+                src = pkgs.fetchurl {
+                  url = "https://github.com/godotengine/godot/releases/download/${pkgs.godot_4_7.version}/Godot_v${pkgs.godot_4_7.version}_macos.universal.zip";
+                  hash = "sha256-xYok4x1yC+nWL2DLVifE5pX7cvIbDP4bycyqmjs7pj4=";
+                };
+                nativeBuildInputs = [ pkgs.unzip ];
+                sourceRoot = ".";
+                installPhase = ''
+                  mkdir -p "$out/Applications" "$out/bin"
+                  cp -R Godot.app "$out/Applications/"
+                  ln -s "$out/Applications/Godot.app/Contents/MacOS/Godot" "$out/bin/godot"
+                '';
+                # Stripping the program would break its signature
+                dontFixup = true;
+              }
+            else
+              pkgs.godot_4_7;
+          # For running blender-cli by hand: the gate's tests use a stand-in Blender, so CI needn't fetch it
+          macOnly = [ pkgs.blender ];
           # unshare and ip give each engine test a network of its own, Xvfb a display to record and
-          # sway a Wayland one, and Godot runs the engine tests
+          # sway a Wayland one
           linuxOnly = with pkgs; [
-            godot_4_7
             iproute2
             sway-unwrapped
             util-linux
@@ -51,7 +75,12 @@
           default = pkgs.mkShellNoCC (
             {
               # Each program's bin output alone, so entering the shell skips their headers
-              packages = map lib.getBin (everywhere ++ lib.optionals stdenv.hostPlatform.isLinux linuxOnly);
+              packages = map lib.getBin (
+                everywhere
+                ++ [ godot ]
+                ++ lib.optionals stdenv.hostPlatform.isLinux linuxOnly
+                ++ lib.optionals stdenv.hostPlatform.isDarwin macOnly
+              );
               # A sheet's caption font, the same on every machine
               CONTACT_SHEET_FONT = "${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSansMono.ttf";
             }

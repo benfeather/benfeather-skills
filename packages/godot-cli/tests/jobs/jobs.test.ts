@@ -6,7 +6,7 @@ import { atomicJson, readJson, inspectJob, alive, ownEnv } from '@benfeather-ski
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
-import { defined, fixture, inNamespace } from '../support/fixtures.ts'
+import { defined, fixture, inIsolation } from '../support/fixtures.ts'
 
 const tools = resolve(import.meta.dirname, '../../src')
 const cleanup: (() => void)[] = []
@@ -107,7 +107,7 @@ function startWorker(
   return { child, marker }
 }
 
-inNamespace(
+inIsolation(
   'a SIGKILLed job worker leaves its Godot copies, which the next job reaps',
   async () => {
     const { f, engine, started } = scenarioFixture()
@@ -133,7 +133,7 @@ inNamespace(
   },
 )
 
-inNamespace('job cancel stops a detached worker’s job and its children', async () => {
+inIsolation('job cancel stops a detached worker’s job and its children', async () => {
   const f = setup()
   const started = join(f.ws.root, '.tmp/sleep.pid')
   const { child, marker } = startWorker(f.ws.root, 'network run', {

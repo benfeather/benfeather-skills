@@ -11,25 +11,18 @@ import {
 import { join } from 'node:path'
 
 import { alive, ownEnv } from '@benfeather-skills/engine-runtime'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
-import { editorProject, editorWorktree } from '../support/editor-project.ts'
-import {
-  cli,
-  type Fakes,
-  humanEditor,
-  procfs,
-  recordedCalls,
-  recordedServers,
-} from '../support/fakes.ts'
-import { defined, linuxNote, scratch } from '../support/fixtures.ts'
+import { editorProject, editorRegistry, editorWorktree } from '../support/editor-project.ts'
+import { cli, type Fakes, humanEditor, recordedCalls, recordedServers } from '../support/fakes.ts'
+import { defined, scratch, likeLinux } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
-// All but three of these tests open an editor, which godot-cli finds in /proc (fixtures.ts), so the
-// file skips where there is none (macOS)
-beforeEach(({ skip }) => {
-  skip(!procfs, linuxNote('/proc, where godot-cli finds open editors'))
+// A test that runs as on Linux (likeLinux) still finds its editors among this machine's processes
+vi.mock('../../src/core/process-table.ts', async (load) => {
+  const { machineProcesses } = await import('../support/machine-processes.ts')
+  return machineProcesses(load)
 })
 
 const cleanup: (() => void)[] = []
@@ -73,7 +66,9 @@ it('restart closes an editor the human started, reopens it on its display and wa
   expect(alive(human)).toBe(false)
   expect(data.registry.pid).not.toBe(human)
   expect(alive(data.registry.pid)).toBe(true)
-  expect(godotLog(f)).toContain(`editor ${data.registry.pid} :human`)
+  // macOS's editors all open on the one desktop, whatever DISPLAY says
+  const display = process.platform === 'linux' ? ':human' : 'none'
+  expect(godotLog(f)).toContain(`editor ${data.registry.pid} ${display}`)
 })
 
 it('start returns once the editor has registered and answered a call; a second start leaves it be', () => {
@@ -141,45 +136,54 @@ const startedEditor = z.looseObject({
   registry: z.looseObject({ pid: z.number() }),
 })
 
-it("a worktree's editor opens on a private display with ports of its own, and stop closes both", async () => {
-  const { root, f } = project()
-  const wt = worktree(root, 'side')
-  // The main checkout's script doc cache, which the worktree's first editor starts from.
-  mkdirSync(join(root, '.godot/editor'), { recursive: true })
-  writeFileSync(join(root, '.godot/editor/editor_script_doc_cache.res'), 'docs')
-  // In this process, so coverage sees the display and port code.
-  const result = await inProcess(wt, 'editor start', { timeout: 20 }, f.env({ DISPLAY: ':human' }))
-  expect(result.error).toBeNull()
-  expect(readFileSync(join(wt, '.godot/editor/editor_script_doc_cache.res'), 'utf8')).toBe('docs')
-  const { started, registry } = startedEditor.parse(result.data)
-  // Never the human's display: the private Xvfb's, drawn with software Vulkan, as x11.
-  expect(started.display).toMatch(/^:\d+$/u)
-  expect(started.display).not.toBe(':human')
-  expect(godotLog(f)).toContain(`editor ${registry.pid} ${started.display}`)
-  const args = defined(godotLog(f).find((line) => line.startsWith(`args ${registry.pid} `)))
-  expect(args).toContain('--display-driver x11')
-  expect(args).toContain(`--debug-server tcp://127.0.0.1:${started.ports.debug}`)
-  expect(args).toContain(`--dap-port ${started.ports.dap} --lsp-port ${started.ports.lsp}`)
-  expect(started.ports.debug).toBeGreaterThanOrEqual(6600)
-  // A restart reopens it on the same private display.
-  const restarted = await inProcess(wt, 'editor restart', { timeout: 20, grace: 5 }, f.env())
-  expect(restarted.error).toBeNull()
-  const again = startedEditor.parse(restarted.data)
-  expect(again.started.display).toBe(started.display)
-  const stopped = await inProcess(wt, 'editor stop', { grace: 5 }, f.env())
-  expect(stopped.error).toBeNull()
-  expect(stopped.data).toMatchObject({
-    closed: [{ pid: again.registry.pid, forced: false }],
-    display: { stopped: true, name: 'editor-display' },
-  })
-  expect(alive(again.registry.pid)).toBe(false)
-  // Asked to quit, so it saves its caches, rather than signalled.
-  expect(recordedCalls(f)).toContainEqual({
-    name: 'execute_code',
-    args: { code: 'get_tree().quit()', channel: 'editor' },
-  })
-  expect(cli(wt, ['editor', 'status'], f.env()).data).toMatchObject({ pids: [], registry: [] })
-}, 60_000)
+likeLinux(
+  "a worktree's editor opens on a private display with ports of its own, and stop closes both",
+  async () => {
+    const { root, f } = project()
+    const wt = worktree(root, 'side')
+    // The main checkout's script doc cache, which the worktree's first editor starts from.
+    mkdirSync(join(root, '.godot/editor'), { recursive: true })
+    writeFileSync(join(root, '.godot/editor/editor_script_doc_cache.res'), 'docs')
+    // In this process, so coverage sees the display and port code.
+    const result = await inProcess(
+      wt,
+      'editor start',
+      { timeout: 20 },
+      f.env({ DISPLAY: ':human' }),
+    )
+    expect(result.error).toBeNull()
+    expect(readFileSync(join(wt, '.godot/editor/editor_script_doc_cache.res'), 'utf8')).toBe('docs')
+    const { started, registry } = startedEditor.parse(result.data)
+    // Never the human's display: the private Xvfb's, drawn with software Vulkan, as x11.
+    expect(started.display).toMatch(/^:\d+$/u)
+    expect(started.display).not.toBe(':human')
+    expect(godotLog(f)).toContain(`editor ${registry.pid} ${started.display}`)
+    const args = defined(godotLog(f).find((line) => line.startsWith(`args ${registry.pid} `)))
+    expect(args).toContain('--display-driver x11')
+    expect(args).toContain(`--debug-server tcp://127.0.0.1:${started.ports.debug}`)
+    expect(args).toContain(`--dap-port ${started.ports.dap} --lsp-port ${started.ports.lsp}`)
+    expect(started.ports.debug).toBeGreaterThanOrEqual(6600)
+    // A restart reopens it on the same private display.
+    const restarted = await inProcess(wt, 'editor restart', { timeout: 20, grace: 5 }, f.env())
+    expect(restarted.error).toBeNull()
+    const again = startedEditor.parse(restarted.data)
+    expect(again.started.display).toBe(started.display)
+    const stopped = await inProcess(wt, 'editor stop', { grace: 5 }, f.env())
+    expect(stopped.error).toBeNull()
+    expect(stopped.data).toMatchObject({
+      closed: [{ pid: again.registry.pid, forced: false }],
+      display: { stopped: true, name: 'editor-display' },
+    })
+    expect(alive(again.registry.pid)).toBe(false)
+    // Asked to quit, so it saves its caches, rather than signalled.
+    expect(recordedCalls(f)).toContainEqual({
+      name: 'execute_code',
+      args: { code: 'get_tree().quit()', channel: 'editor' },
+    })
+    expect(cli(wt, ['editor', 'status'], f.env()).data).toMatchObject({ pids: [], registry: [] })
+  },
+  60_000,
+)
 
 /**
  * PATH without `tool` and with every other command kept: each folder holding it (on Ubuntu,
@@ -202,21 +206,24 @@ function pathWithout(tool: string, into: string): string {
     .join(':')
 }
 
-it("a worktree's editor without Xvfb on PATH fails saying where Xvfb comes from", async () => {
-  const { root, f } = project()
-  const wt = worktree(root, 'side')
-  const result = await inProcess(
-    wt,
-    'editor start',
-    { timeout: 20 },
-    f.env({ PATH: pathWithout('Xvfb', mkdtempSync(join(scratch, 'path-'))) }),
-  )
-  expect(result.error).toMatchObject({
-    code: 'DISPLAY_UNAVAILABLE',
-    message: expect.stringContaining('xorg-server'),
-  })
-  expect(godotLog(f)).toEqual([])
-})
+likeLinux(
+  "a worktree's editor without Xvfb on PATH fails saying where Xvfb comes from",
+  async () => {
+    const { root, f } = project()
+    const wt = worktree(root, 'side')
+    const result = await inProcess(
+      wt,
+      'editor start',
+      { timeout: 20 },
+      f.env({ PATH: pathWithout('Xvfb', mkdtempSync(join(scratch, 'path-'))) }),
+    )
+    expect(result.error).toMatchObject({
+      code: 'DISPLAY_UNAVAILABLE',
+      message: expect.stringContaining('xorg-server'),
+    })
+    expect(godotLog(f)).toEqual([])
+  },
+)
 
 it("two worktrees' editors run at once, and each worktree's calls reach only its own", () => {
   const { root, f } = project()
@@ -226,10 +233,12 @@ it("two worktrees' editors run at once, and each worktree's calls reach only its
   const startA = startedEditor.parse(cli(a, ['editor', 'start', '--timeout', '20'], env).data)
   const startB = startedEditor.parse(cli(b, ['editor', 'start', '--timeout', '20'], env).data)
   expect(startA.registry.pid).not.toBe(startB.registry.pid)
-  expect(startA.started.display).not.toBe(startB.started.display)
+  // Each on a private display of its own, but on macOS, which has none, both headless
+  const displays = new Set([startA.started.display, startB.started.display])
+  expect([...displays]).toHaveLength(process.platform === 'linux' ? 2 : 1)
   expect(startA.started.ports.debug).not.toBe(startB.started.ports.debug)
   for (const wt of [a, b]) {
-    const registry = join(wt, '.tmp/godot-cli/data/godot-mcp-toolkit')
+    const registry = editorRegistry(wt)
     expect(realpathSync(registry)).toBe(
       realpathSync(join(defined(f.env()['XDG_DATA_HOME']), 'godot-mcp-toolkit')),
     )

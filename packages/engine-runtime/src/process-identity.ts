@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs'
 
 import { errorCode } from './error-code.ts'
+import { macZombie } from './mac-processes.ts'
 
 /** The fields of /proc/<pid>/stat a record's holder is judged by. */
 export interface ProcessStat {
@@ -57,8 +58,8 @@ export function processIdentity(pid: number, proc = '/proc'): string {
 }
 
 /**
- * Whether `pid` runs and, given its identity, is still the process that recorded it; on Linux, not
- * a zombie, as `proc` (/proc) shows.
+ * Whether `pid` runs and, given its identity, is still the process that recorded it, and not
+ * a zombie, as `proc` (/proc) shows on Linux and libSystem on macOS.
  * @param pid - The process.
  * @param identity - The identity it recorded, if any.
  * @param proc - Where /proc is.
@@ -71,5 +72,6 @@ export function alive(pid: number, identity?: string, proc = '/proc'): boolean {
     return errorCode(error) === 'EPERM'
   }
   if (process.platform === 'linux' && readStat(pid, proc)?.state === 'Z') return false
+  if (process.platform === 'darwin' && macZombie(pid)) return false
   return identity === undefined || identity === '' || identity === processIdentity(pid, proc)
 }

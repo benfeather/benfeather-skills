@@ -5,17 +5,19 @@ import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { alive, readJson } from '@benfeather-skills/engine-runtime'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'
 import { managedProcesses } from '../../src/editor/processes.ts'
 import { editorProject, editorWorktree } from '../support/editor-project.ts'
-import { humanEditor, procfs, recordedCalls } from '../support/fakes.ts'
-import { defined, linuxNote } from '../support/fixtures.ts'
+import { humanEditor, recordedCalls } from '../support/fakes.ts'
+import { defined, likeLinux } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
-beforeEach(({ skip }) => {
-  skip(!procfs, linuxNote('/proc, where godot-cli finds open editors'))
+// A test that runs as on Linux (likeLinux) still finds its editors among this machine's processes
+vi.mock('../../src/core/process-table.ts', async (load) => {
+  const { machineProcesses } = await import('../support/machine-processes.ts')
+  return machineProcesses(load)
 })
 
 const cleanup: (() => void)[] = []
@@ -63,32 +65,36 @@ it('refresh without extensions_refresh on the server still rescans the paths giv
   expect(since.data).toMatchObject({ paths: ['game/a.gd'] })
 }, 30_000)
 
-it('a private display whose log no longer names it, or is gone, is replaced', async () => {
-  const { root, f } = project()
-  const wt = editorWorktree(root, 'side', (close) => {
-    cleanup.push(close)
-  })
-  const display = () =>
-    defined(managedProcesses(workspace(wt)).find((p) => p.name === 'editor-display'))
-  const start = await inProcess(wt, 'editor start', { timeout: 20 }, f.env())
-  expect(start.error).toBeNull()
-  const spoils = [
-    (log: string) => {
-      writeFileSync(log, '')
-    },
-    (log: string) => {
-      rmSync(log)
-    },
-  ]
-  for (const spoil of spoils) {
-    const old = display()
-    spoil(old.log)
-    // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
-    const restarted = await inProcess(wt, 'editor restart', { timeout: 20, grace: 5 }, f.env())
-    expect(restarted.error).toBeNull()
-    expect(alive(old.pid, old.identity)).toBe(false)
-  }
-}, 60_000)
+likeLinux(
+  'a private display whose log no longer names it, or is gone, is replaced',
+  async () => {
+    const { root, f } = project()
+    const wt = editorWorktree(root, 'side', (close) => {
+      cleanup.push(close)
+    })
+    const display = () =>
+      defined(managedProcesses(workspace(wt)).find((p) => p.name === 'editor-display'))
+    const start = await inProcess(wt, 'editor start', { timeout: 20 }, f.env())
+    expect(start.error).toBeNull()
+    const spoils = [
+      (log: string) => {
+        writeFileSync(log, '')
+      },
+      (log: string) => {
+        rmSync(log)
+      },
+    ]
+    for (const spoil of spoils) {
+      const old = display()
+      spoil(old.log)
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
+      const restarted = await inProcess(wt, 'editor restart', { timeout: 20, grace: 5 }, f.env())
+      expect(restarted.error).toBeNull()
+      expect(alive(old.pid, old.identity)).toBe(false)
+    }
+  },
+  60_000,
+)
 
 it("with no GODOT given, the editor opens with the profile's engine", async () => {
   const { root, f } = project()

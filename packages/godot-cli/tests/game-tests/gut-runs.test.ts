@@ -8,7 +8,7 @@ import { z } from 'zod'
 
 import { renderResult } from '../../src/core/render.ts'
 import { fakeEngine, loggedEngine } from '../support/fake-engine.ts'
-import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
+import { defined, inIsolation, useFixtures } from '../support/fixtures.ts'
 import { caseNames, gateTests, passedTests } from '../support/gut-run.ts'
 import { execute } from '../support/in-process.ts'
 
@@ -31,7 +31,7 @@ function withEngine(initial: Readonly<Record<string, string>>) {
   return f
 }
 
-inNamespace(
+inIsolation(
   'runs the GUT tests under tests/, nested ones too, with a line and seconds each',
   async () => {
     const f = withEngine(gateTests)
@@ -60,7 +60,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'runs every test under a folder named under tests/, and refuses a name no test matches',
   async () => {
     const f = withEngine({
@@ -82,7 +82,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   "a configured tests.command gets the names as given, which GUT's selection doesn't check",
   async () => {
     const f = withEngine({})
@@ -96,7 +96,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'a test run imports a stale class cache first and says so, through GUT or tests.command',
   async () => {
     const f = withEngine({ ...gateTests, 'game/thing.gd': 'class_name Thing\nextends Node\n' })
@@ -111,7 +111,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'a project with no tests fails a run of every test, and a change in it runs none',
   async () => {
     const f = withEngine({
@@ -129,7 +129,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   "a configured tests.command's result says when its claim took the machine's whole engine memory budget (#213)",
   async () => {
     const f = withEngine({})
@@ -145,7 +145,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   "a configured tests.command that fails says in its failure when its claim took the machine's whole engine memory budget (#291)",
   async () => {
     const f = withEngine({})
@@ -159,7 +159,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   "a failed assertion fails test with the test's name and assertion, as does a test GUT can't load",
   async () => {
     const f = withEngine(gateTests)
@@ -178,7 +178,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'a leak at exit fails test, and a test needs GUT in addons/gut',
   async () => {
     const f = withEngine({ ...gateTests, 'tests/leak_test.gd': 'extends GutTest\n' })
@@ -192,7 +192,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   "--since runs the tests a clean checkout's commits reach, which --changed misses",
   async () => {
     const f = withEngine({
@@ -214,7 +214,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'a plain test run twice on the same tree plays its tests twice, reusing no pass',
   async () => {
     const f = setup({
@@ -232,7 +232,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   "keeps a test's print() in the log, returns the lines grep matches, and keeps its res://.tmp scratch in the job",
   async () => {
     const f = withEngine({

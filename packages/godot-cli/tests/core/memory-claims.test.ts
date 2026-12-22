@@ -10,7 +10,7 @@ import { z } from 'zod'
 import { recordPlayTime } from '../../src/scenario/play-times.ts'
 import { testPools } from '../support/admissions.ts'
 import { claimOf } from '../support/claim-of.ts'
-import { fixture, inNamespace } from '../support/fixtures.ts'
+import { drawnRender, fixture, inIsolation } from '../support/fixtures.ts'
 import { execute } from '../support/in-process.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
@@ -55,7 +55,7 @@ ${then}
   return { f, claims: () => readFileSync(seen, 'utf8').trim().split('\n') }
 }
 
-inNamespace(
+inIsolation(
   'test claims a headless process, less than its cap, while its engine runs, and nothing after',
   async () => {
     const { f, claims } = claimingCheckout(
@@ -72,7 +72,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   "a 4-copy headless scenario without plays claims its copies' headless claims together while it plays, and nothing after",
   async () => {
     const { f, claims } = claimingCheckout(
@@ -93,7 +93,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   "the issue's smoke run: a 3-copy headless scenario that peaked at 2.4 GB claims about 9 GB of its 24 GB limit",
   async () => {
     const recipe = { script: 'tests/scenarios/a.gd', args: [], alone: false, early: 1 }
@@ -136,7 +136,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'render run claims the one engine it expects while its command runs, and nothing after',
   async () => {
     const f = fixture()
@@ -148,7 +148,7 @@ inNamespace(
       '-c',
       `held=$(sed -n 's/.*"memory": *"\\([^"]*\\)".*/\\1/p' "${admissions}/$ENGINE_RUNTIME_ADMISSION.json"); grep -ho '"slots": [0-9]*' "${holders}/$held.json"`,
     ]
-    const wrapped = await execute('render run', { forward }, f.ws.root)
+    const wrapped = await execute('render run', { forward, mode: drawnRender }, f.ws.root)
     const drawn = claimOf(f.ws, 1, { claim: 'drawn' }).claimBytes
     expect(z.looseObject({ output: z.string() }).parse(wrapped.data).output).toContain(
       `"slots": ${String(drawn)}`,
@@ -158,7 +158,7 @@ inNamespace(
   60_000,
 )
 
-inNamespace(
+inIsolation(
   'a configured tests.command runs inside one headless claim, given back once it ends',
   async () => {
     const f = fixture({ 'project.godot': '[application]\n' })

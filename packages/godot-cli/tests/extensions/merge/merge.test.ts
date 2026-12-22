@@ -9,7 +9,7 @@ import { z } from 'zod'
 
 import { workspace } from '../../../src/core/context.ts'
 import { Job } from '../../../src/core/jobs.ts'
-import { cliPath, defined, inNamespace } from '../../support/fixtures.ts'
+import { cliPath, defined, inIsolation } from '../../support/fixtures.ts'
 import { textOf } from '../../support/text-of.ts'
 import {
   cleanup,
@@ -186,7 +186,7 @@ it("evidence in the main checkout's .tmp is found by relative or absolute path",
   expect((await merge(r, { evidence: [r.f.dir] })).error?.code).toBe('PATH_OUTSIDE_WORKSPACE')
 })
 
-inNamespace('the CLI runs merge check from a worktree, naming the checked commit', () => {
+inIsolation('the CLI runs merge check from a worktree, naming the checked commit', () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   const run = Bun.spawnSync([process.execPath, cliPath, 'merge', 'check', 'agent', '--json'], {

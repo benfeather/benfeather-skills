@@ -7,7 +7,7 @@ import { afterEach, expect, vi } from 'vitest'
 
 import { holdGpu, holdTurn } from '../support/admissions.ts'
 import { fakes } from '../support/fakes.ts'
-import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
+import { defined, inIsolation, useFixtures } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
 const fixture = useFixtures()
@@ -73,7 +73,7 @@ async function until(ready: () => boolean): Promise<void> {
   expect(ready()).toBe(true)
 }
 
-inNamespace(
+inIsolation(
   'scene shot --render gpu waits for the GPU while another run holds it, then shoots the project as it is after the wait',
   async () => {
     const { f, mark, display, shoot } = project()
@@ -97,7 +97,7 @@ inNamespace(
   },
 )
 
-inNamespace(
+inIsolation(
   'scene shot --render gpu under an operation that handed it the checkout lease without --mode gpu fails GPU_NOT_INHERITED, never starting Godot',
   async () => {
     const { f, mark, display, shoot } = project()

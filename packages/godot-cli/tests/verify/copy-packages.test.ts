@@ -23,18 +23,19 @@ function checkoutAndTree(): Readonly<{ from: string; to: string }> {
   return { from, to }
 }
 
-it('off Linux the packages are copied by Node, links and all', async () => {
+it.each(['linux', 'darwin'] as const)('the packages are copied on %s', async (platform) => {
   const { from, to } = checkoutAndTree()
-  await onPlatform('darwin', () => {
+  await onPlatform(platform, () => {
     copyPackages(from, to)
   })
   expect(readFileSync(join(to, 'node_modules/zod/index.js'), 'utf8')).toBe('export {}\n')
 })
 
-it('a copy that fails says why', () => {
+it.each(['linux', 'darwin'] as const)('a copy that fails on %s says why', async (platform) => {
   const { from, to } = checkoutAndTree()
-  expect(() => {
+  const copying = onPlatform(platform, () => {
     copyPackages(from, join(to, 'missing/folder'))
-  }).toThrow(expect.objectContaining({ code: 'PROCESS_FAILED' }))
+  })
+  await expect(copying).rejects.toMatchObject({ code: 'PROCESS_FAILED' })
   expect(existsSync(join(to, 'missing'))).toBe(false)
 })

@@ -9,7 +9,7 @@ import { z } from 'zod'
 
 import { exportPresets, selectPresets } from '../../src/builds/builds.ts'
 import { fakes } from '../support/fakes.ts'
-import { defined, fixture, inNamespace, isolation } from '../support/fixtures.ts'
+import { defined, fixture, inIsolation, isolation } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
 const cleanup: (() => void)[] = []
@@ -59,7 +59,7 @@ it.skipIf(!hasLfs)(
   },
 )
 
-inNamespace(
+inIsolation(
   'a clean scratch worktree is reused, a dirty one refused, and remove keeps its jobs',
   async () => {
     const { f, root } = project()
@@ -91,7 +91,7 @@ inNamespace(
   },
 )
 
-inNamespace(
+inIsolation(
   'a scratch worktree moved to another commit is refused; outside git there is none',
   async () => {
     const { f, root } = project()
@@ -110,7 +110,7 @@ inNamespace(
   },
 )
 
-inNamespace("worktree add installs the project's packages as setup does", async () => {
+inIsolation("worktree add installs the project's packages as setup does", async () => {
   const { f, root } = project({
     'bun.lock': '{}',
     'tsconfig.json': '{}',
@@ -153,7 +153,7 @@ it('worktree remove prunes registered worktrees whose folder is empty; doctor li
   expect(git(root, ['branch', '--list', 'emptied'])).toContain('emptied')
 })
 
-inNamespace(
+inIsolation(
   'export builds each preset of the committed HEAD into build/ from a scratch worktree',
   async () => {
     const { f, root } = project({
@@ -201,7 +201,7 @@ it('a preset with no name is skipped, and an export path names its file', () => 
   expect(exportPresets('')).toEqual([])
 })
 
-inNamespace(
+inIsolation(
   'export builds a release with the templates given, by the configured engine, in a scratch worktree it keeps',
   async () => {
     const { f, root } = project({

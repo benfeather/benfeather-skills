@@ -15,7 +15,7 @@ import {
 } from '../../src/core/engine-limits.ts'
 import { engine } from '../../src/core/environment.ts'
 import { rootContext } from '../support/admissions.ts'
-import { defined, fixture, inNamespace } from '../support/fixtures.ts'
+import { defined, fixture, inIsolation } from '../support/fixtures.ts'
 import { heldGrant } from '../support/held-grant.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
@@ -23,7 +23,7 @@ afterEach(() => {
   for (const f of fixtures.splice(0)) f.close()
 })
 
-inNamespace(
+inIsolation(
   "an engine run claims as Godot's own arguments draw: --headless after -- is the script's, so it claims drawn (#235)",
   async () => {
     const f = fixture({ 'project.godot': '[application]\n' })
