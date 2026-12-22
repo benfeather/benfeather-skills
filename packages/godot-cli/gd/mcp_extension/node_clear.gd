@@ -70,4 +70,6 @@ static func _declared_type(node: Node, property: String) -> int:
 static func _named(value: Variant) -> Variant:
 	if value is Resource and not (value as Resource).resource_path.is_empty():
 		return (value as Resource).resource_path
-	return (value as Object).get_class() if value is Object else null
+	if value is Object:
+		return (value as Object).get_class()
+	return null
