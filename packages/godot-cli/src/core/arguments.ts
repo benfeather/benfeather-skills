@@ -1,5 +1,5 @@
-// The command line an operation is given, parsed into its input: Node's strict parser, as
-// citty's argument model has no repeatable arrays, literal --no-godot or structured --input.
+// The command line an operation is given, parsed into its input: Node's strict parser, with
+// repeatable arrays, a literal --no-godot and structured --input on top.
 import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 

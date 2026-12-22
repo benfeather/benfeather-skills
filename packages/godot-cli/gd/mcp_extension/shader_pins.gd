@@ -14,23 +14,23 @@ const MAIN := "[resource]"
 
 
 ## [param after] without each parameter line Godot pinned: a line is dropped only in a section of
-## [param sections] (each section's id after the save: {"was": its id before, "defaults": each
+## [param sections_saved] (each section's id after the save: {"was": its id before, "defaults": each
 ## parameter's default}), when the section didn't hold it in [param before], [param asked] (the
 ## call's values for the file's own resource) didn't set it, and it holds the shader's default. A
 ## parameter asked as null is dropped, un-pinning it. {"text", "dropped": the keys dropped}.
 static func strip(
-	before: String, after: String, sections: Dictionary, asked: Dictionary
+	before: String, after: String, sections_saved: Dictionary, asked: Dictionary
 ) -> Dictionary:
 	var held := _held(before)
 	var lines := PackedStringArray()
 	var dropped := PackedStringArray()
 	var section := ""
-	for line in after.replace("\r", "").split("\n"):
+	for line: String in after.replace("\r", "").split("\n"):
 		if line.begins_with("["):
 			section = _id(line)
-		elif line.begins_with(PARAMETER) and sections.has(section):
+		elif line.begins_with(PARAMETER) and sections_saved.has(section):
 			var key := line.get_slice(" = ", 0)
-			var plan: Dictionary = sections[section]
+			var plan: Dictionary = sections_saved[section]
 			var was: PackedStringArray = held.get(plan["was"], PackedStringArray())
 			if _pinned(
 				key,
@@ -57,7 +57,7 @@ static func materials(resource: Resource) -> Array[ShaderMaterial]:
 ## Each material's section id in the file: MAIN for [param root], else its scene unique id.
 static func ids(materials_saved: Array[ShaderMaterial], root: Resource) -> Array[String]:
 	var found: Array[String] = []
-	for material in materials_saved:
+	for material: ShaderMaterial in materials_saved:
 		found.append(MAIN if material == root else material.get_scene_unique_id())
 	return found
 
@@ -69,7 +69,7 @@ static func sections(
 ) -> Dictionary:
 	var now := ids(materials_saved, root)
 	var found := {}
-	for index in materials_saved.size():
+	for index: int in materials_saved.size():
 		found[now[index]] = {
 			"was": was[index],
 			"defaults": GodotCliSavedValues.shader_defaults(materials_saved[index])
@@ -113,7 +113,7 @@ static func _collect(
 static func _held(text: String) -> Dictionary[String, PackedStringArray]:
 	var held: Dictionary[String, PackedStringArray] = {}
 	var section := ""
-	for line in text.replace("\r", "").split("\n"):
+	for line: String in text.replace("\r", "").split("\n"):
 		if line.begins_with("["):
 			section = _id(line)
 			held[section] = PackedStringArray()

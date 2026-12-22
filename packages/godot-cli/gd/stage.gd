@@ -83,7 +83,7 @@ func _shoot() -> void:
 	var cameras: Array = job.get("cameras", [])
 	if cameras.is_empty():
 		cameras = [{"label": "current"}]
-	for index in cameras.size():
+	for index: int in cameras.size():
 		var spec: Dictionary = cameras[index]
 		var shot := {"label": spec.label}
 		var temporary: Camera3D = null
@@ -97,7 +97,7 @@ func _shoot() -> void:
 				continue
 		elif spec.has("at"):
 			temporary = _temporary_camera(_vector(spec.at), _vector(spec.look))
-		for _settle in int(job.get("settle", 60)):
+		for _settle: int in int(job.get("settle", 60)):
 			await process_frame
 		await RenderingServer.frame_post_draw
 		if not _scene_alive():
@@ -135,23 +135,23 @@ func _temporary_camera(at: Vector3, look: Vector3) -> Camera3D:
 ## Mean and standard deviation of luminance (0-255) over a grid of up to 64x64 samples.
 func _luma(image: Image) -> Dictionary:
 	var values: Array[float] = []
-	var step_x := maxi(1, image.get_width() / 64)
-	var step_y := maxi(1, image.get_height() / 64)
-	for y in range(0, image.get_height(), step_y):
-		for x in range(0, image.get_width(), step_x):
+	var step_x := maxi(1, floori(image.get_width() / 64.0))
+	var step_y := maxi(1, floori(image.get_height() / 64.0))
+	for y: int in range(0, image.get_height(), step_y):
+		for x: int in range(0, image.get_width(), step_x):
 			values.append(image.get_pixel(x, y).get_luminance() * 255.0)
 	var mean := 0.0
-	for value in values:
+	for value: float in values:
 		mean += value
 	mean /= maxf(1.0, values.size())
 	var spread := 0.0
-	for value in values:
+	for value: float in values:
 		spread += (value - mean) * (value - mean)
 	return {"mean": mean, "std": sqrt(spread / maxf(1.0, values.size()))}
 
 
 func _trace() -> void:
-	for channel in job.channels:
+	for channel: Dictionary in job.channels:
 		var node := scene.get_node_or_null(NodePath(String(channel.node)))
 		if node == null:
 			_fail("no node at %s under the scene root" % channel.node)
@@ -183,14 +183,14 @@ func _sample(delta: float) -> void:
 		return
 	_time += delta
 	var row: Array = [str(_frame), "%.6f" % _time]
-	for target in _targets:
+	for target: Array in _targets:
 		var value: Variant = (target[0] as Node).get_indexed(NodePath(target[2]))
 		var parts := _components(value, target[2])
 		if _frame == 0:
-			for part in parts:
+			for part: Array in parts:
 				var column := "%s.%s%s" % [target[1], target[2], part[0]]
 				_columns.append({"name": column, "wrap": part[2]})
-		for part in parts:
+		for part: Array in parts:
 			row.append("%.6f" % part[1])
 	if _frame == 0:
 		var names := _columns.map(func(column: Dictionary) -> String: return column.name)
@@ -204,15 +204,15 @@ func _components(value: Variant, prop: String) -> Array:
 	# A sub-path (rotation:y) wraps as its property does.
 	var base := prop.get_slice(":", 0)
 	var turn := TAU if base.ends_with("rotation") else 0.0
-	var wrap := 360.0 if base.ends_with("rotation_degrees") else turn
+	var period := 360.0 if base.ends_with("rotation_degrees") else turn
 	var parts: Array = [[" (unsupported %s)" % type_string(typeof(value)), NAN, 0.0]]
 	match typeof(value):
 		TYPE_FLOAT, TYPE_INT, TYPE_BOOL:
-			parts = [["", float(value), wrap]]
+			parts = [["", float(value), period]]
 		TYPE_VECTOR2, TYPE_VECTOR2I:
-			parts = _axes(value, "xy", wrap)
+			parts = _axes(value, "xy", period)
 		TYPE_VECTOR3, TYPE_VECTOR3I:
-			parts = _axes(value, "xyz", wrap)
+			parts = _axes(value, "xyz", period)
 		TYPE_VECTOR4, TYPE_VECTOR4I:
 			parts = _axes(value, "xyzw", 0.0)
 		TYPE_COLOR:
@@ -230,11 +230,11 @@ func _components(value: Variant, prop: String) -> Array:
 	return parts
 
 
-## [".name", component, wrap] for each component of a vector or colour, named by the letters.
-func _axes(value: Variant, names: String, wrap: float) -> Array:
+## [".name", component, wrap period] for each component of a vector or colour, named by the letters.
+func _axes(value: Variant, names: String, period: float) -> Array:
 	var parts: Array = []
 	for index: int in names.length():
-		parts.append([".%s" % names[index], value[index], wrap])
+		parts.append([".%s" % names[index], value[index], period])
 	return parts
 
 
@@ -249,7 +249,7 @@ func _vector(values: Array) -> Vector3:
 
 func _slug(label: String) -> String:
 	var slug := ""
-	for character in label:
+	for character: String in label:
 		slug += character if character.is_valid_identifier() or character.is_valid_int() else "-"
 	return slug.substr(0, 40)
 

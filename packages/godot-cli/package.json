@@ -45,7 +45,6 @@
     "@types/bun": "catalog:",
     "@types/mdast": "catalog:",
     "@vitest/coverage-v8": "catalog:",
-    "citty": "catalog:",
     "github-slugger": "catalog:",
     "remark-gfm": "catalog:",
     "remark-parse": "catalog:",
