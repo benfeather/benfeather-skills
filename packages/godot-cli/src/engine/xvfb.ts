@@ -2,7 +2,7 @@ import { ToolError } from '@benfeather-skills/engine-runtime'
 
 import type { DisplayServer } from './display-server.ts'
 import type { Environment } from './visuals.ts'
-import { displays } from './x-display.ts'
+import { machineDisplays } from './x-display.ts'
 import { onPath } from '../core/on-path.ts'
 import { anyOf, installCommands } from '../setup/install.ts'
 
@@ -20,7 +20,7 @@ export function requireXvfb(env: Environment): void {
 }
 
 /**
- * The Xvfb that serves a claimed display (displays), printing its number once it listens.
+ * The Xvfb that serves a claimed display (machineDisplays), printing its number once it listens.
  * @param number - The display's number.
  * @returns Its command line.
  */
@@ -44,9 +44,9 @@ const xvfbCommand = (number: number): readonly [string, ...string[]] => [
 export function startXvfb<T extends Readonly<{ pid: number }>>(
   start: (command: readonly string[]) => T,
 ): T {
-  const number = displays.claim()
+  const number = machineDisplays.claim()
   const started = start(xvfbCommand(number))
-  displays.hold(number, started.pid)
+  machineDisplays.hold(number, started.pid)
   return started
 }
 
@@ -56,7 +56,7 @@ export function startXvfb<T extends Readonly<{ pid: number }>>(
  */
 export function releaseXvfb(stopped: Readonly<{ pid: number; command: readonly string[] }>): void {
   const number = Number(stopped.command[1]?.slice(1))
-  if (displays.holds(number, stopped.pid)) displays.release(number)
+  if (machineDisplays.holds(number, stopped.pid)) machineDisplays.release(number)
 }
 
 /**
@@ -66,17 +66,17 @@ export function releaseXvfb(stopped: Readonly<{ pid: number; command: readonly s
  */
 export function xvfbServer(env: Environment): DisplayServer {
   requireXvfb(env)
-  const number = displays.claim()
+  const number = machineDisplays.claim()
   return {
     name: 'Xvfb',
     command: xvfbCommand(number),
     env,
     started: (pid) => {
-      displays.hold(number, pid)
+      machineDisplays.hold(number, pid)
     },
     client: (ready) => ({ DISPLAY: `:${ready}`, WAYLAND_DISPLAY: undefined }),
     close: () => {
-      displays.release(number)
+      machineDisplays.release(number)
     },
   }
 }

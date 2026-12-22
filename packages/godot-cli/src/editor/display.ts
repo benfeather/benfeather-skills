@@ -18,7 +18,7 @@ import { releaseXvfb, requireXvfb, startXvfb } from '../engine/xvfb.ts'
 import { managedProcesses, startProcess, stopProcess } from './processes.ts'
 
 /** The managed process that holds a worktree editor's private display. */
-export const displayProcess = 'editor-display'
+const displayProcess = 'editor-display'
 
 /** Godot's argument for an editor with no window, which draws nothing. */
 export const headlessArgument = '--headless'

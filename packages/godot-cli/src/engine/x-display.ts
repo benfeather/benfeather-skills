@@ -69,4 +69,4 @@ export function displayNumbers(sockets: string): DisplayNumbers {
 }
 
 /** The display numbers of this machine's X servers. */
-export const displays = displayNumbers(x11Sockets)
+export const machineDisplays = displayNumbers(x11Sockets)

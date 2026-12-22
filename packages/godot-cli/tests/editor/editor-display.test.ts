@@ -6,7 +6,7 @@ import { afterEach, expect, vi } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'
 import { managedProcesses, type ManagedProcess } from '../../src/editor/processes.ts'
-import { displays } from '../../src/engine/x-display.ts'
+import { machineDisplays } from '../../src/engine/x-display.ts'
 import { editorProject, editorWorktree } from '../support/editor-project.ts'
 import { defined, likeLinux, testLimitMs, unhurriedS } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
@@ -62,12 +62,12 @@ likeLinux(
       )
       expect(restarted.error).toBeNull()
       expect(alive(old.pid, old.identity)).toBe(false)
-      expect(displays.holds(numberOf(old), old.pid)).toBe(false)
+      expect(machineDisplays.holds(numberOf(old), old.pid)).toBe(false)
     }
     const last = display()
-    expect(displays.holds(numberOf(last), last.pid)).toBe(true)
+    expect(machineDisplays.holds(numberOf(last), last.pid)).toBe(true)
     expect((await inProcess(wt, 'editor stop', { grace: 5 }, f.env())).error).toBeNull()
-    expect(displays.holds(numberOf(last), last.pid)).toBe(false)
+    expect(machineDisplays.holds(numberOf(last), last.pid)).toBe(false)
   },
   testLimitMs,
 )
