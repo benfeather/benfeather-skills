@@ -8,6 +8,8 @@ export interface ProcessEntry {
   readonly command: readonly string[]
   /** Reads the folder it works in; throws, or gives none (''), once the process has ended. */
   readonly folder: () => string
+  /** Reads its parent's pid; throws, or gives none (0), once the process has ended. */
+  readonly parent: () => number
 }
 
 /** The libSystem calls that read the process table, each writing to the array it is given. */
@@ -52,8 +54,8 @@ function ownLibrary(): LibSystem | null {
 const processArguments = [1, 49] as const
 /** The most bytes a process's arguments and environment take (macOS's ARG_MAX). */
 const argumentsLimit = 1024 * 1024
-/** PROC_PIDTBSDINFO: a process's facts, its status among them (SZOMB for a zombie). */
-const factsInfo = { flavor: 3, bytes: 136, status: 4, zombie: 5 } as const
+/** PROC_PIDTBSDINFO: a process's facts, its status (SZOMB for a zombie) and parent among them. */
+const factsInfo = { flavor: 3, bytes: 136, status: 4, parent: 16, zombie: 5 } as const
 /** PROC_PIDVNODEPATHINFO: a process's folder, then its root, each a vnode's facts and its path. */
 const folderInfo = { flavor: 9, bytes: 2352, path: 152, pathBytes: 1024 } as const
 
@@ -63,6 +65,19 @@ const folderInfo = { flavor: 9, bytes: 2352, path: 152, pathBytes: 1024 } as con
  * @returns The text.
  */
 const textOf = (bytes: Uint8Array): string => new TextDecoder().decode(bytes).replace(/\0.*$/su, '')
+
+/**
+ * A process's facts, a zombie's too: all zeroes for one that has gone, or without libSystem.
+ * @param pid - The process.
+ * @param library - The library that reads it.
+ * @returns The facts.
+ */
+function factsOf(pid: number, library: LibSystem | null): DataView {
+  const info = new Uint8Array(factsInfo.bytes)
+  // The argument 1 asks for zombies too
+  library?.proc_pidinfo(pid, factsInfo.flavor, 1n, info, info.byteLength)
+  return new DataView(info.buffer)
+}
 
 /**
  * The command line in what KERN_PROCARGS2 gives: the argument count, the program's path, zero bytes
@@ -98,7 +113,9 @@ export function macProcesses(library = ownLibrary()): ProcessEntry[] | null {
       library.proc_pidinfo(pid, folderInfo.flavor, 0n, info, info.byteLength)
       return textOf(info.subarray(folderInfo.path, folderInfo.path + folderInfo.pathBytes))
     }
-    return [{ pid, command: commandLineIn(buffer.subarray(0, Number(size[0]))), folder }]
+    const command = commandLineIn(buffer.subarray(0, Number(size[0])))
+    const parent = (): number => factsOf(pid, library).getUint32(factsInfo.parent, true)
+    return [{ pid, command, folder, parent }]
   })
 }
 
@@ -109,8 +126,5 @@ export function macProcesses(library = ownLibrary()): ProcessEntry[] | null {
  * @returns Whether it is a zombie; false where libSystem can't be loaded.
  */
 export function macZombie(pid: number, library = ownLibrary()): boolean {
-  const info = new Uint8Array(factsInfo.bytes)
-  // The argument 1 asks for zombies too
-  library?.proc_pidinfo(pid, factsInfo.flavor, 1n, info, info.byteLength)
-  return new DataView(info.buffer).getUint32(factsInfo.status, true) === factsInfo.zombie
+  return factsOf(pid, library).getUint32(factsInfo.status, true) === factsInfo.zombie
 }

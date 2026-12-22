@@ -48,7 +48,10 @@ function editorArgs(cmdline: readonly string[], windowed: boolean): GodotArgs | 
 
 /**
  * Each Godot editor process whose project is this checkout's root, parsed; null where the machine's
- * processes can't be read.
+ * processes can't be read. A child an editor has forked has its command line until it runs exec,
+ * so a process with the command line of a parent that is one of them is left out. An editor that
+ * restarts itself is the old one's child too: it is listed once the old one has quit, or at once
+ * where its command line differs.
  * @param root - The root folder.
  * @param windowed - Whether windowed.
  * @returns Each Godot editor process, or null.
@@ -56,18 +59,20 @@ function editorArgs(cmdline: readonly string[], windowed: boolean): GodotArgs | 
 function editorsOn(root: string, windowed: boolean): { pid: number; args: GodotArgs }[] | null {
   const want = real(root)
   if (want === null) return []
-  return (
-    processTable()?.flatMap(({ pid, command, folder }) => {
-      const args = editorArgs(command, windowed)
-      if (args === null) return []
-      try {
-        return projectOf(args, folder()) === want ? [{ pid, args }] : []
-      } catch {
-        // It ended after the table was read.
-        return []
-      }
-    }) ?? null
-  )
+  const found = processTable()?.flatMap(({ pid, command, folder, parent }) => {
+    const args = editorArgs(command, windowed)
+    if (args === null) return []
+    try {
+      if (projectOf(args, folder()) !== want) return []
+      return [{ pid, args, line: command.join('\0'), parent: parent() }]
+    } catch {
+      // It ended after the table was read.
+      return []
+    }
+  })
+  if (found === undefined) return null
+  const lines = new Map(found.map(({ pid, line }) => [pid, line]))
+  return found.filter(({ line, parent }) => lines.get(parent) !== line)
 }
 
 /**

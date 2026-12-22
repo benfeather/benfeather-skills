@@ -38,19 +38,22 @@ const library: LibSystem = {
   },
   proc_pidinfo: (...[pid, flavor, , out]) => {
     if (!(out instanceof Uint8Array)) return 0
-    // PROC_PIDTBSDINFO's status: SZOMB for 42, else SRUN
-    if (flavor === 3) out[4] = pid === 42 ? 5 : 2
-    else out.set(new TextEncoder().encode('/Users/me'), 152)
+    // PROC_PIDTBSDINFO's status, SZOMB for 42, else SRUN, and its parent, 7
+    if (flavor === 3) {
+      out[4] = pid === 42 ? 5 : 2
+      new DataView(out.buffer).setUint32(16, 7, true)
+    } else out.set(new TextEncoder().encode('/Users/me'), 152)
     return out.byteLength
   },
 }
 
-it("gives each readable process's arguments, spaces and all, and its folder", () => {
+it("gives each readable process's arguments, spaces and all, its folder and its parent", () => {
   const processes = macProcesses(library)
   expect(processes?.map(({ pid, command }) => ({ pid, command }))).toEqual([
     { pid: 41, command: ['Godot', '--editor', '--path', '/Users/me/My Game'] },
   ])
   expect(processes?.[0]?.folder()).toBe('/Users/me')
+  expect(processes?.[0]?.parent()).toBe(7)
 })
 
 it('tells a process that has ended, its parent yet to ask, from a running one', () => {
@@ -89,6 +92,7 @@ it.skipIf(process.platform !== 'darwin')("reads this Mac's own processes", async
   while (own()?.command[0] !== 'sleep') await Bun.sleep(1)
   expect(own()?.command).toEqual(['sleep', '30', '0'])
   expect(own()?.folder()).toBe(tmpdir())
+  expect(own()?.parent()).toBe(process.pid)
   child.kill('SIGKILL')
   // Nothing here lets the event loop run, so the child stays a zombie: this process never reaps it
   const ended = Date.now() + waitLimitMs
