@@ -14,7 +14,7 @@ import { godotCall } from '../mcp/mcp.ts'
 import { startEditor, runsHeadless, type EditorDisplay } from './launch.ts'
 import type { EditorPorts } from './ports.ts'
 import { stopProcess, type ManagedProcess } from './processes.ts'
-import { awaitAnswer, awaitFirstScan, awaitRegistration, quitEditors, scanMark } from './wait.ts'
+import { awaitReady, quitEditors } from './wait.ts'
 
 function assertEditorLane(ctx: Context): void {
   if (config(ctx.ws).editor.mainCheckoutOnly && ctx.ws.isWorktree)
@@ -47,7 +47,7 @@ export type OpenedEditor =
     }
 
 /**
- * Opens the editor and returns once it has registered and answered a call, as start and restart
+ * Opens the editor and returns once it has registered, ended its first scan and answered a call, as start and restart
  * both do; an editor already open is returned as it is.
  * @param ctx - The operation's context.
  * @param closed - The closed.
@@ -61,12 +61,9 @@ export async function openEditor(
   display: EditorDisplay,
   deadline: number,
 ): Promise<OpenedEditor> {
-  const scan = scanMark(ctx.ws)
   const launched = await editorStart(ctx, display)
   if (!('identity' in launched)) return launched
-  const registry = await awaitRegistration(ctx, closed, launched, deadline)
-  await awaitFirstScan(ctx, launched, scan, deadline)
-  const answered = await awaitAnswer(ctx, launched, deadline)
+  const { registry, answered } = await awaitReady(ctx, closed, launched, deadline)
   const { pid, log, ports, display: screen } = launched
   return {
     started: { pid, log, ...(ports ? { ports, display: screen } : {}) },
