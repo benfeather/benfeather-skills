@@ -47,6 +47,8 @@ afterEach(() => {
   delete ownEnv()['ENGINE_RUNTIME_SLOTS']
   delete ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
   delete ownEnv()['CHECK_TEST_LIMIT']
+  delete ownEnv()['ENGINE_RUNTIME_SLOT_WAIT']
+  vi.restoreAllMocks()
 })
 
 /**
@@ -244,6 +246,41 @@ inIsolation(
       retryable: true,
       details: { state: 'gate-busy' },
     })
+  },
+  testLimitMs,
+)
+
+inIsolation(
+  'a failed shard ends the run while its sibling is still queued for a slot',
+  async () => {
+    // Each shard holds a gated file, then one that leaks at exit, which fails it as a whole.
+    const f = wideRun(20, 2, {
+      'tests/z0_gated_test.gd': 'extends GutTest\n',
+      'tests/z1_gated_test.gd': 'extends GutTest\n',
+      'tests/z2_leak_test.gd': 'extends GutTest\n',
+      'tests/z3_leak_test.gd': 'extends GutTest\n',
+    })
+    ownEnv()['ENGINE_RUNTIME_SLOTS'] = '2'
+    ownEnv()['ENGINE_RUNTIME_SLOT_WAIT'] = 'Infinity'
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const holder = await holdSlots(f.ws, 1, 'verify')
+    const wide = execute('test', {}, f.ws.root)
+    const [playing = ''] = await gatesReached(f.ws.root, 1)
+    await until(() => said.mock.calls.some(([line]) => String(line).includes('engine slots')))
+    // The player's launch is granted at once, so the slot the failed shard gives back is taken.
+    const player = { ...ownEnv(), ENGINE_RUNTIME_PLAYER: '1' }
+    const taker = await holdSlots(f.ws, 1, 'play', player)
+    let ended: Awaited<typeof wide>
+    try {
+      writeFileSync(join(f.ws.root, '.tmp/gut-gates', `${playing}.open`), '')
+      ended = await wide
+    } finally {
+      await taker.release()
+      await holder.release()
+    }
+    expect(ended.error?.code).toBe('TESTS_FAILED')
+    const { problem } = z.looseObject({ problem: z.string() }).parse(defined(ended.error).details)
+    expect(problem).toMatch(/^shard 1 of 2 .*; stopped when it failed: shard 2 of 2/u)
   },
   testLimitMs,
 )

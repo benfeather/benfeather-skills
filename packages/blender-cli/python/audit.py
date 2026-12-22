@@ -7,10 +7,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from blendkit import cli
 
 HELP = """\
-Measures the asset's mesh objects (every mesh outside the SRC collection, or --objects) and
-prints a gate table, then one line of numbers per object. Exits 1 when any gate fails, 0 when
-all pass. Topology is measured on a welded world-space copy of each evaluated mesh (what the
-exporter writes), so glTF seam splits don't count as holes.
+Measures the asset's mesh objects (every mesh outside the SRC collection that isn't a bone's
+custom shape, or --objects) and prints a gate table, then one line of numbers per object. Exits 1
+when any gate fails, 0 when all pass. Topology is measured on a welded world-space copy of each
+evaluated mesh (what the exporter writes), so glTF seam splits don't count as holes.
 
 The finish audit runs on the exported .glb, which imports fresh: what the engine gets. A .blend
 shows the build, and may pass where its export fails; the audit says so when given one (the JSON's
@@ -163,7 +163,10 @@ def main():
     except KeyError as error:
         cli.fail(str(error))
     if not objects:
-        cli.fail("%s has no mesh objects outside SRC" % args.file)
+        cli.fail(
+            "%s has no mesh objects outside SRC and its bones' custom shapes"
+            % args.file
+        )
     export = args.file.lower().endswith((".glb", ".gltf"))
     report = audit.audit(
         objects,

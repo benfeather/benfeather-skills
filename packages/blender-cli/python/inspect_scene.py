@@ -9,8 +9,9 @@ from blendkit import cli
 HELP = """\
 Prints what a file holds, one line per object: type, collection, dimensions (m), triangle count
 (after modifiers), modifiers and materials. It lists each animated object's active action
-and NLA tracks and strips, then the scene's units and images. Hidden objects and the SRC
-collection are marked. Read-only: nothing is saved except the optional JSON report.
+and NLA tracks and strips, then the scene's units and images. Hidden objects, the SRC
+collection and bones' custom shapes are marked, and the last two are left out of the triangle
+total. Read-only: nothing is saved except the optional JSON report.
 
 examples:
   blender-cli inspect crate.blend
@@ -121,7 +122,8 @@ def main():
         if c.get(scene.SOURCE) == scene.SRC
         for o in c.all_objects
     }
-    rows, objects = [], []
+    shapes = scene.bone_shapes()
+    rows, objects, total = [], [], 0
     for obj in bpy.context.scene.objects[:]:
         tris = scene.triangles(obj) if obj.type == "MESH" else ""
         dims = "x".join("%.3f" % d for d in obj.dimensions)
@@ -133,12 +135,15 @@ def main():
             or "-"
         )
         colls = ",".join(c.name for c in obj.users_collection)
-        flags = ("SRC " if obj in src else "") + (
-            "hidden" if obj.hide_get() or obj.hide_render else ""
-        )
-        rows.append(
-            (obj.name, obj.type, colls, dims, tris, mods, mats, flags.strip() or "-")
-        )
+        marks = {
+            "SRC": obj in src,
+            "hidden": obj.hide_get() or obj.hide_render,
+            "bone shape": obj in shapes,
+        }
+        flags = " ".join(mark for mark, holds in marks.items() if holds) or "-"
+        rows.append((obj.name, obj.type, colls, dims, tris, mods, mats, flags))
+        if tris != "" and obj not in src and obj not in shapes:
+            total += tris
         summary: dict[str, object] = dict(
             zip(
                 (
@@ -187,12 +192,12 @@ def main():
         if i.users
     ]
     print(
-        "\nunits %s x%g; %d objects, %d triangles in meshes outside SRC"
+        "\nunits %s x%g; %d objects, %d triangles in the asset's meshes"
         % (
             units.system,
             units.scale_length,
             len(rows),
-            sum(r[4] for r in rows if r[4] != "" and "SRC" not in r[7]),
+            total,
         )
     )
     print("images: %s" % ("; ".join(images) or "none"))

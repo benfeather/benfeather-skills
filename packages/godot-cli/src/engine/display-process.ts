@@ -4,10 +4,30 @@ import type { Display } from './display-server.ts'
 import { withDisplay } from './private-display.ts'
 import type { Environment, Render } from './visuals.ts'
 
-export { displayArgs } from './private-display.ts'
+export { displayArgs, workingDriver } from './private-display.ts'
 export type { Environment, Render } from './visuals.ts'
 
 const gpuFallback = /switching to OpenGL|^.*(?:Vulkan|OpenGL (?:API|ES)).*\bllvmpipe\b.*$/imu
+
+/**
+ * The part of Godot's output that says it draws in software, or left the GPU's driver for OpenGL.
+ * @param output - Its output.
+ * @returns The line, or undefined.
+ */
+export const gpuFallbackIn = (output: string): string | undefined => gpuFallback.exec(output)?.[0]
+
+/**
+ * The refusal of a Godot asked to draw on the GPU that fell back from it.
+ * @param fallback - What its output says (gpuFallbackIn).
+ * @param log - Its log.
+ * @returns RENDERER_UNAVAILABLE.
+ */
+export const gpuUnavailable = (fallback: string, log: ProcessResult['log']): ToolError =>
+  new ToolError(
+    'RENDERER_UNAVAILABLE',
+    `Godot could not use the requested GPU: ${fallback}. Check the Vulkan driver with godot-cli doctor.`,
+    { log },
+  )
 
 /** The run options that stop a process at a line of its output, to spread into them. */
 export type FailOn = Readonly<{ failPattern?: RegExp }>
@@ -38,13 +58,8 @@ export function runOnDisplay(
         ? gpuFallback
         : new RegExp(`${failPattern.source}|${gpuFallback.source}`, 'imu')
     const result = await action(display, { failPattern: pattern })
-    const fallback = gpuFallback.exec(fullOutput(result))?.[0]
-    if (fallback !== undefined)
-      throw new ToolError(
-        'RENDERER_UNAVAILABLE',
-        `Godot could not use the requested GPU: ${fallback}. Check the Vulkan driver with godot-cli doctor.`,
-        { log: result.log },
-      )
+    const fallback = gpuFallbackIn(fullOutput(result))
+    if (fallback !== undefined) throw gpuUnavailable(fallback, result.log)
     return result
   })
 }
