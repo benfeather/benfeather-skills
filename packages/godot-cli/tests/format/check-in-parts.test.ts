@@ -83,6 +83,14 @@ it('little source is checked by one process', async () => {
   expect(started()).toBe(1)
 })
 
+it('scripts that are empty or gone still reach the checker', async () => {
+  const { f, started } = checkout({})
+  f.write('game/empty.gd', '')
+  const ctx = { ws: f.ws, env: ownEnv(), signal: new AbortController().signal }
+  await checkInParts(ctx, [join(f.ws.root, 'bin/lint')], ['game/empty.gd', 'game/gone.gd'])
+  expect(started()).toBe(1)
+})
+
 it("another checker's outputs join as they are, and a long one keeps its end", async () => {
   expect(joinOutputs(['a: fine\n', 'b: 2 faults\n'])).toBe('a: fine\nb: 2 faults\n')
   const { f, scripts } = checkout({})

@@ -30,6 +30,7 @@ function partsOf(root: string, files: readonly string[]): string[][] {
   )
   const total = sizes.reduce((sum, size) => sum + size, 0)
   const count = Math.max(1, Math.min(mostParts, Math.floor(total / leastPart)))
+  if (count === 1) return [[...files]]
   const parts: string[][] = Array.from({ length: count }, () => [])
   let before = 0
   for (const [index, file] of files.entries()) {
