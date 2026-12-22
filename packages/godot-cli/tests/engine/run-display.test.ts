@@ -147,6 +147,16 @@ likeLinux('a drawn run whose display is gone says so, whatever errors it allows'
   }
 })
 
+likeLinux('a drawn run whose display goes while it runs says so, not that it leaked', async () => {
+  const f = drawnProject()
+  const gone = 'X connection to :99 broken (explicit kill or server shutdown).'
+  const leak = 'ERROR: Pages in use exist at exit in PagedAllocator: N10StringName5_DataE'
+  const forward = ['sh', '-c', `echo '${gone}'; echo '${leak}'; exit 1`]
+  const { error } = await execute('render run', { mode: 'software', forward }, f.ws.root)
+  expect(error).toMatchObject({ code: 'DISPLAY_LOST', retryable: true })
+  expect(error?.message).toContain(gone)
+})
+
 likeLinux('a software render draws with the software driver it asked for', async () => {
   const f = drawnProject()
   const software = await execute(

@@ -6,8 +6,17 @@
 export const noDisplay =
   /^ERROR: (?:Can't connect to a Wayland display|Could not create window|Unable to create DisplayServer)/mu
 
-/** A line of Godot's output saying the display it was given failed: noDisplay's, or X11's own. */
+/**
+ * A line of Godot's output saying the display it was given failed: noDisplay's, X11's own, or
+ * Xlib's when the display goes mid-run. Xlib then ends Godot without its cleanup, so what follows
+ * reads as leaks (#218).
+ */
 export const displayFailure = new RegExp(
-  `^ERROR: X11 Display is not available|${noDisplay.source}`,
+  [
+    '^ERROR: X11 Display is not available',
+    '^X connection to \\S+ broken.*',
+    '^XIO: +fatal IO error.*',
+    noDisplay.source,
+  ].join('|'),
   'mu',
 )
