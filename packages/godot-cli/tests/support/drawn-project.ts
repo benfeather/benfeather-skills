@@ -43,9 +43,9 @@ export function drawnProject(): ReturnType<typeof fixture> {
   cleanup.push(f.close)
   const bin = join(f.ws.root, '.tmp/xbin')
   mkdirSync(bin, { recursive: true })
-  writeFileSync(join(bin, 'Xvfb'), '#!/bin/sh\necho 99\nexec sleep 30\n')
+  writeFileSync(join(bin, 'Xvfb'), '#!/bin/sh\necho 99\nexec sleep 600\n')
   chmodSync(join(bin, 'Xvfb'), 0o755)
-  writeFileSync(join(bin, 'sway'), '#!/bin/sh\necho wayland-9\nexec sleep 30\n')
+  writeFileSync(join(bin, 'sway'), '#!/bin/sh\necho wayland-9\nexec sleep 600\n')
   chmodSync(join(bin, 'sway'), 0o755)
   writeFileSync(join(bin, 'lvp.json'), '{}')
   setEnv({

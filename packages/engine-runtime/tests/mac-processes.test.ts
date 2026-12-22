@@ -2,6 +2,7 @@
 import { spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
 
+import { waitLimitMs } from '@benfeather-skills/vitest-setup/waits'
 import { expect, it, vi } from 'vitest'
 
 import { alive } from '../src/process-identity.ts'
@@ -90,7 +91,7 @@ it.skipIf(process.platform !== 'darwin')("reads this Mac's own processes", async
   expect(own()?.folder()).toBe(tmpdir())
   child.kill('SIGKILL')
   // Nothing here lets the event loop run, so the child stays a zombie: this process never reaps it
-  const ended = Date.now() + 5000
+  const ended = Date.now() + waitLimitMs
   while (alive(child.pid ?? 0) && Date.now() < ended) Bun.sleepSync(5)
   expect(alive(child.pid ?? 0)).toBe(false)
 })

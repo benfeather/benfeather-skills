@@ -68,7 +68,10 @@ describe("the MCP add-on's answers", () => {
   it('takes a connection the port resets as other, with the reason', async () => {
     const port = await freePort()
     const resetting = createServer((socket) => {
-      socket.resetAndDestroy()
+      // Once the request is in: a reset before it can fail the client's write with EPIPE instead
+      socket.once('data', () => {
+        socket.resetAndDestroy()
+      })
     })
     servers.push(resetting)
     await new Promise<void>((done) => {

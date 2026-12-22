@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
-import { isolation, onLinux, useFixtures } from '../support/fixtures.ts'
+import { isolation, onLinux, useFixtures, testLimitMs } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -58,5 +58,5 @@ withSway(
       'WINDOW Wayland (640, 480)',
     ])
   },
-  120_000,
+  testLimitMs,
 )

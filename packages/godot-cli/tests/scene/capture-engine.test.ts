@@ -9,7 +9,7 @@ import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
-import { drawnRender, useFixtures, withDrawing } from '../support/fixtures.ts'
+import { drawnRender, useFixtures, withDrawing, testLimitMs } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -151,7 +151,7 @@ withDrawing(
     expect(shots.map((shot) => shot.name)).toEqual(['gap', 'far'])
     for (const shot of shots) expect(existsSync(shot.path)).toBe(true)
   },
-  240_000,
+  testLimitMs,
 )
 
 withDrawing(
@@ -247,7 +247,7 @@ withDrawing(
       false,
     )
   },
-  240_000,
+  testLimitMs,
 )
 
 withDrawing(
@@ -271,5 +271,5 @@ withDrawing(
     expect(data.runs).toContain('one run')
     expect(data.flags).toEqual(['none'])
   },
-  240_000,
+  testLimitMs,
 )

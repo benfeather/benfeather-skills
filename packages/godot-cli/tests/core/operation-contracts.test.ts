@@ -221,20 +221,20 @@ it.each([
   ['format', '--help'],
   ['format', 'comments', '--help'],
 ])(
-  'citty routes nested and parent operations and renders schema-derived help: %s',
+  'the CLI routes nested and parent operations and renders schema-derived help: %s',
   async (...args) => {
     const f = setup({ 'note.md': '# Example\n' })
     expect(await cliOutput(f.ws.root, args)).toContain('USAGE')
   },
 )
-it('citty prints an operation input schema for --schema', async () => {
+it('the CLI prints an operation input schema for --schema', async () => {
   const f = setup({ 'note.md': '# Example\n' })
   const output = await cliOutput(f.ws.root, ['check', 'links', '--schema'])
   expect(
     z.looseObject({ inputSchema: z.unknown() }).parse(JSON.parse(output)).inputSchema,
   ).toBeDefined()
 })
-it('citty runs an operation with --json', async () => {
+it('the CLI runs an operation with --json', async () => {
   const f = setup({ 'note.md': '# Example\n' })
   const child = Bun.spawn([process.execPath, cliPath, 'format', 'note.md', '--check', '--json'], {
     cwd: f.ws.root,

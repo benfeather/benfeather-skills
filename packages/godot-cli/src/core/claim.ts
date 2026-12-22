@@ -89,8 +89,9 @@ function announce(
 const keepHeld = () => {}
 
 /**
- * How long a lease set down for the GPU waits to be taken back before it fails naming the holder:
- * the holder waits for no GPU, so it ends, unless a lock cycle the GPU turn missed holds it; this
+ * How long a lease set down for the GPU or an engine waits to be taken back before it fails naming
+ * the holder: this run then holds at most the GPU, for which the holder never waits, so it ends,
+ * unless a lock cycle the turn missed holds it; this
  * backstop turns that hang into an error. Long, as the holder may be a full gate.
  */
 const takeBackWaitMs = 30 * 60_000
@@ -168,7 +169,7 @@ export async function claim(
           backstop >= 60_000 ? `${Math.round(backstop / 60_000)} min` : `${backstop / 1000} s`
         throw busy(
           { current, directory },
-          `${command} took its turn on the GPU but could not take its checkout lease back within ${within}: ${ownerNotice(current, directory).holds}.`,
+          `${command} took its turn on the machine but could not take its checkout lease back within ${within}: ${ownerNotice(current, directory).holds}.`,
           `Most likely that holder is a long run (a gate, a long job): run ${command} again once it ends. Should it instead be waiting on this run, a lock cycle, cancel one of the two (job cancel).`,
         )
       }

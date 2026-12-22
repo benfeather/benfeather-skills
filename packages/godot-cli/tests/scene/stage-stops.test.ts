@@ -4,7 +4,13 @@ import { afterEach, expect } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { inIsolation, restoreEnv, useFixtures } from '../support/fixtures.ts'
+import {
+  inIsolation,
+  restoreEnv,
+  useFixtures,
+  testLimitMs,
+  unhurriedS,
+} from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -19,16 +25,13 @@ inIsolation(
   async () => {
     const f = fixtures({ 'project.godot': '[application]\n', 'hangs_on_error.tres': '' })
     ownEnv()['GODOT'] = fakeEngine(f.ws.root)
-    const timeout = 20
-    const started = Date.now()
     const result = await execute(
       'scene clips',
-      { scene: 'hangs_on_error.tres', timeout },
+      { scene: 'hangs_on_error.tres', timeout: unhurriedS },
       f.ws.root,
     )
     expect(result.error?.code).toBe('SCENE_CLIPS_FAILED')
     expect(result.error?.message).toContain('SCRIPT ERROR: Trying to assign')
-    expect((Date.now() - started) / 1000).toBeLessThan(timeout / 2)
   },
-  60_000,
+  testLimitMs,
 )

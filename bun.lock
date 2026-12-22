@@ -50,6 +50,7 @@
         "skill-evals": "dist/cli.js",
       },
       "devDependencies": {
+        "@benfeather-skills/vitest-setup": "workspace:*",
         "@types/bun": "catalog:",
         "@vitest/coverage-v8": "catalog:",
         "typescript": "catalog:",
@@ -75,7 +76,6 @@
         "@types/bun": "catalog:",
         "@types/mdast": "catalog:",
         "@vitest/coverage-v8": "catalog:",
-        "citty": "catalog:",
         "github-slugger": "catalog:",
         "remark-gfm": "catalog:",
         "remark-parse": "catalog:",
@@ -93,6 +93,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@benfeather-skills/vitest-setup": "workspace:*",
         "@types/bun": "catalog:",
         "@vitest/coverage-v8": "catalog:",
         "typescript": "catalog:",
@@ -121,7 +122,6 @@
     "@types/bun": "^1.4.5",
     "@types/mdast": "4.0.4",
     "@vitest/coverage-v8": "^5.1.2",
-    "citty": "0.2.2",
     "github-slugger": "2.0.0",
     "oxfmt": "^0.81.0",
     "remark-gfm": "4.0.1",
@@ -463,8 +463,6 @@
     "chai": ["chai@6.3.0", "", {}, "sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg=="],
 
     "character-entities": ["character-entities@2.0.2", "", {}, "sha512-shx7oQ0Awen/BRIdkjkvz54PnEEI/EjwXDSIZp86/KKdbafHh1Df/RYGBhn4hbe2+uKC9FnT5UCEdyPz3ai9hQ=="],
-
-    "citty": ["citty@0.2.2", "", {}, "sha512-+6vJA3L98yv+IdfKGZHBNiGW5KHn22e/JwID0Strsz8h4S/csAu/OuICwxrg44k5MRiZHWIo8XXuJgQTriRP4w=="],
 
     "content-disposition": ["content-disposition@2.0.1", "", {}, "sha512-e+H0ZXHSWYrENhQzw1LPuP4oF5MzVKmDU6d3hxlvaPEYLLg62MxtQNPRx4SYSuYJSBUgnQIG4HIN2tEtNv7Dog=="],
 

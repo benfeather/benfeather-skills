@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { type Result, ToolError } from '@benfeather-skills/engine-runtime'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi, onTestFinished } from 'vitest'
 
 import { globals, main, printResult, reportFailure, runHook, runOperation } from '../src/cli.ts'
 import { operations } from '../src/core/operations.ts'
@@ -141,7 +141,7 @@ it("the commit hook's failure ends with the failing step's output tail and its n
 it('an operation prints its schema or its usage, or runs and sets the exit code', async () => {
   process.chdir(setup().ws.root)
   const op = defined(operations.get('job list'))
-  const usage = () => Promise.resolve('USAGE')
+  const usage = () => 'USAGE'
   const out = output()
   await runOperation(op, ['--schema'], usage, { json: false, quiet: false })
   await runOperation(op, ['--help'], usage, { json: true, quiet: false })
@@ -242,12 +242,11 @@ it.each([
     stdin: 'pipe',
     stdout: 'pipe',
   })
-  // The pipe stays open, as an agent's shell leaves it: a read of stdin would never return.
-  const timer = setTimeout(() => {
+  // The pipe stays open, as an agent's shell leaves it: a read of stdin would outlast the test.
+  onTestFinished(() => {
     proc.kill()
-  }, 5000)
+  })
   const [code, text] = await Promise.all([proc.exited, new Response(proc.stdout).text()])
-  clearTimeout(timer)
   expect(code).toBe(0)
   expect(text).toContain('hook')
 })

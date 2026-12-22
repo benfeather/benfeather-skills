@@ -67,7 +67,7 @@ withMounts('never deletes through a mount that stays: its files are kept', () =>
     'mount -t tmpfs portal "$d/doc"',
     'echo mine > "$d/doc/user-file"',
     'touch "$d/wayland-1"',
-    '(cd "$d/doc" && exec sleep 30) & holder=$!',
+    '(cd "$d/doc" && exec sleep 600) & holder=$!',
     `D="$d" "$0" -e "import { removeRuntimeFolder } from '${module}'; removeRuntimeFolder(process.env.D)"`,
     '[ -e "$d/doc/user-file" ] && echo kept',
     '[ -e "$d/wayland-1" ] || echo removed',

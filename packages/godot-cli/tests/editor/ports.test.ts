@@ -7,7 +7,7 @@ import { afterEach, expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { editorProject, editorWorktree } from '../support/editor-project.ts'
-import { defined } from '../support/fixtures.ts'
+import { defined, unhurriedS } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
 const cleanup: (() => void)[] = []
@@ -59,7 +59,7 @@ it("a worktree's editor skips a port set another editor has reserved before bind
   cleanup.push(() => {
     rmSync(other, { force: true })
   })
-  const result = await inProcess(wt, 'editor start', { timeout: 20 }, f.env())
+  const result = await inProcess(wt, 'editor start', { timeout: unhurriedS }, f.env())
   expect(result.error).toBeNull()
   const { started } = startedEditor.parse(result.data)
   expect(started.ports.debug).not.toBe(first)
@@ -71,11 +71,11 @@ it("a worktree's editor skips a port set another editor has reserved before bind
   // Once the reserving process has gone, its set is free to take again.
   const gone = Bun.spawnSync(['true']).pid
   writeFileSync(other, JSON.stringify({ ...live, pid: gone, identity: 'gone' }))
-  const again = await inProcess(wt, 'editor start', { timeout: 20 }, f.env())
+  const again = await inProcess(wt, 'editor start', { timeout: unhurriedS }, f.env())
   expect(again.error).toBeNull()
   // The dead editor's reservation is dropped: the set is this worktree's now, or, when something
   // else on the machine listens on it, nobody's.
   const after = reservationRoot(other)
   expect([null, wt]).toContain(after)
   expect(startedEditor.parse(again.data).started.ports.debug === first).toBe(after !== null)
-}, 60_000)
+})

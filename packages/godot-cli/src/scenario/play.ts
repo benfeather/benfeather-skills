@@ -30,16 +30,21 @@ export interface Played {
   readonly importCache?: ImportCacheReport | null
 }
 
-/** A play's plan as its turn found the tree, and whether the tree moved since the project was built. */
+/**
+ * A play as its turn found the tree: its plan, the recent peaks its copies claim by, whether the
+ * tree moved since the project was built, and the import the turn ran first.
+ */
 export interface TurnPlan {
   readonly plan: Plan
+  readonly peaksGB: ScenarioTurn['peaksGB']
   readonly moved: boolean
+  readonly importCache: ImportCacheReport | null
 }
 
 /**
- * The turns a run's plays take (turns.ts: a drawn one takes the GPU for itself): `turn` plays one
- * iteration in the context it gives, with its plan as it found the tree, and `playedOn` says what
- * they all played on, for the passes to keep.
+ * The turns a run's plays take (turns.ts: each takes the GPU and engines it needs for itself):
+ * `turn` plays one iteration in the context it gives, with its plan as it found the tree, and
+ * `playedOn` says what they all played on, for the passes to keep.
  */
 export interface IterationTurns {
   readonly turn: <T>(plan: Plan, play: (ctx: Context, now: TurnPlan) => Promise<T>) => Promise<T>
@@ -76,9 +81,10 @@ async function recorded(
 
 /**
  * Plays the scenarios `reuse` leaves to play, `input.repeat` times, each iteration in a turn of its
- * own when given `turns` (else all in the run's), and keeps their passes: with turns, only on the
- * one tree they all played, as the checkout lease is set down between them. A turn that finds the
- * tree moved rebuilds the private project before its play.
+ * own when given `turns` (else all under the run's checkout lease, held throughout), and keeps
+ * their passes: with turns, only on the one tree they all played, as the lease may be set down
+ * before each. The private project is built in the first turn, and again in one that finds the tree
+ * moved.
  * @param ctx - The operation's context.
  * @param input - The input.
  * @param scenarioPlay - The scenario play.
@@ -97,31 +103,40 @@ export async function playScenarios(
 ): Promise<Played> {
   const reused = plans.flatMap((plan) => reuse.reused.get(plan.name) ?? [])
   if (reuse.play.length === 0) return { runs: [], reused }
-  const importCache = await ensureImportCache(ctx)
-  const turn = turns?.turn ?? ((plan, play) => play(ctx, { plan, moved: false }))
-  // The run's private project: a turn that finds the tree moved builds it again.
-  const site = { project: engineProject(ctx, 'scenario_project') }
+  // Without turns the lease is never set down, so one import serves every play.
+  const importCache = turns === undefined ? await ensureImportCache(ctx) : null
+  // The private project, and the import the run reports: its first.
+  const site: { project?: string | undefined; importCache: ImportCacheReport | null } = {
+    importCache,
+  }
+  const turn: IterationTurns['turn'] =
+    turns?.turn ??
+    ((plan, play) =>
+      play(ctx, { plan, peaksGB: recentPeaks(ctx.ws, plan.name), moved: false, importCache: null }))
+  const removeProject = () => {
+    if (site.project !== undefined) rmSync(site.project, { recursive: true, force: true })
+    site.project = undefined
+  }
   const runs: ScenarioRun[] = []
   try {
     for (let i = 0; i < input.repeat; i++)
       for (const [index, plan] of reuse.play.entries()) {
         // oxlint-disable-next-line eslint/no-await-in-loop -- scenario runs play one at a time, in turn
         const played = await turn(plan, (turnCtx, now) => {
+          site.importCache ??= now.importCache
           // The tree changed while the play waited for its turn: copy its imports and settings again.
-          if (now.moved) {
-            rmSync(site.project, { recursive: true, force: true })
-            site.project = engineProject(turnCtx, 'scenario_project')
-          }
+          if (now.moved) removeProject()
+          const project = (site.project ??= engineProject(turnCtx, 'scenario_project'))
           return scenarioIteration(turnCtx, input, {
             network,
-            project: site.project,
-            plan: sitedPlan(ctx, site.project, now.plan, {
+            project,
+            plan: sitedPlan(ctx, project, now.plan, {
               index,
               stem: stems.get(now.plan.name),
               repeat: i,
             }),
             i,
-            peaksGB: recentPeaks(ctx.ws, now.plan.name),
+            peaksGB: now.peaksGB,
           })
         })
         // A recording is encoded after the play's turn, so the GPU goes to the next run meanwhile.
@@ -131,9 +146,9 @@ export async function playScenarios(
         runs.push(await recorded(ctx, plan, played.granted, finished))
       }
   } finally {
-    rmSync(site.project, { recursive: true, force: true })
+    removeProject()
   }
   // A retry on this tree plays only what failed: keep's passes are the runs that passed.
   reuse.keep(runs, turns?.playedOn())
-  return { runs, reused, importCache }
+  return { runs, reused, importCache: site.importCache }
 }

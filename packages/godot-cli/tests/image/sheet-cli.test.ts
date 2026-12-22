@@ -36,7 +36,7 @@ it('the CLI waits for a failed sheet and ends its output with that failure', asy
     await runOperation(
       defined(operations.get('image sheet')),
       ['--out', '.tmp/x.png', '/etc/hostname'],
-      () => Promise.resolve(''),
+      () => '',
       { json: false, quiet: false },
     )
     const text = error.mock.calls.map((call) => call.join(' ')).join('\n')
@@ -69,7 +69,7 @@ async function sheetCli(root: string, args: readonly string[]): Promise<string> 
   process.chdir(root)
   const log = vi.spyOn(console, 'log').mockImplementation(() => {})
   try {
-    await runOperation(defined(operations.get('image sheet')), args, () => Promise.resolve(''), {
+    await runOperation(defined(operations.get('image sheet')), args, () => '', {
       json: false,
       quiet: false,
     })

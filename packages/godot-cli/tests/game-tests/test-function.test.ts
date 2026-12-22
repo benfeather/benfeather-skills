@@ -7,7 +7,7 @@ import { parseArguments } from '../../src/core/command.ts'
 import { execute, operations } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { loggedEngine } from '../support/fake-engine.ts'
-import { defined, inIsolation, useFixtures } from '../support/fixtures.ts'
+import { defined, inIsolation, useFixtures, testLimitMs } from '../support/fixtures.ts'
 import { caseNames } from '../support/gut-run.ts'
 
 await loadOperations()
@@ -53,7 +53,7 @@ inIsolation(
     expect(gutRuns().join('\n')).toContain('-gunit_test_name=test_holds')
     expect(gutRuns().join('\n')).not.toContain('fine_test.gd')
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -67,7 +67,7 @@ inIsolation(
     expect(caseNames(run.data, true)).toEqual(['heir_test'])
     expect(gutRuns().join('\n')).toContain('heir_test.gd')
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -80,7 +80,7 @@ inIsolation(
     expect(run.error?.message).not.toContain('fail_test')
     expect(gutRuns()).toEqual([])
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -90,7 +90,7 @@ inIsolation(
     const run = await execute('test', { names: ['fail'] }, f.ws.root)
     expect(run.error?.message).toContain('godot-cli test fail_test --test test_breaks')
   },
-  60_000,
+  testLimitMs,
 )
 
 it("--test is refused beside the profile's tests.command, which runs its own tests", async () => {

@@ -5,11 +5,12 @@ import type * as Runtime from '@benfeather-skills/engine-runtime'
 import { gib, memoryPool, poolStatus, run } from '@benfeather-skills/engine-runtime'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { checkout } from '../src/checkout.ts'
 import { entryPointPath } from '../src/entry-point.ts'
 import type { GuiRequest } from '../src/gui-request.ts'
 import { guiCommand, superviseGui } from '../src/gui-worker.ts'
-import { fakeBlender, freePort, scratch, withFakes } from './fake.ts'
-import { testMachine } from './held.ts'
+import { fakeBlender, freePort, scratch, until, withFakes } from './fake.ts'
+import { holdPool, slotsHeld, testMachine } from './held.ts'
 
 // A run is the process boundary: one test has it end without ever starting.
 vi.mock('@benfeather-skills/engine-runtime', async (original) => {
@@ -116,6 +117,28 @@ describe('the GUI supervisor, failing', () => {
     vi.stubEnv('BLENDER_CLI_GUI_MEMORY_GB', '1')
     const unwritable = { ...(await request(blender, scratch())), log: '/nonexistent/gui.log' }
     await expect(superviseGui(unwritable, testMachine())).rejects.toThrow(/ENOENT/u)
+  })
+
+  it('exits 143 when stopped while it waits for a slot, before Blender starts', async () => {
+    vi.stubEnv('ENGINE_RUNTIME_SLOTS', '1')
+    const blender = fakeBlender()
+    const dir = scratch()
+    const queued = await request(blender, dir)
+    const path = join(dir, 'request.json')
+    writeFileSync(path, JSON.stringify(queued))
+    const ws = checkout(dir)
+    const holder = await holdPool(ws, 'bake')
+    const env = withFakes(blender, { BLENDER_CLI_MEMORY_FLOOR_GB: '0' })
+    const worker = Bun.spawn([process.execPath, entryPointPath('gui-worker'), path], { env })
+    try {
+      await until(() => slotsHeld(ws).waiting.length === 1)
+      worker.kill('SIGTERM')
+      expect(await worker.exited).toBe(143)
+      expect(existsSync(queued.marker)).toBe(false)
+    } finally {
+      worker.kill('SIGKILL')
+      await holder.release()
+    }
   })
 
   it('exits 143 when stopped while its display starts, and needs a request', async () => {

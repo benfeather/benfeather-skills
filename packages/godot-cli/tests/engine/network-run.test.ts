@@ -8,7 +8,7 @@ import { afterEach, expect, vi } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { cliPath, fixture, inIsolation } from '../support/fixtures.ts'
+import { cliPath, fixture, inIsolation, testLimitMs } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -49,5 +49,5 @@ exit 1
       f.close()
     }
   },
-  60_000,
+  testLimitMs,
 )

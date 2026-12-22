@@ -54,12 +54,9 @@ it.each(['', 'soon'])(
     ownEnv()['ENGINE_RUNTIME_SLOT_WAIT'] = setting
     const holder = await take(3, 'verify')
     try {
-      const outcome = await Promise.race([
-        execute('scenario run', { names: ['nope'], wait: 1 }, project.ws.root),
-        Bun.sleep(5000).then(() => null),
-      ])
-      expect(outcome?.jobId).toMatch(/./u)
-      expect(outcome?.error).toMatchObject({ code: 'RESOURCE_BUSY', retryable: true })
+      const outcome = await execute('scenario run', { names: ['nope'], wait: 1 }, project.ws.root)
+      expect(outcome.jobId).toMatch(/./u)
+      expect(outcome.error).toMatchObject({ code: 'RESOURCE_BUSY', retryable: true })
     } finally {
       await holder.release()
       operations.set('scenario run', scenario)

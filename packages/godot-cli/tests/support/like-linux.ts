@@ -15,7 +15,7 @@ export const hostPlatform = process.platform
 const standIns = {
   unshare: '#!/bin/sh\nshift\nexec "$@"\n',
   ip: '#!/bin/sh\n',
-  Xvfb: '#!/bin/sh\necho 99\nexec sleep 30\n',
+  Xvfb: '#!/bin/sh\necho 99\nexec sleep 600\n',
 }
 
 /**
