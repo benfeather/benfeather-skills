@@ -2,22 +2,15 @@
 // whole GPU, and its frames measured.
 import { availableParallelism, loadavg } from 'node:os'
 
-import { z } from 'zod'
-
 import { config } from '../core/config.ts'
+import { valueAt } from '../core/narrow.ts'
 import type { Context } from '../core/operations.ts'
 import { lensOf } from '../scene/capture-file.ts'
 import { outcomeOf, rendererFact, requireStage, runStage } from '../scene/stage.ts'
 import { poseRate, type BenchFile, type Clip } from './bench-file.ts'
 import type { BenchInput } from './bench-input.ts'
-import { logged, measureClip, rawClip, unknownOnly } from './measure.ts'
+import { measureRun, rawRun } from './measure.ts'
 import type { Played } from './report.ts'
-
-const outcome = z.object({
-  engine: z.string(),
-  clips: z.array(rawClip),
-  outside: z.array(logged),
-})
 
 /** What each run plays: the bench file, its clips and the frame's size. */
 type Plan = Readonly<{ file: BenchFile; clips: readonly Clip[]; size: readonly number[] }>
@@ -46,16 +39,13 @@ async function playOnce(ctx: Context, input: BenchInput, plan: Plan, run: number
     extra: ['--resolution', '320x180', '--disable-vsync'],
   })
   requireStage(staged, 'SCENE_BENCH_FAILED', 'scene bench')
-  const played = outcomeOf(staged, outcome, 'bench.gd')
-  const [load = 0] = loadavg()
-  const known = config(ctx.ws).engine.knownErrors
+  const played = outcomeOf(staged, rawRun, 'bench.gd')
   return {
     renderer: rendererFact(staged),
     engine: played.engine,
-    load: Number(load.toFixed(1)),
+    load: Number(valueAt(loadavg(), 0).toFixed(1)),
     cores: availableParallelism(),
-    clips: played.clips.map((clip) => measureClip(clip, known)),
-    outside: unknownOnly(played.outside, known),
+    ...measureRun(played, config(ctx.ws).engine.knownErrors),
   }
 }
 

@@ -3,9 +3,13 @@ import { expect, it } from 'vitest'
 
 import { benchFile } from '../../src/bench/bench-file.ts'
 import { compareReports } from '../../src/bench/compare.ts'
+import { execute } from '../../src/core/operations.ts'
 import type { Values } from '../../src/bench/measure.ts'
 import { reportOf, type Report } from '../../src/bench/report.ts'
+import { useFixtures } from '../support/fixtures.ts'
 import { played, valuesOf } from './played.ts'
+
+const fixtures = useFixtures()
 
 type Runs = readonly Partial<Values>[]
 
@@ -95,4 +99,15 @@ it('another renderer is allowed, and said', () => {
     `The renderer differs: ${before.renderer} -> ${after.renderer}.`,
   ])
   expect(compareReports(before, before).notes).toEqual([])
+})
+
+it('the command reads the two report files', async () => {
+  const f = fixtures({
+    'project.godot': 'config_version=5\n',
+    'before.json': JSON.stringify(reported(means(8, 8, 8, 8))),
+    'after.json': JSON.stringify(reported(means(5, 5, 5, 5))),
+  })
+  const given = { before: 'before.json', after: 'after.json' }
+  const { data } = await execute('scene bench compare', given, f.ws.root)
+  expect(data).toMatchObject({ changed: ['hall mean_ms: 8 -> 5, better by 37.5%'] })
 })

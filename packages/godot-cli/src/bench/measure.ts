@@ -59,7 +59,7 @@ export const includes: Readonly<Record<Metric | 'median', string>> = {
   warnings: 'warnings logged during the segment',
 }
 
-/** What a runner writes of a line Godot logged. */
+/** A line Godot logged, as gd/bench_log.gd writes it. */
 export const logged = z.object({ line: z.string(), count: z.number() })
 
 /** A line Godot logged, and how many times. */
@@ -82,6 +82,13 @@ export const rawClip = z.object({
 
 /** One segment of one run. */
 export type RawClip = z.infer<typeof rawClip>
+
+/** One run, as gd/bench.gd writes it: its segments, and what Godot logged outside them. */
+export const rawRun = z.object({
+  engine: z.string(),
+  clips: z.array(rawClip),
+  outside: z.array(logged),
+})
 
 /** A segment's values in one run; null is one the machine could not measure. */
 export type Values = Readonly<Record<Metric, number | null>>
@@ -126,21 +133,10 @@ function hitchesOf(clip: RawClip): z.infer<typeof hitch>[] {
   return all.filter((each) => each.ms > 1000 / 30).toSorted((a, b) => b.ms - a.ms)
 }
 
-/**
- * What Godot logged, less the errors the project knows about.
- * @param log - The lines and their counts.
- * @param known - The project's engine.knownErrors.
- * @returns The rest.
- */
-export const unknownOnly = (log: readonly Logged[], known: KnownErrors): Logged[] =>
+const unknownOnly = (log: readonly Logged[], known: KnownErrors): Logged[] =>
   log.filter((each) => !isKnownError(each.line, known))
 
-/**
- * How many errors and warnings a log holds.
- * @param log - The lines and their counts.
- * @returns The two counts.
- */
-export function countLog(log: readonly Logged[]): { errors: number; warnings: number } {
+function countLog(log: readonly Logged[]): { errors: number; warnings: number } {
   const warnings = sum(log.filter((each) => isWarning(each)).map((each) => each.count))
   return { errors: sum(log.map((each) => each.count)) - warnings, warnings }
 }
@@ -183,6 +179,20 @@ export function measureClip(clip: RawClip, known: KnownErrors): Measured {
     log,
   }
 }
+
+/**
+ * One run in numbers.
+ * @param run - What the runner recorded.
+ * @param known - The project's engine.knownErrors, which don't count.
+ * @returns Its segments, and what it logged outside them.
+ */
+export const measureRun = (
+  run: Pick<z.infer<typeof rawRun>, 'clips' | 'outside'>,
+  known: KnownErrors,
+): { clips: Measured[]; outside: Logged[] } => ({
+  clips: run.clips.map((clip) => measureClip(clip, known)),
+  outside: unknownOnly(run.outside, known),
+})
 
 const reading = z.object({ median: z.number(), runs: z.array(z.number()).min(1) }).nullable()
 

@@ -44,11 +44,15 @@ it('a hitch names its run, its time and its slow part, the worst first', () => {
 })
 
 it('what was logged is told once, with how often and where', () => {
-  const lost = { line: 'ERROR: lost', count: 2 }
-  const run = played([rawFrames([5000], { log: [lost] })], [{ line: 'WARNING: slow', count: 1 }])
+  const log = [
+    { line: 'WARNING: late', count: 1 },
+    { line: 'ERROR: lost', count: 2 },
+  ]
+  const run = played([rawFrames([5000], { log })], [{ line: 'WARNING: slow', count: 1 }])
   const text = describeReport(reportOf({ ...about, file: file() }, [run, run]))
   expect(text.logged).toEqual([
     'hall: ERROR: lost (4 times in 2 runs)',
+    'hall: WARNING: late (2 times in 2 runs)',
     'outside the segments: WARNING: slow (2 times in 2 runs)',
   ])
 })

@@ -1,5 +1,5 @@
 // A bench's runs made up for the tests, as gd/bench.gd's would come out.
-import { measureClip, type Logged, type RawClip, type Values } from '../../src/bench/measure.ts'
+import { measureRun, type Logged, type RawClip, type Values } from '../../src/bench/measure.ts'
 import type { Played } from '../../src/bench/report.ts'
 
 /**
@@ -35,8 +35,7 @@ export const played = (clips: readonly RawClip[], outside: readonly Logged[] = [
   engine: '4.7.2-stable',
   load: 2,
   cores: 8,
-  clips: clips.map((clip) => measureClip(clip, [])),
-  outside,
+  ...measureRun({ clips: [...clips], outside: [...outside] }, []),
 })
 
 /**
