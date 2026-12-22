@@ -7,7 +7,7 @@ import { run } from '@benfeather-skills/engine-runtime'
 
 import { valueAt } from '../core/narrow.ts'
 import { onPath } from '../core/on-path.ts'
-import type { Context } from '../core/operations.ts'
+import { jobOf, type Context } from '../core/operations.ts'
 import { contactSheet } from '../engine/visuals.ts'
 import { flagImages, framePath } from './walk-frames.ts'
 import type { Flag } from './walk-report.ts'
@@ -91,17 +91,17 @@ export function pageGroups(groups: readonly (readonly unknown[])[], size: number
   return pages
 }
 
+/** The sheets' paths, the flagged sheets', and the flagged sheet each flag is on. */
+type Sheets = Readonly<{ sheets: string[]; flagged: string[]; sheetOf: string[] }>
+
 /**
  * Tiles the sampled frames, captioned, sheetFrames to a sheet, into sheet-NN.png in `out`; and
  * every flag's images likewise into flagged-NN.png.
  * @param ctx - The operation's context.
  * @param walk - What the sheets show.
- * @returns The sheets' paths, the flagged sheets', and the flagged sheet each flag is on.
+ * @returns Where they are.
  */
-export async function walkSheets(
-  ctx: Context,
-  walk: Shown,
-): Promise<{ sheets: string[]; flagged: string[]; sheetOf: string[] }> {
+async function walkSheets(ctx: Context, walk: Shown): Promise<Sheets> {
   const draw = async (name: string, pages: readonly (readonly string[])[]) => {
     const drawn: string[] = []
     for (const [page, images] of pages.entries()) {
@@ -147,16 +147,16 @@ const sheetOf = (out: string, images: readonly string[]) => ({
   columns: 4,
 })
 
+/** A folder of frames, their fps and the MP4 to write of them. */
+type Video = Readonly<{ dir: string; fps: number; output: string }>
+
 /**
  * Encodes a folder's frames as an H.264 MP4 at fps, when ffmpeg is on the PATH.
  * @param ctx - The operation's context.
- * @param video - The folder of frames, the fps and the MP4 to write.
- * @returns The MP4's path, or why there is none.
+ * @param video - The frames and the MP4.
+ * @returns Why there is no MP4, or null once there is.
  */
-export async function walkVideo(
-  ctx: Context,
-  video: Readonly<{ dir: string; fps: number; output: string }>,
-): Promise<string> {
+async function walkVideo(ctx: Context, video: Video): Promise<string | null> {
   if (onPath('ffmpeg', ctx.env) === null) return 'none: ffmpeg is not on the PATH'
   const result = await run(
     [
@@ -181,8 +181,25 @@ export async function walkVideo(
     ],
     { cwd: ctx.ws.root, env: ctx.env, signal: ctx.signal },
   )
-  if (result.exitCode !== 0) return `none: ffmpeg failed: ${result.output.slice(-300)}`
-  return video.output
+  return result.exitCode === 0 ? null : `none: ffmpeg failed: ${result.output.slice(-300)}`
+}
+
+/**
+ * Draws a walk's sheets and encodes its video, side by side, as neither reads the other. The job
+ * lists the video after the sheets, whichever is done first.
+ * @param ctx - The operation's context.
+ * @param walk - What the sheets show.
+ * @param video - The frames and the MP4.
+ * @returns Where the sheets are, and the MP4's path or why there is none.
+ */
+export async function walkPictures(
+  ctx: Context,
+  walk: Shown,
+  video: Video,
+): Promise<Sheets & Readonly<{ video: string }>> {
+  const [sheets, missing] = await Promise.all([walkSheets(ctx, walk), walkVideo(ctx, video)])
+  if (missing === null) jobOf(ctx).artifact(video.output)
+  return { ...sheets, video: missing ?? video.output }
 }
 
 /**

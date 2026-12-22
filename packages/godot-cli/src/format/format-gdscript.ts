@@ -93,11 +93,12 @@ async function formatBatch(
       if (paths.length === 0) continue
       const name = width === undefined ? 'gdscript_format' : `gdscript_format_${width}`
       const log = logSuffix === undefined ? undefined : ctx.job?.log(name + logSuffix)
+      const logged = { ...options, ...(log === undefined ? {} : { log }) }
       const formatter = [...command, ...widthArgs(width), ...flags]
       // oxlint-disable-next-line eslint/no-await-in-loop -- one formatter run per width, in turn
       const result = await (flags.includes('--check')
         ? checkInParts(ctx, formatter, paths, log)
-        : run([...formatter, ...paths], { ...options, ...(log === undefined ? {} : { log }) }))
+        : run([...formatter, ...paths], logged))
       if (result.exitCode !== 0 || result.timedOut) return result
     }
     return undefined

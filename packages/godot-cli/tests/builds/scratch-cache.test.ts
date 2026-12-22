@@ -1,6 +1,15 @@
 // A scratch worktree's import cache: the checkout's serves it with no engine while the two hold the
 // same files, and Godot imports what differs. The engine is the fake one, which logs each import.
-import { existsSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 
 import { git } from '@benfeather-skills/engine-runtime'
@@ -89,5 +98,21 @@ inIsolation(
     const later = new Date(Date.now() + 60_000)
     utimesSync(join(stale.root, asset.source), later, later)
     expect((await stale.add()).imports).toBe(1)
+  },
+)
+
+inIsolation(
+  'a link is left as it is checked out, and a checkout with no cache imports',
+  async () => {
+    const { root, add } = checkout()
+    symlinkSync('notes.txt', join(root, 'link.txt'))
+    git(root, ['add', '--all'])
+    git(root, ['-c', 'user.name=A', '-c', 'user.email=a@example.invalid', 'commit', '-qm', 'link'])
+    const { path, imports } = await add()
+    expect(imports).toBe(0)
+    expect(readlinkSync(join(path, 'link.txt'))).toBe('notes.txt')
+    const bare = checkout()
+    rmSync(join(bare.root, '.godot'), { recursive: true })
+    expect((await bare.add()).imports).toBe(1)
   },
 )

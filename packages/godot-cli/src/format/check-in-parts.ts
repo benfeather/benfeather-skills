@@ -5,6 +5,7 @@ import { join } from 'node:path'
 
 import { type ProcessResult, run } from '@benfeather-skills/engine-runtime'
 
+import { valueAt } from '../core/narrow.ts'
 import type { Context } from '../core/operations.ts'
 import { processesAtOnce, sideBySide } from '../core/side-by-side.ts'
 
@@ -29,7 +30,7 @@ function partsOf(root: string, files: readonly string[]): string[][] {
   let before = 0
   for (const [index, file] of files.entries()) {
     parts[Math.min(count - 1, Math.floor((before * count) / total))]?.push(file)
-    before += sizes[index] ?? 0
+    before += valueAt(sizes, index)
   }
   return parts.filter((part) => part.length > 0)
 }
