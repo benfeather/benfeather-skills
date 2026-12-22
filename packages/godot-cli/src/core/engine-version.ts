@@ -10,6 +10,8 @@ import { z } from 'zod'
 
 const fileSchema = z.object({
   path: z.string(),
+  // Two builds put in place within a tick of the file system's clock share their times.
+  inode: z.number(),
   size: z.number(),
   modifiedMs: z.number(),
   changedMs: z.number(),
@@ -48,8 +50,8 @@ function engineFile(executable: string | null): EngineFile | undefined {
   try {
     const path = realpathSync(executable)
     if (!/godot/iu.test(basename(path)) || isScript(path)) return undefined
-    const { size, mtimeMs, ctimeMs } = statSync(path)
-    return { path, size, modifiedMs: mtimeMs, changedMs: ctimeMs }
+    const { ino, size, mtimeMs, ctimeMs } = statSync(path)
+    return { path, inode: ino, size, modifiedMs: mtimeMs, changedMs: ctimeMs }
   } catch {
     return undefined
   }
