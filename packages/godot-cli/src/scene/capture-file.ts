@@ -26,13 +26,14 @@ export const captureFileFields = {
       every: z.int().positive(),
       luma: z.number().nonnegative(),
       chroma: z.number().nonnegative(),
+      drift: z.number().nonnegative(),
       steady: z.int().positive(),
       cap: z.int().nonnegative(),
     })
     .partial()
     .default({})
     .describe(
-      'Convergence settle tuning (gd/frame_settle.gd): block px, frames between samples, the luma and chroma steps (0-255) under which a sample is steady, the steady samples in a row that end the wait, and the frame cap.',
+      'Convergence settle tuning (gd/frame_settle.gd): block px, frames between samples, the luma and chroma steps (0-255) under which a sample is steady, the net luma change over the last steady steps that is a slow drift, the steady samples in a row that end the wait, and the frame cap, which a picture that only drifts may pass fourfold.',
     ),
   lead: z
     .strictObject({
