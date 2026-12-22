@@ -11,7 +11,7 @@ import {
 import astV8ToIstanbul from 'ast-v8-to-istanbul'
 import { parseSync } from 'rolldown/utils'
 
-import { runsOf, type ChildRun } from './child-files.ts'
+import { isWhole, runsOf, type ChildRun } from './child-files.ts'
 import { sourceMap } from './coverage-build.ts'
 
 /**
@@ -25,7 +25,9 @@ export async function childReport(
   included: (path: string) => boolean,
 ): Promise<CoverageMap> {
   const files = await readdir(directory).catch(() => [])
-  const texts = await Promise.all(files.map((file) => readFile(join(directory, file), 'utf8')))
+  const texts = await Promise.all(
+    files.filter((file) => isWhole(file)).map((file) => readFile(join(directory, file), 'utf8')),
+  )
   const runs = texts
     .flatMap((text): ChildRun[] => runsOf(JSON.parse(text)))
     .filter((run) => included(fileURLToPath(run.coverage.url)))

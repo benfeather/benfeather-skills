@@ -76,6 +76,13 @@ describe('childReport', () => {
     expect(report.files()).toEqual([])
   })
 
+  it('passes over the file of a child killed as it wrote', async () => {
+    runChild('3')
+    writeFileSync(join(directory, '1-1.json.part'), '{"runs":[{"cov')
+    const report = await childReport(directory, () => true)
+    expect(report.files()).toContain(parity)
+  })
+
   it('writes nothing for a child that never had the variable', () => {
     Bun.spawnSync([process.execPath, '--preload', preload, cli, '3'], {
       env: {},

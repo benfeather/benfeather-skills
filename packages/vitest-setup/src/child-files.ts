@@ -1,6 +1,6 @@
 // The files a test run's Bun children write their coverage to, which the provider reads at the
 // run's end: where they go, which sources they cover, and what each holds.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Profiler } from 'node:inspector'
 
@@ -69,6 +69,14 @@ export function runsOf(written: unknown): ChildRun[] {
 }
 
 /**
+ * Whether `name`, in a run's folder, is a child's whole coverage: a child killed as it writes leaves
+ * its file under another name.
+ * @param name - The file's name.
+ * @returns Whether to read it.
+ */
+export const isWhole = (name: string): boolean => name.endsWith('.json')
+
+/**
  * Writes a child's coverage of the files it ran as their coverage builds into the run's folder, a
  * file per child, each with its build. Any other script's offsets would match no build.
  * @param directory - The run's folder.
@@ -85,5 +93,7 @@ export function writeChildCoverage(
     return build === undefined ? [] : [{ coverage, code: build.code, map: build.map }]
   })
   mkdirSync(directory, { recursive: true })
-  writeFileSync(join(directory, `${process.pid}-${Date.now()}.json`), JSON.stringify({ runs }))
+  const path = join(directory, `${process.pid}-${Date.now()}.json`)
+  writeFileSync(`${path}.part`, JSON.stringify({ runs }))
+  renameSync(`${path}.part`, path)
 }
