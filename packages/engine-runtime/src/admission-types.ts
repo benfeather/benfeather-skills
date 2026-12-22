@@ -49,8 +49,9 @@ export type Machine = Readonly<{
 
 /**
  * A lease a root caller holds on its checkout, which its tool defines: set down while its run
- * queues for the GPU, or for its engines (Run.readsWhenAdmitted), and taken back at the front of the
- * checkout's line. A take-back that outwaits `waitMs` fails RESOURCE_BUSY. The admissions it makes hold it for what runs inside them.
+ * queues for the GPU, or for its engines (Run.readsWhenAdmitted), and taken back at the front of
+ * the checkout's line. A take-back that outwaits `waitMs` fails RESOURCE_BUSY. The admissions it
+ * makes hold it for what runs inside them.
  */
 export type CheckoutLease = Readonly<{
   setDown: () => void

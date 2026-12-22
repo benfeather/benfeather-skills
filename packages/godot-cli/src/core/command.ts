@@ -1,4 +1,5 @@
-// The command line's words routed to an operation, and the command tree their help is rendered from.
+// The command line's words routed to an operation, and the command tree their help is rendered
+// from.
 import { ToolError } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 

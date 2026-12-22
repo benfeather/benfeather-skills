@@ -32,8 +32,9 @@ export type Drawing = Readonly<{
  * time take, the checkout lease set down while it waits for them; GPU_NOT_INHERITED where
  * waiting would hold what the GPU's holder may wait on. The action gets the context as the turn
  * left it, whose env holds the grant, and `draw`, which runs Godot headless or on a private display
- * started for it (displayArgs), its result's slotWaitMs counting the turn's wait. Whatever the action reads from the tree (the import
- * cache, a project snapshot), it reads after the wait, on the tree it took back.
+ * started for it (displayArgs), its result's slotWaitMs counting the turn's wait. Whatever the
+ * action reads from the tree (the import cache, a project snapshot), it reads after the wait, on
+ * the tree it took back.
  * @param ctx - The operation's context.
  * @param drawing - The drawing.
  * @param action - The action.

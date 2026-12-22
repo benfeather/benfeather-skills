@@ -73,8 +73,8 @@ const within = <C extends AdmissionContext>(ctx: C, held: Admission): C => ({
 })
 
 /**
- * A turn: what it is named in waits, how it draws, whether it times frames, and the engines it takes
- * for the launches in it, if any.
+ * A turn: what it is named in waits, how it draws, whether it times frames, and the engines it
+ * takes for the launches in it, if any.
  */
 export type Turn = Readonly<{
   operation: string
@@ -86,9 +86,9 @@ export type Turn = Readonly<{
 /**
  * Runs `action` in a turn: an admission holding the GPU when `turn.render` is gpu (all of it when
  * timed), `turn.engines`, the context's checkout lease set down while it waits for either and held
- * again before `action`, which so reads the checkout itself, and the checkout lease the context holds, so the godot-cli commands it starts
- * take it as handed over. The action gets the context as the turn leaves it, whose launches nest in
- * it, and the turn's admission.
+ * again before `action`, which so reads the checkout itself, and the checkout lease the context
+ * holds, so the godot-cli commands it starts take it as handed over. The action gets the context as
+ * the turn leaves it, whose launches nest in it, and the turn's admission.
  *
  * @param ctx - The operation's context.
  * @param turn - The turn.

@@ -21,8 +21,8 @@ export type EngineRunInput = Readonly<{
 
 /**
  * Godot on the arguments, through the script runner, where displayPlan says (holding a slot of the
- * GPU lease for gpu, or all of it when `timed`), stopped at the first line engineRunStop names. The import cache is refreshed in its turn, on the
- * checkout Godot then runs on.
+ * GPU lease for gpu, or all of it when `timed`), stopped at the first line engineRunStop names. The
+ * import cache is refreshed in its turn, on the checkout Godot then runs on.
  * @param ctx - The operation's context.
  * @param input - The input.
  * @returns The process result, and the import it ran first, if any.

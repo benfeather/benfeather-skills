@@ -1,7 +1,8 @@
 // An admission's turn on the GPU, its first grant: inherited from the admission it runs inside,
-// or waited for with the caller's checkout lease set down, which admission-lease.ts takes back. A run inside an admission holding engine slots, a memory claim or a
-// checkout lease its caller cannot set down (one a parent process handed it), but not the GPU, may
-// not wait for it: its wait would hold what the GPU's holder may be waiting on.
+// or waited for with the caller's checkout lease set down, which admission-lease.ts takes back. A
+// run inside an admission holding engine slots, a memory claim or a checkout lease its caller
+// cannot set down (one a parent process handed it), but not the GPU, may not wait for it: its wait
+// would hold what the GPU's holder may be waiting on.
 
 import type { AdmissionRecord } from './admission-record.ts'
 import type { AdmissionStep } from './admission-step.ts'
