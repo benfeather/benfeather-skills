@@ -1,5 +1,6 @@
-// The Blender a run starts: found, checked to be 5.1 or newer, and the command line that runs a
-// Python script in it headless, with blendkit on its sys.path.
+// The Blender a run starts: found, and the command line that runs a Python script in it headless,
+// with blendkit on its sys.path. blendkit needs 5.1 or newer, which a run asks Blender itself as it
+// starts: a `--version` probe first would start Blender twice.
 
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -18,8 +19,8 @@ export interface Blender {
   readonly version: string
 }
 
-/** Each Blender found, by the path it was found at: its version is probed once. */
-const found = new Map<string, Blender>()
+/** The oldest Blender blendkit runs on, as major and minor. */
+const oldest = [5, 1] as const
 
 /**
  * The version `--version` prints (5.1.1), or undefined when it prints none.
@@ -57,8 +58,21 @@ function blenderPath(
 function supported(version: string): boolean {
   // A version of no digits reads as NaN, which no comparison passes
   const [major, minor] = version.split('.').map(Number)
-  return Number(major) > 5 || (major === 5 && Number(minor) >= 1)
+  const [oldestMajor, oldestMinor] = oldest
+  return Number(major) > oldestMajor || (major === oldestMajor && Number(minor) >= oldestMinor)
 }
+
+/**
+ * The refusal of a Blender blendkit doesn't run on.
+ * @param path - The Blender executable.
+ * @param version - Its version.
+ * @returns BLENDER_TOO_OLD, naming both.
+ */
+const tooOld = (path: string, version: string): ToolError =>
+  new ToolError(
+    'BLENDER_TOO_OLD',
+    `Blender ${version} at ${path} is too old: this work needs ${oldest.join('.')} or newer.`,
+  )
 
 /**
  * The Blender at `path`, probed for its version; BLENDER_TOO_OLD under 5.1.
@@ -68,33 +82,67 @@ function supported(version: string): boolean {
 function probeBlender(path: string): Blender {
   const version = versionOf(path)
   if (version === undefined || !supported(version))
-    throw new ToolError(
-      'BLENDER_TOO_OLD',
-      `Blender ${version ?? 'of unknown version'} at ${path} is too old: this work needs 5.1 or newer.`,
-    )
+    throw tooOld(path, version ?? 'of unknown version')
   return { path, version }
 }
 
 /**
- * Blender: $BLENDER, else `blender` on PATH, else the macOS app's executable at `macApp`;
- * BLENDER_NOT_FOUND without one, and BLENDER_TOO_OLD under 5.1, which blendkit needs.
+ * Blender's executable: $BLENDER, else `blender` on PATH, else the macOS app's at `macApp`;
+ * BLENDER_NOT_FOUND without one.
  * @param env - The environment that names $BLENDER and PATH.
  * @param macApp - The macOS app's executable, where the app is looked for.
- * @returns The Blender runs use.
+ * @returns The executable runs use, its version unchecked.
  */
-export function findBlender(
+export function locateBlender(
   env: Readonly<Record<string, string | undefined>>,
   macApp = macAppPath,
-): Blender {
+): string {
   const path = blenderPath(env, macApp)
   if (path === null || !existsSync(path))
     throw new ToolError(
       'BLENDER_NOT_FOUND',
       'Blender was not found: this work needs Blender 5.1 or newer on PATH, or BLENDER set to it.',
     )
-  const blender = found.get(path) ?? probeBlender(path)
-  found.set(path, blender)
-  return blender
+  return path
+}
+
+/**
+ * The Blender runs use (locateBlender) with its version, which starts it: for a report of the
+ * version, or a session that isn't a run. BLENDER_TOO_OLD under 5.1.
+ * @param env - The environment that names $BLENDER and PATH.
+ * @param macApp - The macOS app's executable, where the app is looked for.
+ * @returns The Blender runs use.
+ */
+export const findBlender = (
+  env: Readonly<Record<string, string | undefined>>,
+  macApp = macAppPath,
+): Blender => probeBlender(locateBlender(env, macApp))
+
+/** What a run's Blender prints before its script when blendkit doesn't run on it. */
+const tooOldMark = 'blender-cli: too old: '
+
+/**
+ * What a run's Blender does before its script: stops if it is too old for blendkit, then puts
+ * blendkit on its sys.path.
+ */
+const prelude = [
+  'import bpy, sys',
+  `old = bpy.app.version[:2] < (${oldest.join(', ')})`,
+  `old and print(${JSON.stringify(tooOldMark)} + bpy.app.version_string, flush=True)`,
+  'old and sys.exit(1)',
+  // JSON's string is a Python string literal for any path.
+  `sys.path.insert(0, ${JSON.stringify(pythonDir)})`,
+].join('; ')
+
+/**
+ * The refusal a failed run's output holds when its Blender stopped as too old.
+ * @param path - The Blender it ran on.
+ * @param output - What it printed.
+ * @returns BLENDER_TOO_OLD, or undefined.
+ */
+export function tooOldRefusal(path: string, output: string): ToolError | undefined {
+  const line = output.split('\n').find((printed) => printed.startsWith(tooOldMark))
+  return line === undefined ? undefined : tooOld(path, line.slice(tooOldMark.length).trim())
 }
 
 /** A headless Blender run of a Python script: the file it opens first, if any, and its arguments. */
@@ -107,21 +155,20 @@ export interface ScriptRun {
 /**
  * The command that runs `run.script` in headless Blender with factory settings, blendkit
  * importable, exiting 1 on a Python error; the script's arguments follow Blender's `--`.
- * @param blender - The Blender to run.
+ * @param blender - The Blender executable to run.
  * @param run - The script, its arguments and the .blend it opens.
  * @returns The command line.
  */
-export function blenderCommand(blender: Readonly<Blender>, run: Readonly<ScriptRun>): string[] {
+export function blenderCommand(blender: string, run: Readonly<ScriptRun>): string[] {
   return [
-    blender.path,
+    blender,
     '-b',
     '--factory-startup',
-    ...(run.blend === undefined ? [] : [run.blend]),
     '--python-exit-code',
     '1',
-    // JSON's string is a Python string literal for any path.
     '--python-expr',
-    `import sys; sys.path.insert(0, ${JSON.stringify(pythonDir)})`,
+    prelude,
+    ...(run.blend === undefined ? [] : [run.blend]),
     '--python',
     run.script,
     '--',

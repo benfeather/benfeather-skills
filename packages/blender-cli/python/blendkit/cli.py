@@ -1,52 +1,29 @@
 """Command-line plumbing for scripts run through blender-cli: arguments, failure, tables.
 
-This module doesn't import bpy, so a CLI can parse its arguments (and print --help) under plain
-Python before it needs Blender.
+blender-cli declares each check's options, answers its --help and refuses its mistakes before
+Blender starts (its src/checks/), so a script here reads arguments that are already right.
 """
 
-import argparse
 import importlib.util
+import json
 import os
 import sys
+import types
 from typing import NoReturn
 
 
-def argv():
-    """The script's own arguments: those after Blender's `--`, or all of them under plain Python."""
-    args = sys.argv
-    if "--" in args:
-        args = args[args.index("--") + 1 :]
-        # blender-cli adds a `--`; a caller who wrote one too leaves a second.
-        return args[1:] if args[:1] == ["--"] else args
-    return args[1:]
+def arguments(check):
+    """The check's arguments, which blender-cli parsed: the JSON object after Blender's `--`.
 
-
-def parser(prog, description, epilog=None):
-    """An ArgumentParser whose help keeps the description's and epilog's line breaks."""
-    return argparse.ArgumentParser(
-        prog=prog,
-        description=description,
-        epilog=epilog,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
-
-
-def parse(p):
-    """Parses argv() with p."""
-    return p.parse_args(argv())
-
-
-def require_blender(p):
-    """Fails with the blender-cli command to use when bpy isn't importable (plain Python).
-
-    p is the script's parser, whose prog names its blender-cli check command.
+    Fails with the blender-cli command to use when started any other way, as under plain Python.
     """
-    if importlib.util.find_spec("bpy") is None:
-        script = os.path.basename(sys.argv[0])
+    given = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    if len(given) != 1 or importlib.util.find_spec("bpy") is None:
         fail(
-            "%s needs Blender: run it as `%s ...`, or `blender-cli run [--gpu] %s -- ...`"
-            % (script, p.prog, script)
+            "%s is blender-cli's: run it as `blender-cli %s ...`, or your own script as `blender-cli run`"
+            % (os.path.basename(sys.argv[0]), check)
         )
+    return types.SimpleNamespace(**json.loads(given[0]))
 
 
 def fail(msg, code=1) -> NoReturn:

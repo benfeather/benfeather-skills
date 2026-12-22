@@ -4,13 +4,20 @@
 import { join } from 'node:path'
 
 import { pythonDir } from './blender.ts'
+import type { CheckArguments } from './checks/arguments.ts'
+import { auditArguments } from './checks/audit.ts'
+import { exportCheckArguments } from './checks/export-check.ts'
+import { inspectArguments } from './checks/inspect.ts'
+import { selftestArguments } from './checks/selftest.ts'
+import { sheetArguments } from './checks/sheet.ts'
 
-/** A check: its script, whether it draws on the GPU, and its run's timeout in seconds. */
+/** A check: its script, whether it draws on the GPU, its run's timeout and what it takes. */
 export interface Check {
   readonly script: string
   readonly gpu: boolean
   readonly timeoutS: number
   readonly summary: string
+  readonly takes: CheckArguments
 }
 
 const table = {
@@ -19,30 +26,35 @@ const table = {
     gpu: false,
     timeoutS: 900,
     summary: 'numeric QA of an asset, PASS/FAIL per gate',
+    takes: auditArguments,
   },
   sheet: {
     script: 'sheet.py',
     gpu: true,
     timeoutS: 900,
     summary: 'render a review sheet of an asset to one PNG',
+    takes: sheetArguments,
   },
   'export-check': {
     script: 'export_check.py',
     gpu: false,
     timeoutS: 600,
     summary: 'reimport a GLB and check what Godot gets',
+    takes: exportCheckArguments,
   },
   inspect: {
     script: 'inspect_scene.py',
     gpu: false,
     timeoutS: 600,
     summary: 'print a scene summary of a .blend or model file',
+    takes: inspectArguments,
   },
   selftest: {
     script: 'selftest.py',
     gpu: true,
     timeoutS: 900,
     summary: "prove blendkit works on this machine's Blender",
+    takes: selftestArguments,
   },
 } as const satisfies Record<string, Check>
 

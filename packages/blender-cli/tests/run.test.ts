@@ -30,7 +30,7 @@ describe('a run', () => {
     const s = session(fakeBlender())
     const ws = checkout(s.cwd)
     const request = {
-      ...runRequest({ kind: 'check', name: 'audit', args: [] }, s.cwd, 5),
+      ...runRequest({ kind: 'check', name: 'audit', args: [], values: {} }, s.cwd, 5),
       script: '/fail.py',
     }
     const result = await asResult(
@@ -40,6 +40,17 @@ describe('a run', () => {
       s.signal,
     )
     expect(result.error).toMatchObject({ code: 'CHECK_FAILED', details: { exitCode: 3 } })
+  })
+
+  it('a run on a Blender too old for blendkit fails BLENDER_TOO_OLD, naming its version', async () => {
+    const s = session(fakeBlender())
+    const ws = checkout(s.cwd)
+    const request = runRequest({ kind: 'run', script: 'old.py', args: [], gpu: false }, s.cwd)
+    const run = blenderRun(s, ws, request, runLog(ws, 'run'))
+    await expect(run).rejects.toMatchObject({
+      code: 'BLENDER_TOO_OLD',
+      message: expect.stringContaining('4.5.3'),
+    })
   })
 
   it('a run past its time fails PROCESS_TIMEOUT, its report naming the log', async () => {
@@ -58,7 +69,7 @@ describe('a run', () => {
   })
 
   it("a check finds its script among blender-cli's own", () => {
-    const request = runRequest({ kind: 'check', name: 'sheet', args: [] }, '/')
+    const request = runRequest({ kind: 'check', name: 'sheet', args: [], values: {} }, '/')
     expect(existsSync(request.script)).toBe(true)
     expect(request).toMatchObject({ gpu: true, failure: 'CHECK_FAILED', timeoutMs: 900_000 })
   })

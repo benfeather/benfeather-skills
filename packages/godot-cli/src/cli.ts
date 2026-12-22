@@ -1,5 +1,4 @@
 #!/usr/bin/env bun
-import './core/quick-schemas.ts'
 import { readFileSync } from 'node:fs'
 
 import {

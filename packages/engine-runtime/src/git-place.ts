@@ -36,6 +36,34 @@ function mainCheckoutOf(root: string, commonDir: string): string {
   return main.slice('worktree '.length)
 }
 
+/** A git checkout, and the repository it belongs to. */
+export interface GitCheckout {
+  /** The checkout's root. */
+  readonly gitRoot: string
+  /** The git directory the repository's checkouts share. */
+  readonly commonDir: string
+  /** The repository's main checkout, which is this one unless it is a worktree. */
+  readonly mainCheckout: string
+}
+
+/**
+ * The git checkout `cwd` is in, in one git call where its git directory is a `.git` folder: every
+ * command of both tools asks this before anything else.
+ * @param cwd - The folder.
+ * @returns The checkout, every path real; undefined outside git.
+ */
+export function gitCheckout(cwd: string): GitCheckout | undefined {
+  const asked = ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir']
+  const [top, common] = gitIn(cwd, asked)?.split('\n') ?? []
+  if (top === undefined || common === undefined) return undefined
+  const gitRoot = realpathSync(top)
+  return {
+    gitRoot,
+    commonDir: realpathSync(common),
+    mainCheckout: realpathSync(mainCheckoutOf(cwd, common) || gitRoot),
+  }
+}
+
 /**
  * The git facts of the folder at `root` (a real path): the checkout that tracks it, which is the
  * folder itself or one holding it, and the folder's copy in the main checkout. A folder git doesn't
@@ -46,19 +74,17 @@ function mainCheckoutOf(root: string, commonDir: string): string {
 export function gitPlace(
   root: string,
 ): Pick<Workspace, 'gitRoot' | 'commonDir' | 'mainRoot' | 'isWorktree'> {
-  // One git call answers both: every command of both tools makes it before anything else.
-  const asked = ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir']
-  const [top = '', common = ''] = gitIn(root, asked)?.split('\n') ?? []
-  const untracked = { gitRoot: null, commonDir: join(root, '.git'), mainRoot: root }
-  if (top === '') return { ...untracked, isWorktree: false }
-  const gitRoot = realpathSync(top)
+  const checkout = gitCheckout(root)
   // A checkout's own root is never ignored; check-ignore exits 0 only when git ignores the path.
-  if (gitRoot !== root && gitIn(root, ['check-ignore', '-q', '.']) !== null)
-    return { ...untracked, isWorktree: false }
-  const mainCheckout = realpathSync(mainCheckoutOf(root, common) || gitRoot)
+  const tracks =
+    checkout !== undefined &&
+    (checkout.gitRoot === root || gitIn(root, ['check-ignore', '-q', '.']) === null)
+  if (!tracks)
+    return { gitRoot: null, commonDir: join(root, '.git'), mainRoot: root, isWorktree: false }
+  const { gitRoot, commonDir, mainCheckout } = checkout
   return {
     gitRoot,
-    commonDir: realpathSync(common),
+    commonDir,
     mainRoot: join(mainCheckout, relative(gitRoot, root)),
     isWorktree: mainCheckout !== gitRoot,
   }

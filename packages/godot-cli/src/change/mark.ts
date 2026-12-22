@@ -178,7 +178,9 @@ export function mark(ws: Workspace): Mark {
   return {
     kind: 'mark',
     head,
-    digests: Object.fromEntries(kept.map((path) => [path, pathDigest(ws, path, links.unpopulated)])),
+    digests: Object.fromEntries(
+      kept.map((path) => [path, pathDigest(ws, path, links.unpopulated)]),
+    ),
   }
 }
 

@@ -38,24 +38,15 @@ describe('Blender', () => {
     expect(() => findBlender({}, '/nonexistent/app')).toThrow(/not found/u)
   })
 
-  it('a run is headless, factory, blendkit first on sys.path, its arguments after --', () => {
-    const command = blenderCommand(
-      { path: '/b', version: '5.1.1' },
-      { script: '/s.py', args: ['--x'], blend: '/m.blend' },
-    )
-    expect(command).toEqual([
-      '/b',
-      '-b',
-      '--factory-startup',
-      '/m.blend',
-      '--python-exit-code',
-      '1',
-      '--python-expr',
-      `import sys; sys.path.insert(0, ${JSON.stringify(pythonDir)})`,
-      '--python',
-      '/s.py',
-      '--',
-      '--x',
-    ])
+  it('a run is headless, factory, blendkit put on sys.path before its file and script', () => {
+    const run = { script: '/s.py', args: ['--x'], blend: '/m.blend' }
+    const command = blenderCommand('/b', run)
+    expect(command.slice(0, 3)).toEqual(['/b', '-b', '--factory-startup'])
+    expect(command.slice(-5)).toEqual(['/m.blend', '--python', '/s.py', '--', '--x'])
+    const prelude = command[command.indexOf('--python-expr') + 1]
+    expect(prelude).toContain(`sys.path.insert(0, ${JSON.stringify(pythonDir)})`)
+    // The file a run opens may be one its Blender can't read: the version is asked first.
+    expect(prelude).toContain('bpy.app.version')
+    expect(blenderCommand('/b', { ...run, blend: undefined })).not.toContain('/m.blend')
   })
 })

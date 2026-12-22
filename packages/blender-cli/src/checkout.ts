@@ -2,11 +2,11 @@
 // repository's slot pool godot-cli's runs there share. Outside any checkout, runs share a loose
 // workspace in the user's cache, so a job never hashes a home folder's files.
 
-import { mkdirSync, realpathSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-import { git, gitPlace, ownEnv, type Workspace } from '@benfeather-skills/engine-runtime'
+import { gitCheckout, ownEnv, type Workspace } from '@benfeather-skills/engine-runtime'
 
 /**
  * The folder of a checkout's blender-cli state: its jobs and run logs.
@@ -40,11 +40,9 @@ function looseWorkspace(): Workspace {
  * @returns The run's workspace.
  */
 export function checkout(cwd = process.cwd()): Workspace {
-  let root: string
-  try {
-    root = realpathSync(git(cwd, ['rev-parse', '--show-toplevel']))
-  } catch {
-    return looseWorkspace()
-  }
-  return { root, ...gitPlace(root), state: stateOf(root) }
+  const found = gitCheckout(cwd)
+  if (found === undefined) return looseWorkspace()
+  const { gitRoot: root, commonDir, mainCheckout: mainRoot } = found
+  const isWorktree = mainRoot !== root
+  return { root, gitRoot: root, commonDir, mainRoot, isWorktree, state: stateOf(root) }
 }

@@ -4,11 +4,16 @@
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { asToolError, type Result, type Workspace } from '@benfeather-skills/engine-runtime'
+import {
+  asToolError,
+  ToolError,
+  type Result,
+  type Workspace,
+} from '@benfeather-skills/engine-runtime'
 
 import type { Command } from './args.ts'
-import { pythonDir } from './blender.ts'
 import { check } from './checks.ts'
+import { requireFiles } from './checks/arguments.ts'
 import { runBlender, type RunReport, type RunRequest } from './runs.ts'
 
 /** Where a command runs: the caller's folder, environment and OS, and what cancels it. */
@@ -24,15 +29,16 @@ export interface Session {
 const runTimeoutS = 3600
 
 /**
- * A script `run` names: as given from the caller's folder, else one of blender-cli's own.
+ * A file `run` names, from the caller's folder; INVALID_ARGUMENT where there is none, which Blender
+ * would take seconds to start and say.
  * @param cwd - The caller's folder.
- * @param script - The script as the command named it.
- * @returns The script's path.
+ * @param file - The file as the command named it.
+ * @returns The file's path.
  */
-function scriptPath(cwd: string, script: string): string {
-  const given = resolve(cwd, script)
-  const own = join(pythonDir, script)
-  return existsSync(given) || !existsSync(own) ? given : own
+function namedFile(cwd: string, file: string): string {
+  const path = resolve(cwd, file)
+  if (!existsSync(path)) throw new ToolError('INVALID_ARGUMENT', `No such file: ${path}`)
+  return path
 }
 
 /**
@@ -50,18 +56,20 @@ export function runRequest(
   if (command.kind === 'run')
     return {
       operation: 'run',
-      script: scriptPath(cwd, command.script),
+      script: namedFile(cwd, command.script),
       args: command.args,
       gpu: command.gpu,
       timeoutMs: (timeoutS ?? runTimeoutS) * 1000,
       failure: 'BLENDER_FAILED',
-      ...(command.blend === undefined ? {} : { blend: resolve(cwd, command.blend) }),
+      ...(command.blend === undefined ? {} : { blend: namedFile(cwd, command.blend) }),
     }
   const found = check(command.name)
+  requireFiles(found.takes, command.values, cwd)
   return {
     operation: command.name,
     script: found.script,
-    args: command.args,
+    args: [JSON.stringify(command.values)],
+    given: command.args,
     gpu: found.gpu,
     timeoutMs: (timeoutS ?? found.timeoutS) * 1000,
     failure: 'CHECK_FAILED',

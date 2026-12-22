@@ -17,7 +17,7 @@ import {
   type Workspace,
 } from '@benfeather-skills/engine-runtime'
 
-import { blenderCommand, findBlender, type ScriptRun } from './blender.ts'
+import { blenderCommand, locateBlender, tooOldRefusal, type ScriptRun } from './blender.ts'
 import { blenderCaller, blenderEngine, threadEnv } from './limits.ts'
 import { learnedPeak, recentPeakGB, recordPeak } from './peaks.ts'
 
@@ -28,6 +28,8 @@ export interface RunRequest extends ScriptRun {
   /** Whether it renders or bakes on the GPU, so takes the GPU lease. */
   readonly gpu: boolean
   readonly timeoutMs: number
+  /** The arguments as the caller gave them, where the script gets them in another form. */
+  readonly given?: readonly string[]
   /** The error code of a run that exits non-zero: BLENDER_FAILED, or CHECK_FAILED for a check. */
   readonly failure: string
 }
@@ -90,7 +92,7 @@ export function runReport(
   return {
     operation: request.operation,
     script: request.script,
-    args: request.args,
+    args: request.given ?? request.args,
     exitCode: result.exitCode,
     seconds,
     timedOut: result.timedOut,
@@ -119,7 +121,7 @@ export async function runBlender(
   ctx: Readonly<RunContext>,
   request: Readonly<RunRequest>,
 ): Promise<RunReport> {
-  const blender = findBlender(ctx.env)
+  const blender = locateBlender(ctx.env)
   const env = threadEnv(ctx.env)
   mkdirSync(dirname(ctx.log), { recursive: true })
   const operation = `blender-cli ${request.operation}`
@@ -149,6 +151,9 @@ export async function runBlender(
   if (result.timedOut)
     throw new ToolError('PROCESS_TIMEOUT', `Blender ran past ${request.timeoutMs / 1000} s.`, done)
   if (result.exitCode !== 0)
-    throw new ToolError(request.failure, `Blender exited ${result.exitCode}.`, done)
+    throw (
+      tooOldRefusal(blender, result.output) ??
+      new ToolError(request.failure, `Blender exited ${result.exitCode}.`, done)
+    )
   return done
 }

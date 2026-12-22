@@ -1,30 +1,10 @@
-"""blender-cli selftest: prove blendkit works on this machine's Blender. See --help."""
+"""blender-cli selftest: prove blendkit works on this machine's Blender."""
 
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from blendkit import cli
-
-HELP = """\
-Builds known meshes, breaks them in known ways and asserts the audit flags exactly those breaks;
-repairs each and asserts the audit is clean, and that ground_z holds the bottom of a standing box
-and the top of a hung one (--pivot top) at z 0. Breaks the audit can only find (a folded face, a
-surface through itself, a black or a transparent texture patch, a lopsided box under
---symmetric) must fail exactly their gate and report a location near the break. Then bakes a high
-sphere onto a low one and checks the images aren't black, exports and re-imports a GLB (and a
-rig crouched by its action, which must measure at rest; a standing and a hung box under each
-pivot), checks a rigged GLB's asset leaves out its bones' custom shape, checks repair keeps a
-fold's and an open dish's winding and turns an inside-out copy, unfolds a decimated thin plate's folds and crossings to a clean audit (and refuses a tube through the
-body), normalizes an import, checks an
-unmeasured coplanar_overlaps reads SKIP, reduces a mesh both ways (decimating a shuffled copy in a
-second Blender to the same element order), remeshes past QuadriFlow's
-short-edge refusal, checks the sheet views and focus sides are named as a turnaround names them, renders a small sheet and a close-up (--focus) sheet. Prints PASS/FAIL per check; exits 1 if any fail.
-
-examples:
-  blender-cli selftest
-  blender-cli selftest --keep /tmp/blendkit-selftest   # keep the GLB, bakes and sheet
-"""
 
 
 def base():
@@ -766,6 +746,7 @@ def test_bone_shapes(out):
     shape, whatever either is called, unless it is named; inspect flags it and counts without it."""
     import contextlib
     import io
+    import json
 
     import bpy
     import inspect_scene
@@ -784,7 +765,7 @@ def test_bone_shapes(out):
     blend = os.path.join(out, "rigged.blend")
     scene.save(blend)
     printed, argv = io.StringIO(), sys.argv
-    sys.argv = ["inspect", "--", blend]
+    sys.argv = ["inspect", "--", json.dumps({"file": blend, "json": None})]
     try:
         with contextlib.redirect_stdout(printed):
             inspect_scene.main()
@@ -1233,10 +1214,7 @@ def test_ownership():
 
 def main():
     """Runs every test and exits 1 if any failed."""
-    p = cli.parser("blender-cli selftest", "Self-test blendkit in this Blender.", HELP)
-    p.add_argument("--keep", metavar="DIR", help="write outputs to DIR and keep them")
-    args = cli.parse(p)
-    cli.require_blender(p)
+    args = cli.arguments("selftest")
     import shutil
     import tempfile
     import traceback

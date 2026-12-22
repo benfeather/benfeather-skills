@@ -1,9 +1,11 @@
 // blender-cli's command line: its own options before the command, then the command. A check's
-// arguments all go to its script; run's options sit before `--`, the script's after it.
+// arguments are parsed as it declares them (checks/); run's options sit before `--`, the script's
+// after it.
 
 import { ToolError } from '@benfeather-skills/engine-runtime'
 
-import { isCheck, type CheckName } from './checks.ts'
+import { check, isCheck, type CheckName } from './checks.ts'
+import { asksHelp, parseCheck, type CheckValues } from './checks/arguments.ts'
 import { defaultPort } from './mcp.ts'
 
 /** A command blender-cli runs. */
@@ -15,7 +17,13 @@ export type Command =
       readonly gpu: boolean
       readonly blend?: string
     }
-  | { readonly kind: 'check'; readonly name: CheckName; readonly args: readonly string[] }
+  | {
+      readonly kind: 'check'
+      readonly name: CheckName
+      /** Its words as given, for the report, and what they say, for its script. */
+      readonly args: readonly string[]
+      readonly values: CheckValues
+    }
   | { readonly kind: 'job start'; readonly argv: readonly string[] }
   | { readonly kind: 'job wait'; readonly id: string; readonly timeoutS: number }
   | { readonly kind: 'job status'; readonly id?: string }
@@ -23,7 +31,7 @@ export type Command =
   | { readonly kind: 'doctor'; readonly port: number }
   | { readonly kind: 'gui'; readonly port: number; readonly file?: string }
   | { readonly kind: 'gui stop'; readonly port: number }
-  | { readonly kind: 'help' }
+  | { readonly kind: 'help'; readonly check?: CheckName }
 
 /** The command line: --json, the runs' timeout, and the command. */
 export interface Invocation {
@@ -109,6 +117,9 @@ function parseJob(rest: readonly string[]): Command {
   const id = args[0]
   if (action === 'start') {
     if (args.length === 0) throw usage('job start needs a command, as run or sheet.')
+    // Its mistakes are the caller's to hear now, not the detached worker's.
+    const command = parseCommand(args[0], args.slice(1))
+    if (command.kind === 'help') return command
     return { kind: 'job start', argv: args }
   }
   if (action === 'status')
@@ -165,7 +176,10 @@ export function parseCommand(name: string | undefined, rest: readonly string[]):
   if (name === undefined || name === 'help' || name === '--help' || name === '-h')
     return { kind: 'help' }
   if (name === 'run') return parseRun(rest)
-  if (isCheck(name)) return { kind: 'check', name, args: rest }
+  if (isCheck(name)) {
+    if (asksHelp(rest)) return { kind: 'help', check: name }
+    return { kind: 'check', name, args: rest, values: parseCheck(name, check(name).takes, rest) }
+  }
   if (name === 'job') return parseJob(rest)
   if (name === 'doctor') {
     const { port, rest: extra } = portOption(rest)

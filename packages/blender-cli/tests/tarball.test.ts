@@ -133,6 +133,7 @@ describe('the packed tarball, installed in a project outside this repo', () => {
   })
 
   it("runs a job in the bundle's job worker", async () => {
+    await Bun.write(join(project, 'job.py'), '')
     const started = await blenderCli('job', 'start', 'run', 'job.py')
     expect(started).toMatchObject({ exitCode: 0, result: { data: { jobId: expect.any(String) } } })
     const { data } = jobStarted.parse(started.result)

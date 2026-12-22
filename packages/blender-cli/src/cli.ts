@@ -12,7 +12,8 @@ import {
 
 import { DEFAULT_WAIT_SECONDS, parseArguments, type Command, type Invocation } from './args.ts'
 import { checkout } from './checkout.ts'
-import { checkLines } from './checks.ts'
+import { check, checkLines, type CheckName } from './checks.ts'
+import { checkHelp } from './checks/arguments.ts'
 import { doctor } from './doctor.ts'
 import { asResult, blenderRun, failureResult, runLog, runRequest, type Session } from './execute.ts'
 import { dispatchGui, type GuiCommand } from './gui-command.ts'
@@ -39,7 +40,7 @@ commands:
   run [--gpu] [--blend FILE] SCRIPT [-- ARGS]
                 any Python script; --gpu when it renders or bakes on the GPU, --blend to open FILE
 ${checkLines().join('\n')}
-                (a check's arguments all go to its script: blender-cli audit --help)
+                (each has its own --help: blender-cli audit --help)
   job start COMMAND   run COMMAND (run or a check) as a job; prints its ID
   job wait ID [--timeout S]   wait for the job to settle (default ${DEFAULT_WAIT_SECONDS} s, inside a
                 10-minute shell call), then print its result
@@ -60,6 +61,14 @@ ${checkLines().join('\n')}
 options:
   --json              print the result as JSON: {version, ok, operation, jobId, data, error}
   --timeout SECONDS   a run's limit (run: 3600; checks: 600 to 900)`
+
+/**
+ * What help prints: a check's own when one is named, else blender-cli's.
+ * @param name - The check.
+ * @returns The text.
+ */
+const helpText = (name?: CheckName): string =>
+  name === undefined ? help : checkHelp(name, check(name).takes)
 
 type JobCommand = Extract<Command, { kind: `job ${string}` }>
 
@@ -89,21 +98,17 @@ function dispatchJob(
 }
 
 /**
- * The command's data, run in `ws`.
+ * The command's data, run in the checkout around the caller's folder.
  * @param inv - The command line.
  * @param session - The caller's folder, environment and Blender.
- * @param ws - The checkout the command runs in.
  * @returns The command's data.
  */
-function dispatch(
-  inv: Readonly<Invocation>,
-  session: Readonly<Session>,
-  ws: Workspace,
-): Promise<unknown> {
+function dispatch(inv: Readonly<Invocation>, session: Readonly<Session>): Promise<unknown> {
   const command = inv.command
+  if (command.kind === 'help') return Promise.resolve(helpText(command.check))
+  const ws = checkout(session.cwd)
   if (isJob(command)) return dispatchJob(inv, command, session, ws)
   if (isGui(command)) return dispatchGui(command, inv.timeoutS ?? defaultGuiTimeoutS, session, ws)
-  if (command.kind === 'help') return Promise.resolve(help)
   if (command.kind === 'doctor') return doctor(session, ws, command.port)
   const request = runRequest(command, session.cwd, inv.timeoutS)
   return blenderRun(session, ws, request, runLog(ws, request.operation))
@@ -139,12 +144,7 @@ export async function main(argv: readonly string[], session: Readonly<Session>):
     const inv = parseArguments(argv)
     json = inv.json
     const name = inv.command.kind === 'check' ? inv.command.name : inv.command.kind
-    result = await asResult(
-      name,
-      null,
-      () => dispatch(inv, session, checkout(session.cwd)),
-      session.signal,
-    )
+    result = await asResult(name, null, () => dispatch(inv, session), session.signal)
   } catch (error) {
     result = failureResult('blender-cli', null, error, false)
   }
