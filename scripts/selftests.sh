@@ -21,6 +21,10 @@ if [[ -n ${GODOT_CLI_VULKAN_SOFTWARE:-} && ! -e /run/opengl-driver ]]; then
   )
 fi
 
+# On a small machine (CI's runner) one tool's engine may hold the memory the other's waits for until
+# its whole selftest ends, longer than a launch waits by default.
+export ENGINE_RUNTIME_SLOT_WAIT=${ENGINE_RUNTIME_SLOT_WAIT:-600}
+
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
 
