@@ -7,13 +7,13 @@ import { resolve } from 'node:path'
 import { asToolError, ToolError } from '@benfeather-skills/engine-runtime'
 
 /** What an option's word must be: any text unless told, or a file that exists. */
-type WordType = 'whole' | 'number' | 'file'
+export type WordType = 'whole' | 'number' | 'file'
 
 /** An option's value: a word, a number, every word it took, or whether its flag was given. */
-type Value = string | number | boolean | readonly (string | number)[]
+export type Value = string | number | boolean | readonly (string | number)[]
 
 /** The words after an option: none, one, or each up to the next option, shown as `metavar`. */
-type Takes =
+export type Takes =
   | { readonly takes: 'flag' }
   | { readonly takes: 'one' | 'many'; readonly metavar: string }
 

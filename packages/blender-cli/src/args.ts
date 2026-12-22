@@ -105,23 +105,33 @@ function parseRun(rest: readonly string[]): Command {
   }
 }
 
-/** `job start`, `job wait`, `job status` and `job cancel`. */
 /**
  * How long `job wait` waits by default: minutes, so one call settles a long bake, yet short of a
  * 10-minute shell call so the result still prints.
  */
 export const DEFAULT_WAIT_SECONDS = 540
 
+/**
+ * `job start COMMAND...`: its mistakes are the caller's to hear now, not the detached worker's.
+ * @param argv - The words after `start`.
+ * @returns The job start command, or the help its words ask for.
+ */
+function parseJobStart(argv: readonly string[]): Command {
+  const [name, ...rest] = argv
+  if (name === undefined) throw usage('job start needs a command, as run or sheet.')
+  const command = parseCommand(name, rest)
+  return command.kind === 'help' ? command : { kind: 'job start', argv }
+}
+
+/**
+ * `job start`, `job wait`, `job status` and `job cancel`.
+ * @param rest - The words after `job`.
+ * @returns The job command.
+ */
 function parseJob(rest: readonly string[]): Command {
   const [action, ...args] = rest
   const id = args[0]
-  if (action === 'start') {
-    if (args.length === 0) throw usage('job start needs a command, as run or sheet.')
-    // Its mistakes are the caller's to hear now, not the detached worker's.
-    const command = parseCommand(args[0], args.slice(1))
-    if (command.kind === 'help') return command
-    return { kind: 'job start', argv: args }
-  }
+  if (action === 'start') return parseJobStart(args)
   if (action === 'status')
     return id === undefined ? { kind: 'job status' } : { kind: 'job status', id }
   if (id === undefined) throw usage(`job ${action ?? ''} needs a job ID.`)
@@ -167,25 +177,33 @@ function parseGui(args: readonly string[]): Command {
 }
 
 /**
+ * `doctor [--port N]`.
+ * @param args - The words after `doctor`.
+ * @returns The doctor command.
+ */
+function parseDoctor(args: readonly string[]): Command {
+  const { port, rest } = portOption(args)
+  if (rest.length > 0) throw usage('doctor takes only --port.')
+  return { kind: 'doctor', port: port ?? defaultPort }
+}
+
+const helpWords = new Set(['help', '--help', '-h'])
+
+/**
  * The command `name` with the arguments after it.
  * @param name - The command's name, if the line had one.
  * @param rest - The words after it.
  * @returns The command, or INVALID_ARGUMENT naming what is wrong.
  */
 export function parseCommand(name: string | undefined, rest: readonly string[]): Command {
-  if (name === undefined || name === 'help' || name === '--help' || name === '-h')
-    return { kind: 'help' }
+  if (name === undefined || helpWords.has(name)) return { kind: 'help' }
   if (name === 'run') return parseRun(rest)
   if (isCheck(name)) {
     if (asksHelp(rest)) return { kind: 'help', check: name }
     return { kind: 'check', name, args: rest, values: parseCheck(name, check(name).takes, rest) }
   }
   if (name === 'job') return parseJob(rest)
-  if (name === 'doctor') {
-    const { port, rest: extra } = portOption(rest)
-    if (extra.length > 0) throw usage('doctor takes only --port.')
-    return { kind: 'doctor', port: port ?? defaultPort }
-  }
+  if (name === 'doctor') return parseDoctor(rest)
   if (name === 'gui') return parseGui(rest)
   throw usage(`blender-cli has no command ${name}.`)
 }

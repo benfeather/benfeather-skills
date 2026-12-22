@@ -112,26 +112,26 @@ async function runFormatter(
   }
 }
 
-async function formatBatch(
+/** How a batch is formatted: the formatter's command, the lint limits, and the width per file. */
+interface BatchOptions {
+  readonly command: readonly string[]
+  readonly lint: LintConfig
+  readonly batchesFor?: WidthBatches
+}
+
+/** Runs the formatter over files, a run per width, and answers with the first run that failed. */
+type FormatterRuns = (
+  files: readonly string[],
+  flags: readonly string[],
+  logSuffix?: string,
+) => Promise<ProcessResult | undefined>
+
+function formatterRuns(
   ctx: Context,
-  gd: readonly string[],
-  check: boolean,
-  {
-    command,
-    lint,
-    batchesFor = (files) => [[undefined, files]],
-  }: Readonly<{
-    command: readonly string[]
-    lint: LintConfig
-    batchesFor?: WidthBatches
-  }>,
-): Promise<void> {
+  { command, batchesFor = (files) => [[undefined, files]] }: BatchOptions,
+): FormatterRuns {
   const options = { cwd: ctx.ws.root, env: ctx.env, signal: ctx.signal }
-  const failure = async (
-    files: readonly string[],
-    flags: readonly string[],
-    logSuffix?: string,
-  ): Promise<ProcessResult | undefined> => {
+  return async (files, flags, logSuffix) => {
     for (const [width, paths] of await batchesFor(files)) {
       if (paths.length === 0) continue
       const name = width === undefined ? 'gdscript_format' : `gdscript_format_${width}`
@@ -145,6 +145,15 @@ async function formatBatch(
     }
     return undefined
   }
+}
+
+async function formatBatch(
+  ctx: Context,
+  gd: readonly string[],
+  check: boolean,
+  batch: BatchOptions,
+): Promise<void> {
+  const failure = formatterRuns(ctx, batch)
   if (check) {
     const failed = await failure(gd, ['--check'], '')
     if (failed) requireSuccess(failed)
@@ -156,17 +165,27 @@ async function formatBatch(
     // oxlint-disable-next-line eslint/no-await-in-loop -- each pass formats the last pass's output
     const failed = await failure(gd, [], `_${pass}`)
     if (failed) requireSuccess(failed)
-    rewrapFiles(ctx.ws, gd, { check: false, lint })
+    rewrapFiles(ctx.ws, gd, { check: false, lint: batch.lint })
     // A pass that changed nothing has settled, without starting the formatter again to say so.
     if (Bun.deepEquals(before, contents())) return
     // oxlint-disable-next-line eslint/no-await-in-loop -- each pass checks its own output
     if (!(await failure(gd, ['--check']))) return
   }
+  throw await unsettledError(gd, failure)
+}
+
+/**
+ * The failure of a formatter that kept changing files, naming those it still changes.
+ * @param gd - The files formatted.
+ * @param failure - The formatter's runs.
+ * @returns The error.
+ */
+async function unsettledError(gd: readonly string[], failure: FormatterRuns): Promise<ToolError> {
   const unsettled: string[] = []
   // oxlint-disable-next-line eslint/no-await-in-loop -- one formatter process at a time
   for (const file of gd) if (await failure([file], ['--check'])) unsettled.push(file)
   const files = unsettled.length > 0 ? unsettled : gd
-  throw new ToolError(
+  return new ToolError(
     'FORMAT_UNSETTLED',
     `The GDScript formatter kept changing ${files.join(', ')} through ${FORMAT_PASSES} passes without settling. Reshape the lines it rewrites on each pass (git diff shows them), such as a long expression split by hand, and format again.`,
     { files },
