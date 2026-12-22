@@ -47,7 +47,8 @@ function withoutSession(env: Environment): Environment {
 }
 
 /**
- * Fails, naming the commands that install it, when sway, the private Wayland display, isn't on PATH.
+ * Fails, naming the commands that install it, when sway, the private Wayland display, isn't on
+ * PATH.
  * @param env - The environment it runs under.
  */
 function requireSway(env: Environment): void {
