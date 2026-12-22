@@ -17,6 +17,7 @@ import { cleanEnv, type Result, ownEnv } from '@benfeather-skills/engine-runtime
 import { z } from 'zod'
 
 import { checkoutEditors } from '../../src/core/editors.ts'
+import { releaseXvfb } from '../../src/engine/xvfb.ts'
 import { cliPath, scratch, until } from './fixtures.ts'
 import { resultShape } from './shapes.ts'
 
@@ -121,10 +122,10 @@ console.error('fake server ready')
 await server.connect(new StdioServerTransport())
 `
 
-// A stand-in Xvfb: prints a display number to the -displayfd it is given (1), then runs until it is
+// A stand-in Xvfb: prints the display it is started on to its -displayfd (1), then runs until it is
 // stopped or the process that started it ends, so a test's killed launcher takes it along.
 const fakeXvfb = `#!${shell}
-echo $(($$ % 1000 + 100))
+echo "\${1#:}"
 trap 'exit 0' TERM
 while kill -0 "$PPID" 2>/dev/null; do sleep 0.1; done
 `
@@ -292,10 +293,11 @@ export function stopEditors(root: string): void {
   for (const name of ['editor', 'editor-display']) {
     const record = join(root, `.tmp/godot-cli/processes/${name}.json`)
     if (!existsSync(record)) continue
-    const { pid } = z
-      .looseObject({ pid: z.number() })
+    const { pid, command } = z
+      .looseObject({ pid: z.number(), command: z.array(z.string()) })
       .parse(JSON.parse(readFileSync(record, 'utf8')))
     kill(-pid)
+    releaseXvfb({ pid, command })
   }
 }
 

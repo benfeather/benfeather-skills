@@ -135,6 +135,7 @@ export async function withDisplay<T>(
       detached: true,
       stdio: ['ignore', 'pipe', 'ignore'],
     })
+    if (child.pid !== undefined) server.started?.(child.pid)
     // An abort while the server starts stops it; once the display is up, the action's own run
     // stops its process, and the display outlives it, so a copy stopped never first loses it.
     const stop = () => {

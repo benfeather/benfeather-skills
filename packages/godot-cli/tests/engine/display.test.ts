@@ -17,8 +17,9 @@ import { basename, dirname, join } from 'node:path'
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
+import { onPath } from '../../src/core/on-path.ts'
 import { vulkanDriver } from '../../src/engine/visuals.ts'
-import { likeLinux, until } from '../support/fixtures.ts'
+import { betweenNetworks, likeLinux, until } from '../support/fixtures.ts'
 import { withLinuxDisplay } from '../support/linux-display.ts'
 
 const cleanup: string[] = []
@@ -61,6 +62,40 @@ it('a drawn run plays on the display Xvfb gives, with the chosen Vulkan driver',
   })
   expect(given['WAYLAND_DISPLAY']).toBeUndefined()
 })
+
+it('runs drawn at once each get a display of their own', async () => {
+  // An Xvfb in a private network, as a scenario's is, sees no other: left to pick, it gives 0
+  const env = standIn('case "$1" in :*) echo "${1#:}" ;; *) echo 0 ;; esac\nexec sleep 600')
+  const drawn = (inside: (display: string | undefined) => Promise<unknown>) =>
+    withLinuxDisplay({ render: 'software', env, signal }, (display) => inside(display['DISPLAY']))
+  await drawn((outer) =>
+    drawn((inner) => {
+      expect(inner).not.toBe(outer)
+      return Promise.resolve()
+    }),
+  )
+})
+
+betweenNetworks(
+  'a display keeps its socket while others start in networks of their own',
+  async () => {
+    const real = onPath('Xvfb', ownEnv())
+    const env = { ...ownEnv(), ...standIn(`exec unshare -rn ${real} "$@"`) }
+    const socket = (display: Readonly<Record<string, string | undefined>>) =>
+      statSync(`/tmp/.X11-unix/X${display['DISPLAY']?.slice(1)}`).ino
+    await withLinuxDisplay({ render: 'software', env, signal }, async (kept) => {
+      const before = socket(kept)
+      await Promise.all(
+        Array.from({ length: 4 }, () =>
+          withLinuxDisplay({ render: 'software', env, signal }, (other) =>
+            Promise.resolve(socket(other)),
+          ),
+        ),
+      )
+      expect(socket(kept)).toBe(before)
+    })
+  },
+)
 
 it('an Xvfb that exits before it is ready fails the run', async () => {
   const env = standIn('exit 1')

@@ -134,6 +134,19 @@ it('an explicit GPU render stops at a software fallback and reports the renderer
   expect(result.error?.message).toContain(line)
 })
 
+likeLinux('a drawn run whose display is gone says so, whatever errors it allows', async () => {
+  const f = drawnProject()
+  const forward = ['--path', '.', '-s', 'res://no_display.gd']
+  for (const render of ['software', 'gpu']) {
+    const input = { forward, render, allowErrors: true }
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
+    const { error } = await execute('engine run', input, f.ws.root)
+    expect(error).toMatchObject({ code: 'DISPLAY_LOST', retryable: true })
+    expect(error?.message).toContain(':99')
+    expect(error?.message).toContain('ERROR: X11 Display is not available')
+  }
+})
+
 likeLinux('a software render draws with the software driver it asked for', async () => {
   const f = drawnProject()
   const software = await execute(
