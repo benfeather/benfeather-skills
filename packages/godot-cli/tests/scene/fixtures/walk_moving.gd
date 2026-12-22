@@ -4,6 +4,7 @@ extends Node3D
 ## turning camera carries across the frame's edge; "beach", parasols the lens passes close by.
 
 const FAULT_X := 200.0
+const TURN := "res://turn.txt"
 
 @export var place := ""
 
@@ -38,11 +39,21 @@ func _build_sway() -> void:
 	for index: int in 10:
 		var turn := TAU * index / 10
 		_palm(Vector3(cos(turn), 0, sin(turn)) * (12.0 + index % 4 * 4))
-	# Coplanar faces, turned in their plane as no seed fixes, so each run draws other noise.
+	# Coplanar faces, turned in their plane otherwise than in the run before, so each draws other noise.
 	_quad(Vector2(3, 3), Color.WHITE, self).position = Vector3(FAULT_X, 1.7, -4)
 	var over := _quad(Vector2(4, 4), Color.DARK_RED, self)
 	over.position = Vector3(FAULT_X, 1.7, -4)
-	over.rotation.z = randf() * TAU
+	over.rotation.z = _turn()
+
+
+## An angle a radian past the last run's: two drawn at random may nearly match, and then the faces
+## fight alike. TURN carries it, a file the project has from the start, as a run's new ones are lost.
+func _turn() -> float:
+	var turn := FileAccess.get_file_as_string(TURN).to_float()
+	var next := FileAccess.open(TURN, FileAccess.WRITE)
+	next.store_string(str(turn + 1))
+	next.close()
+	return turn
 
 
 func _build_night() -> void:

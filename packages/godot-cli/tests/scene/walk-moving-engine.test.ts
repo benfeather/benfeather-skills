@@ -30,6 +30,7 @@ async function flaggedSegments(place: string, keys: Keys): Promise<Record<string
   const f = fixtures({
     'project.godot': 'config_version=5\n',
     'moving.gd': world,
+    'turn.txt': '1',
     'main.tscn': `[gd_scene load_steps=2 format=3]\n\n[ext_resource type="Script" path="res://moving.gd" id="1"]\n\n[node name="World" type="Node3D"]\nscript = ExtResource("1")\nplace = "${place}"\n`,
     'walk.json': JSON.stringify({
       scene: 'res://main.tscn',
