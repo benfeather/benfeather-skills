@@ -1,16 +1,20 @@
 // A checker that reads each script by itself (gdformat --check, gdlint), run over many scripts as
 // several processes at once whose outputs join into the one a single process would print.
 import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 
 import { type ProcessResult, run } from '@benfeather-skills/engine-runtime'
 
 import { valueAt } from '../core/narrow.ts'
 import type { Context } from '../core/operations.ts'
-import { processesAtOnce, sideBySide } from '../core/side-by-side.ts'
+import { sideBySide } from '../core/side-by-side.ts'
 
 /** The least source, in bytes, worth a process of its own: under a second of a checker's work. */
 const leastPart = 64 * 1024
+/** The most parts: verify lints and formats beside the engine's import, so each takes a quarter of the
+ * cores. More only slow each other, and the import. */
+const mostParts = Math.max(2, Math.floor(availableParallelism() / 4))
 /** How much of the joined output a result keeps, as run's does. */
 const keptOutput = 16000
 
@@ -25,7 +29,7 @@ function partsOf(root: string, files: readonly string[]): string[][] {
     (file) => statSync(join(root, file), { throwIfNoEntry: false })?.size ?? 0,
   )
   const total = sizes.reduce((sum, size) => sum + size, 0)
-  const count = Math.max(1, Math.min(processesAtOnce, Math.floor(total / leastPart)))
+  const count = Math.max(1, Math.min(mostParts, Math.floor(total / leastPart)))
   const parts: string[][] = Array.from({ length: count }, () => [])
   let before = 0
   for (const [index, file] of files.entries()) {

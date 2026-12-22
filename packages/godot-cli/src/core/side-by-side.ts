@@ -2,7 +2,7 @@
 import { availableParallelism } from 'node:os'
 
 /** How many processes one step runs at once: half the cores, as other steps and agents need some. */
-export const processesAtOnce = Math.max(2, Math.floor(availableParallelism() / 2))
+const processesAtOnce = Math.max(2, Math.floor(availableParallelism() / 2))
 
 /**
  * Does `work` for every item, at most `limit` at once, and returns the results in the items' order.

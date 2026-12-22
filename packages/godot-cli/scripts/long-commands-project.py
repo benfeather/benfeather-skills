@@ -6,6 +6,8 @@ usage: long-commands-project.py FOLDER GUT_ADDON
 FOLDER is made (it must not exist) and holds a committed git checkout: scripts, scenes, textures,
 models, documents, a GUT suite, a few scenarios, capture files and an export preset. GUT_ADDON is an
 addons/gut folder to copy in. The same call always writes the same project.
+
+Before timing, run `godot-cli format` and `godot-cli import` in it and commit, so that verify passes.
 """
 
 import json
