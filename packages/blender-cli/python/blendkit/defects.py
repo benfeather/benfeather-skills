@@ -10,7 +10,7 @@ import numpy as np
 from mathutils import Vector, geometry
 from mathutils.bvhtree import BVHTree
 
-from . import materials, measure, scene, uv
+from . import materials, measure, raster, scene, uv
 
 FOLD_ANGLE = 150.0  # degrees between neighbouring face normals that make a fold
 SELF_INTERSECTION_FACES = 100000  # self_intersections is skipped above this many faces
@@ -224,30 +224,35 @@ def texture_coverage(obj):
         slots = [
             mesh.polygons[t.polygon_index].material_index for t in mesh.loop_triangles
         ]
-    grids, cands = {}, []
-    for k, slot in enumerate(slots):
-        if slot not in feeds:
-            continue
+    grids, owners = {}, [np.empty(0, np.int64)]
+    for slot in [slot for slot in dict.fromkeys(slots) if slot in feeds]:
         image, alpha_used = feeds[slot]
         res = min(TEXTURE_RES, max(image.size))
         if image.name not in grids:
             grids[image.name] = _bad_texels(image, alpha_used, res)
         bad, black, blank = grids[image.name]
-        tri = tris[k] * res
+        mine = np.nonzero(np.array(slots) == slot)[0]
+        a, b, c = (tris[mine] * res).transpose(1, 0, 2)
         area = (
-            (tri[1, 0] - tri[0, 0]) * (tri[2, 1] - tri[0, 1])
-            - (tri[2, 0] - tri[0, 0]) * (tri[1, 1] - tri[0, 1])
+            (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1])
+            - (c[:, 0] - a[:, 0]) * (b[:, 1] - a[:, 1])
         ) / 2
-        if abs(area) < 1e-9:
-            continue
-        hit = uv._raster(tri, area, res)
-        out["covered"] += len(hit)
-        n = int(bad[hit].sum())
-        if n:
-            out["bad"] += n
-            out["black"] += int(black[hit].sum())
-            out["blank"] += int(blank[hit].sum())
-            cands.append((n, Vector(cos[verts[k]].mean(axis=0))))
+        real = np.abs(area) >= 1e-9
+        mine = mine[real]
+        for k, texels in raster.inside(tris[mine] * res, area[real], res):
+            out["covered"] += len(texels)
+            is_bad = bad[texels]
+            if not is_bad.any():
+                continue
+            owners.append(mine[k[is_bad]])
+            out["black"] += int(black[texels].sum())
+            out["blank"] += int(blank[texels].sum())
+    worst = np.bincount(np.concatenate(owners))
+    out["bad"] = int(worst.sum())
+    cands = [
+        (int(worst[k]), Vector(cos[verts[k]].mean(axis=0)))
+        for k in np.nonzero(worst)[0]
+    ]
     out["locations"] = spread(
         cands, max(float(np.linalg.norm(cos.max(axis=0) - cos.min(axis=0))), 1e-9)
     )

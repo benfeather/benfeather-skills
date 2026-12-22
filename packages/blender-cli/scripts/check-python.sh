@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Checks blendkit and the check scripts: ruff's format and lint, then basedpyright's types, run from
-# an ephemeral uv environment with numpy, which the scripts import. A missing tool fails the check
+# Checks blendkit and the check scripts: ruff's format and lint, then basedpyright's types and the
+# tests that need no Blender, run from an ephemeral uv environment with numpy, which the scripts
+# import. A missing tool fails the check
 # with its name and the command that installs it. The gate runs it as `bun run python`.
 set -euo pipefail
 
@@ -23,3 +24,4 @@ need basedpyright 'uv tool install basedpyright'
 ruff format --check --no-cache --quiet .
 ruff check --no-cache --quiet .
 uv run --quiet --no-project --with "$numpy" basedpyright
+uv run --quiet --no-project --with "$numpy" python tests/raster_test.py --quiet
