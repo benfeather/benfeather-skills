@@ -83,10 +83,12 @@ const loopbackOnly = [
 ].join('')
 
 /**
- * `command` kept off the network, as admittedCommand wraps it inside the run's memory scope
- * (`unshare -r` cannot reach the user bus, so the scope goes outermost): on Linux, on a private
- * network of its own; on macOS, which has none to give, on the machine's loopback alone, so runs
- * there share its ports.
+ * `command` kept off the network, as admittedCommand wraps it inside the run's memory scope: on
+ * Linux, on a private network of its own; on macOS, which has none to give, on the machine's
+ * loopback alone, so runs there share its ports. On Linux the command stays its own user, with the
+ * capabilities that bring its loopback up: were it mapped to root, git in it would read every
+ * file's owner as changed, read the whole checkout again and save the index under root, and the
+ * run's closing mark would read it all once more (#213).
  *
  * @param command - The command.
  * @returns The texts.
@@ -96,7 +98,9 @@ export function privateCommand(command: readonly string[]): string[] {
   if (process.platform === 'linux')
     return [
       'unshare',
-      '-rn',
+      '--map-current-user',
+      '--keep-caps',
+      '--net',
       'sh',
       '-c',
       'ip link set lo up && exec "$@"',

@@ -13,7 +13,7 @@ export const hostPlatform = process.platform
 // Linux's programs as engine runs use them: unshare runs the command it wraps, on this machine's
 // network, and Xvfb gives a display nothing draws on.
 const standIns = {
-  unshare: '#!/bin/sh\nshift\nexec "$@"\n',
+  unshare: '#!/bin/sh\nwhile [ "${1#-}" != "$1" ]; do shift; done\nexec "$@"\n',
   ip: '#!/bin/sh\n',
   Xvfb: '#!/bin/sh\necho 99\nexec sleep 600\n',
 }
