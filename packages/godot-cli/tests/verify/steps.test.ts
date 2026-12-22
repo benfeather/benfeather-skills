@@ -101,26 +101,27 @@ it("branches run together, each step timed, and keep their results in the branch
   const { results, step, together } = stepRunner(ctx)
   await step('format', () => null)
   const order: string[] = []
-  const slow = async (name: string, ms: number) => {
-    await Bun.sleep(ms)
-    order.push(name)
-  }
-  const started = performance.now()
+  // The first branch's step ends only once the second branch has: run in turn, they would hang
+  const second = Promise.withResolvers<void>()
   await together([
     async (branch) => {
-      await branch('lint', () => slow('lint', 150))
+      await branch('lint', async () => {
+        await Bun.sleep(150)
+        await second.promise
+        order.push('lint')
+      })
       await branch('tool_tests', () => {
         throw new ToolError('TESTS_FAILED', 'one failed')
       })
     },
     async (branch) => {
-      await branch('import', () => slow('import', 20))
-      await branch('tests', () => slow('tests', 20))
+      await branch('import', () => order.push('import'))
+      await branch('tests', () => order.push('tests'))
+      second.resolve()
     },
   ])
   // The second branch finished first, and the two overlapped.
   expect(order).toEqual(['import', 'tests', 'lint'])
-  expect(performance.now() - started).toBeLessThan(300)
   expect(results.map((r) => r.step)).toEqual(['format', 'lint', 'tool_tests', 'import', 'tests'])
   expect(defined(results[1]).seconds).toBeGreaterThanOrEqual(0.1)
   expect(refusal(results).message).toMatch(/^4 of 5 steps passed; FAIL tool_tests/u)

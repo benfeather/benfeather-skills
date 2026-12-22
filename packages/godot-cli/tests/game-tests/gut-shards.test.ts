@@ -8,7 +8,7 @@ import { z } from 'zod'
 
 import { holdSlots } from '../support/admissions.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { defined, inIsolation, useFixtures, testLimitMs } from '../support/fixtures.ts'
+import { defined, inIsolation, useFixtures, testLimitMs, until } from '../support/fixtures.ts'
 import { caseNames, mergeFailure, passedTests } from '../support/gut-run.ts'
 import { execute } from '../support/in-process.ts'
 
@@ -185,18 +185,14 @@ function shardEnds(problem: string): { stopped: number; unstarted: number } {
 function gatesReached(root: string, count: number): Promise<string[]> {
   const gates = join(root, '.tmp/gut-gates')
   // The gated files reach their gates as their engines start, which the test's own timeout bounds.
-  return vi.waitFor(
-    () => {
-      const reached = existsSync(gates)
-        ? readdirSync(gates)
-            .filter((entry) => entry.endsWith('.reached'))
-            .map((entry) => entry.slice(0, -'.reached'.length))
-        : []
-      if (reached.length < count) throw new Error(`${reached.length} of ${count} gates reached`)
-      return reached
-    },
-    { timeout: 60_000, interval: 10 },
-  )
+  return until(() => {
+    const reached = existsSync(gates)
+      ? readdirSync(gates)
+          .filter((entry) => entry.endsWith('.reached'))
+          .map((entry) => entry.slice(0, -'.reached'.length))
+      : []
+    return reached.length >= count && reached
+  })
 }
 
 inIsolation(

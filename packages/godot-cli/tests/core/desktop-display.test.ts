@@ -119,7 +119,7 @@ withProcfs(
     const { root, runtime, xDir } = sockets([], ['X1', 'X5'])
     const xvfb = join(root, 'Xvfb')
     // The trailing no-op keeps the shell alive, so the process is named for the script: Xvfb.
-    writeFileSync(xvfb, '#!/bin/sh\nsleep 30\n:\n')
+    writeFileSync(xvfb, '#!/bin/sh\nsleep 600\n:\n')
     chmodSync(xvfb, 0o755)
     const server = Bun.spawn([xvfb])
     cleanup.push(() => {

@@ -9,7 +9,7 @@ import { Job } from '../../src/core/jobs.ts'
 import { lease } from '../../src/core/locks.ts'
 import { define, execute, operations } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
-import { cliPath, useFixtures, defined, until } from '../support/fixtures.ts'
+import { cliPath, useFixtures, defined, until, unhurriedS } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -35,8 +35,8 @@ it('an exclusive operation waits for a held lease as long as it says, naming the
       said.push(line)
     })
     try {
-      const waiting = execute('fixture waiter', { wait: 10 }, f.ws.root)
-      await Bun.sleep(300)
+      const waiting = execute('fixture waiter', { wait: unhurriedS }, f.ws.root)
+      await until(() => said.length > 0)
       release()
       expect((await waiting).data).toBe('done')
     } finally {
@@ -55,7 +55,7 @@ it("a commit's gate that can't get the lease names the holder's job and says no 
   const job = new Job(f.ws, 'scenario run', {})
   const release = await lease(join(f.ws.state, 'locks/workspace'), 'scenario run')
   try {
-    const proc = Bun.spawn(['bun', cliPath, '--quiet', 'verify', '--no-godot', '--wait', '6'], {
+    const proc = Bun.spawn(['bun', cliPath, '--quiet', 'verify', '--no-godot', '--wait', '8'], {
       cwd: f.ws.root,
       env: { ...ownEnv(), GIT_INDEX_FILE: join(f.ws.root, '.git/index.lock') },
       stdout: 'pipe',
@@ -66,7 +66,7 @@ it("a commit's gate that can't get the lease names the holder's job and says no 
       new Response(proc.stderr).text(),
     ])
     expect(await proc.exited).toBe(1)
-    expect(err).toContain(`git commit's gate (verify): waiting up to 6 s more`)
+    expect(err).toMatch(/git commit's gate \(verify\): waiting up to \d+ s more/u)
     expect(err).toContain(`job ${job.record.id}`)
     expect(out).toContain('RESOURCE_BUSY')
     expect(out).toContain(`godot-cli job wait ${job.record.id}`)
@@ -94,7 +94,11 @@ it("a commit's gate stops, cancelling its job, when the commit that ran it dies"
   // The shell stands in for git: the hook's exec chain leaves the gate its child. The gate queues
   // behind the held lease, so it is still running when its commit dies.
   const commit = Bun.spawn(
-    ['sh', '-c', `bun '${cliPath}' --quiet verify --no-godot --wait 60 & echo $! > gate.pid; wait`],
+    [
+      'sh',
+      '-c',
+      `bun '${cliPath}' --quiet verify --no-godot --wait 600 & echo $! > gate.pid; wait`,
+    ],
     {
       cwd: f.ws.root,
       env: { ...ownEnv(), GIT_INDEX_FILE: join(f.ws.root, '.git/index') },
@@ -108,7 +112,7 @@ it("a commit's gate stops, cancelling its job, when the commit that ran it dies"
     await until(() => gateJob()?.state === 'queued')
     gate = Number(readFileSync(pidFile, 'utf8'))
     commit.kill('SIGKILL')
-    await until(() => !alive(gate), 5000)
+    await until(() => !alive(gate))
     expect(gateJob()?.state).toBe('cancelled')
   } finally {
     killIfAlive(gate)

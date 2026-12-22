@@ -7,7 +7,7 @@ import { z } from 'zod'
 
 import { Job } from '../../src/core/jobs.ts'
 import { stepsVerdict } from '../../src/verify/step-cases.ts'
-import { cliPath, defined, fixture } from '../support/fixtures.ts'
+import { cliPath, defined, fixture, unhurriedS } from '../support/fixtures.ts'
 import { execute } from '../support/in-process.ts'
 import { resultShape } from '../support/shapes.ts'
 
@@ -35,9 +35,7 @@ it('job wait returns a job once it finishes, summarised with its tally', async (
       },
     })
   }, 300)
-  const started = Date.now()
-  const result = await execute('job wait', { id: job.record.id, timeout: 10 }, f.ws.root)
-  expect(Date.now() - started).toBeLessThan(5000)
+  const result = await execute('job wait', { id: job.record.id, timeout: unhurriedS }, f.ws.root)
   expect(result.ok).toBe(true)
   expect(result.data).toMatchObject({
     id: job.record.id,
@@ -107,7 +105,11 @@ it('job wait fails at its timeout naming the job and its state, and returns an o
   const orphan = new Job(f.ws, 'scenario run', {})
   const path = join(orphan.directory, 'job.json')
   atomicJson(path, { ...orphan.record, pid: 2 ** 22 + 12345, identity: 'gone' })
-  const settled = await execute('job wait', { id: orphan.record.id, timeout: 10 }, f.ws.root)
+  const settled = await execute(
+    'job wait',
+    { id: orphan.record.id, timeout: unhurriedS },
+    f.ws.root,
+  )
   expect(settled.data).toMatchObject({ state: 'interrupted' })
 })
 

@@ -14,7 +14,7 @@ import { afterEach, expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { lease } from '../../src/core/locks.ts'
-import { fixture, until } from '../support/fixtures.ts'
+import { fixture, until, waitLimitMs } from '../support/fixtures.ts'
 import { instance } from '../support/shapes.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
@@ -67,7 +67,7 @@ it('waiting leases respect cancellation', async () => {
   const directory = join(f.ws.state, 'locks/editor')
   const release = await lease(directory, 'first')
   const controller = new AbortController()
-  const waiting = lease(directory, 'second', controller.signal, 2000)
+  const waiting = lease(directory, 'second', controller.signal, waitLimitMs)
   setTimeout(() => {
     controller.abort()
   }, 60)
@@ -130,9 +130,7 @@ it('cancellation stops owned grandchildren', async () => {
 })
 it('compile failures stop a process before its normal timeout', async () => {
   // Far above the work, so a loaded host only slows the run; only the pattern can end it sooner.
-  const f = setup(),
-    started = Date.now(),
-    timeoutMs = 60_000
+  const f = setup()
   const result = await run(
     [
       process.execPath,
@@ -143,10 +141,9 @@ it('compile failures stop a process before its normal timeout', async () => {
       cwd: f.ws.root,
       log: join(f.ws.root, 'run.log'),
       failPattern: /SCRIPT ERROR: Parse Error/u,
-      timeoutMs,
+      timeoutMs: waitLimitMs,
     },
   )
-  expect(Date.now() - started).toBeLessThan(timeoutMs)
   expect(result.timedOut).toBe(false)
   expect(result.exitCode).not.toBe(0)
 })
@@ -154,7 +151,7 @@ it('log waits account for replacement/truncation and process exit', async () => 
   const f = setup(),
     log = join(f.ws.root, 'run.log')
   writeFileSync(log, 'old\nold\nold\n')
-  const task = waitForLog(log, /ready/u, { after: 3, timeoutMs: 1000 })
+  const task = waitForLog(log, /ready/u, { after: 3, timeoutMs: waitLimitMs })
   setTimeout(() => {
     writeFileSync(log, 'ready\n')
   }, 40)

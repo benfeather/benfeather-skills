@@ -40,7 +40,7 @@ export function restoreEnv(name: string, value: string | undefined): void {
   else ownEnv()[name] = value
 }
 
-export { testLimitMs, until } from '@benfeather-skills/vitest-setup/waits'
+export { testLimitMs, until, waitLimitMs } from '@benfeather-skills/vitest-setup/waits'
 
 /** The seconds an operation gets where its timeout isn't what the test is about: no load uses them up. */
 export const unhurriedS = waitLimitMs / 1000

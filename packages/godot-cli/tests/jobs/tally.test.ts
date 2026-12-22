@@ -8,7 +8,7 @@ import { Job } from '../../src/core/jobs.ts'
 import { judgedPlay, passedRun } from '../../src/scenario/report.ts'
 import { requireVerdict, verdictData, type Run } from '../../src/verdict/verdict.ts'
 import { stepsRun } from '../../src/verify/step-cases.ts'
-import { fixture } from '../support/fixtures.ts'
+import { fixture, unhurriedS } from '../support/fixtures.ts'
 import { execute } from '../support/in-process.ts'
 
 const cleanup: (() => void)[] = []
@@ -144,7 +144,7 @@ it('job wait returns a passed job as its tally alone, and its runs with details'
     copies: [{ role: 'host', ok: true, checks: 9, log: 'host.log' }],
   }))
   const { f, id } = finished('scenario run', scenarioResult(runs))
-  const brief = await execute('job wait', { id, timeout: 10 }, f.ws.root)
+  const brief = await execute('job wait', { id, timeout: unhurriedS }, f.ws.root)
   const data = z.record(z.string(), z.unknown()).parse(brief.data)
   expect(Object.keys(data)).toEqual([
     'id',
@@ -161,14 +161,14 @@ it('job wait returns a passed job as its tally alone, and its runs with details'
     '20 of 20 scenario runs passed; ok torch_run, torch_run #2, ',
   )
   expect(data['details']).toBe(`job wait --details or job inspect ${id} shows its runs`)
-  const full = await execute('job wait', { id, timeout: 10, details: true }, f.ws.root)
+  const full = await execute('job wait', { id, timeout: unhurriedS, details: true }, f.ws.root)
   expect(full.data).toMatchObject({
     state: 'passed',
     result: { data: { runs: runs.map((r) => passedRun(r)) } },
   })
   // A pass with no tally keeps its result, which is all it reports.
   const plain = finished('image sheet', { data: { sheet: 'a.png' } })
-  const sheet = await execute('job wait', { id: plain.id, timeout: 10 }, plain.f.ws.root)
+  const sheet = await execute('job wait', { id: plain.id, timeout: unhurriedS }, plain.f.ws.root)
   expect(sheet.data).toMatchObject({ state: 'passed', result: { data: { sheet: 'a.png' } } })
 })
 
@@ -181,7 +181,7 @@ it('job wait returns a failed verify job with its steps’ tally, leaving its pr
   const { f, id } = finished('verify', { error: failure })
   const child = { pid: 1, pgid: 1, identity: 'x', active: false, command: ['gdlint', 'a.gd'] }
   atomicJson(join(f.ws.state, 'jobs', id, 'children/1.json'), child)
-  const waited = (await execute('job wait', { id, timeout: 10 }, f.ws.root)).data
+  const waited = (await execute('job wait', { id, timeout: unhurriedS }, f.ws.root)).data
   expect(waited).toMatchObject({
     state: 'failed',
     tally: '1 of 2 steps passed; FAIL docs; ok format',

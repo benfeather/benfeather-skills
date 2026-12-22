@@ -19,7 +19,7 @@ it("the language server port is read from the checkout's open editor's --lsp-por
   expect(editorLspPort(root)).toBeNull()
   const editor = spawn(
     'sh',
-    ['-c', 'sleep 30; true', 'godot', '--editor', '--path', root, '--lsp-port', '6123'],
+    ['-c', 'sleep 600; true', 'godot', '--editor', '--path', root, '--lsp-port', '6123'],
     { argv0: 'godot', stdio: 'ignore' },
   )
   cleanup.push(() => {

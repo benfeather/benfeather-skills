@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
+  alive,
   memoryVerdict,
   runMemory,
   type ProcessMemory,
@@ -20,7 +21,14 @@ import { z } from 'zod'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { defined, fixture, inIsolation, testLimitMs } from '../support/fixtures.ts'
+import {
+  defined,
+  fixture,
+  inIsolation,
+  testLimitMs,
+  until,
+  waitLimitMs,
+} from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -153,8 +161,8 @@ it('the verdict names the biggest process, past its own limit or the run’s tot
  *   waits.
  */
 function parentOfHolders(children: number, each: number): string[] {
-  const hold = `const b = Buffer.alloc(${each} * 2 ** 20, 1); await Bun.sleep(30000); b[0]`
-  const spawn = `for (let i = 0; i < ${children}; i++) Bun.spawn([process.execPath, '-e', ${JSON.stringify(hold)}], { detached: true, stdio: ['ignore', 'ignore', 'ignore'] }); await Bun.sleep(30000)`
+  const hold = `const b = Buffer.alloc(${each} * 2 ** 20, 1); await Bun.sleep(${2 * testLimitMs}); b[0]`
+  const spawn = `for (let i = 0; i < ${children}; i++) Bun.spawn([process.execPath, '-e', ${JSON.stringify(hold)}], { detached: true, stdio: ['ignore', 'ignore', 'ignore'] }); await Bun.sleep(${2 * testLimitMs})`
   return [process.execPath, '-e', spawn]
 }
 
@@ -167,7 +175,7 @@ it.skipIf(!readable)(
     const command = parentOfHolders(2, 100)
     const running = run(command, {
       cwd: f.ws.root,
-      timeoutMs: 20_000,
+      timeoutMs: waitLimitMs,
       memory: {
         processBytes: 1000 * mb,
         totalBytes: 150 * mb,
@@ -184,16 +192,8 @@ it.skipIf(!readable)(
     await expect(running).rejects.toThrow('over their limit of 0.15 GB together')
     clearInterval(watch)
     await expect(running).rejects.toMatchObject({ code: 'MEMORY_LIMIT' })
-    await Bun.sleep(2000)
-    const alive = seen.filter((pid) => {
-      try {
-        process.kill(pid, 0)
-        return true
-      } catch {
-        return false
-      }
-    })
-    expect(alive).toEqual([])
+    expect(seen.length).toBeGreaterThan(0)
+    await until(() => !seen.some((pid) => alive(pid)))
   },
 )
 

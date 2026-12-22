@@ -8,7 +8,7 @@ import { displayPlan } from '../../src/engine/run-plan.ts'
 import type { Render } from '../../src/engine/visuals.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { drawnProject, setEnv } from '../support/drawn-project.ts'
-import { inIsolation, likeLinux, testLimitMs } from '../support/fixtures.ts'
+import { inIsolation, likeLinux, testLimitMs, unhurriedS } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -127,7 +127,7 @@ it('an explicit GPU render stops at a software fallback and reports the renderer
   const f = drawnProject()
   const result = await execute(
     'render run',
-    { mode: 'gpu', forward: ['sh', '-c', `echo '${line}'; exec sleep 30`], timeout: 5 },
+    { mode: 'gpu', forward: ['sh', '-c', `echo '${line}'; exec sleep 600`], timeout: unhurriedS },
     f.ws.root,
   )
   expect(result.error).toMatchObject({ code: 'RENDERER_UNAVAILABLE' })
@@ -138,7 +138,7 @@ likeLinux('a software render draws with the software driver it asked for', async
   const f = drawnProject()
   const software = await execute(
     'render run',
-    { mode: 'software', forward: ['sh', '-c', `echo '${line}'`], timeout: 5 },
+    { mode: 'software', forward: ['sh', '-c', `echo '${line}'`], timeout: unhurriedS },
     f.ws.root,
   )
   expect(software.ok).toBe(true)

@@ -6,7 +6,7 @@ import { atomicJson, readJson, inspectJob, alive, ownEnv } from '@benfeather-ski
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
-import { defined, fixture, inIsolation, until } from '../support/fixtures.ts'
+import { defined, fixture, inIsolation, until, unhurriedS } from '../support/fixtures.ts'
 
 const tools = resolve(import.meta.dirname, '../../src')
 const cleanup: (() => void)[] = []
@@ -104,7 +104,7 @@ inIsolation(
     const { marker } = startWorker(
       f.ws.root,
       'scenario run',
-      { names: ['a'], timeout: 60 },
+      { names: ['a'], timeout: unhurriedS },
       { GODOT: engine },
     )
     const [copy] = await until(() => startedPids(started))
@@ -127,8 +127,8 @@ inIsolation('job cancel stops a detached worker’s job and its children', async
   const f = setup()
   const started = join(f.ws.root, '.tmp/sleep.pid')
   const { child, marker } = startWorker(f.ws.root, 'network run', {
-    forward: ['sh', '-c', `echo $$ > '${started}'; exec sleep 60`],
-    timeout: 60,
+    forward: ['sh', '-c', `echo $$ > '${started}'; exec sleep 600`],
+    timeout: unhurriedS,
   })
   const [sleeper] = await until(() => startedPids(started))
   const id = await markedJobId(marker)

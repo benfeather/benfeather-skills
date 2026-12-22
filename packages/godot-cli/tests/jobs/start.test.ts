@@ -15,7 +15,7 @@ import { z } from 'zod'
 
 import { lease } from '../../src/core/locks.ts'
 import { runWorker } from '../../src/workers/job.ts'
-import { cliPath, defined, fixture } from '../support/fixtures.ts'
+import { cliPath, defined, fixture, unhurriedS } from '../support/fixtures.ts'
 import { execute, inProcess } from '../support/in-process.ts'
 
 const cleanup: (() => void)[] = []
@@ -54,7 +54,7 @@ it('a job worker runs its request in its checkout and answers in its marker', as
 async function startFailure(result: Result, root: string) {
   if (result.ok) {
     const { jobId } = z.looseObject({ jobId: z.string() }).parse(result.data)
-    const waited = await execute('job wait', { id: jobId, timeout: 100 }, root)
+    const waited = await execute('job wait', { id: jobId, timeout: unhurriedS }, root)
     const rows = z
       .array(z.looseObject({ id: z.string(), state: z.string(), error: z.string().optional() }))
       .parse((await execute('job list', {}, root)).data)
@@ -175,6 +175,6 @@ it("job start returns a launched job's marker, and the job runs to its end", asy
   const result = await inProcess(f.ws.root, 'job start', { operation: 'check bare-load' }, ownEnv())
   expect(result.error).toBeNull()
   const { jobId } = z.looseObject({ jobId: z.string() }).parse(result.data)
-  const waited = await execute('job wait', { id: jobId, timeout: 60 }, f.ws.root)
+  const waited = await execute('job wait', { id: jobId, timeout: unhurriedS }, f.ws.root)
   expect(waited.error).toBeNull()
 })

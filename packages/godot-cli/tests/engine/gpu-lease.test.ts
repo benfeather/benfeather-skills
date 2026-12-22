@@ -99,10 +99,8 @@ it('each test takes the GPU lease in a pool of its own, so a holder in another t
     timed: true,
     inside: engineCaller(rootContext(other.ws), elsewhere),
   })
-  const went = await Promise.race([
-    draw(timing.ws, 'gpu', engineCaller(rootContext(timing.ws))),
-    Bun.sleep(2000).then(() => false),
-  ])
+  // Were it to wait, it would wait for the release below, which comes only after it
+  const went = await draw(timing.ws, 'gpu', engineCaller(rootContext(timing.ws)))
   await holder.release()
   expect(went).toBe(true)
   expect(said).not.toHaveBeenCalled()

@@ -23,7 +23,7 @@ export function cache(classes: readonly (readonly [string, string])[]): string {
 // as each test function starts. stall_test.gd ignores everything but SIGSEGV before GUT names it,
 // hang_test.gd as its script loads,
 // slow_test.gd in its test_slow, broken_test.gd doesn't parse (GUT leaves it out), fail_test.gd
-// fails an assertion, leak_test.gd leaks at exit, paced_test.gd takes 0.7 s in each of its two
+// fails an assertion, leak_test.gd leaks at exit, paced_test.gd takes 2.2 s in each of its two
 // tests and 0.7 s after its summary, needs_test.gd fails unless the project holds
 // game/needed.tres, scratch_test.gd prints a probe line and fails unless it can write
 // res://.tmp/probe.txt, gated_test.gd marks its gate (.tmp/gut-gates/<file>.reached beside the
@@ -34,17 +34,17 @@ const gutBranch = `  *gut_cmdln.gd)
     IFS=','
     for test in $gut_tests; do
       name=\${test#res://}
-      case "$test" in *stall_test.gd) trap 'echo "Dumping the backtrace."; exit 139' SEGV; sleep 30 & wait; exit 0 ;; esac
+      case "$test" in *stall_test.gd) trap 'echo "Dumping the backtrace."; exit 139' SEGV; sleep 600 & wait; exit 0 ;; esac
       printf '\\n\\n%s\\n' "$test"
       case "$test" in
-        *slow_test.gd) echo '* test_slow'; trap 'echo "Dumping the backtrace."; exit 139' SEGV; sleep 30 & wait; exit 0 ;;
-        *paced_test.gd) echo '* test_one'; sleep 0.7; echo '* test_two'; sleep 0.7; echo '2/2 passed.'; sleep 0.7 ;;
+        *slow_test.gd) echo '* test_slow'; trap 'echo "Dumping the backtrace."; exit 139' SEGV; sleep 600 & wait; exit 0 ;;
+        *paced_test.gd) echo '* test_one'; sleep 2.2; echo '* test_two'; sleep 2.2; echo '2/2 passed.'; sleep 2.2 ;;
         *gated_test.gd) gate="\${0%/*}/gut-gates/\${name##*/}"; mkdir -p "\${gate%/*}"; : > "$gate.reached"; while [ ! -e "$gate.open" ]; do sleep 0.01; done ;;
         *needs_test.gd) [ -e "$project/game/needed.tres" ] || { echo "ERROR: Failed loading resource: res://game/needed.tres."; code=1; } ;;
         *scratch_test.gd) echo 'PROBE: printed by the test'; echo probe > "$project/.tmp/probe.txt" || code=1 ;;
       esac
       case "$test" in
-        *hang_test.gd) trap 'echo "Dumping the backtrace."; exit 139' SEGV; sleep 30 & wait; exit 0 ;;
+        *hang_test.gd) trap 'echo "Dumping the backtrace."; exit 139' SEGV; sleep 600 & wait; exit 0 ;;
         *broken_test.gd) echo "SCRIPT ERROR: Parse Error: broken"; echo "          at: GDScript::reload ($test:5)"; code=1 ;;
         *fail_test.gd) case test_breaks in *"$gut_only"*) code=1 ;; esac; suites="$suites<testsuite name=\\"$name\\" tests=\\"2\\" failures=\\"1\\" skipped=\\"0\\" time=\\"0.25\\" >
 <testcase name=\\"test_holds\\" assertions=\\"1\\" status=\\"pass\\" classname=\\"$name\\" time=\\"0.05\\" >
@@ -93,7 +93,7 @@ const memoryBranch = `  *steady.gd) exec "${process.execPath}" -e "${holdMemory(
 // sweep_quiet.gd reports seeds 0 and 1 in the shard from seed 0, and none in any other, exiting 0.
 const sweepBranch = `  *sweep_error.gd)
     case "$all" in
-      *" -- 0 "*) echo 'Seed 0: ok'; echo 'SCRIPT ERROR: Invalid call. Nonexistent function "spawn" in base "Nil".'; echo '          at: run_seed (res://sweep_error.gd:12)'; sleep 30 & wait; exit 0 ;;
+      *" -- 0 "*) echo 'Seed 0: ok'; echo 'SCRIPT ERROR: Invalid call. Nonexistent function "spawn" in base "Nil".'; echo '          at: run_seed (res://sweep_error.gd:12)'; sleep 600 & wait; exit 0 ;;
       *) echo 'Seed 2: ok'; echo 'Seed 3: ok'; echo 'Sweep: 2 seeds, 0 failed'; exit 0 ;;
     esac ;;
   *sweep_quiet.gd)
@@ -186,12 +186,12 @@ ${reimportBranch}    exit 0 ;;
     fi
     exit 0 ;;
   *script_error.gd) echo 'SCRIPT ERROR: Invalid call. Nonexistent function "x".'; exit 0 ;;
-  *compile_error.gd) echo 'SCRIPT ERROR: Compile Error: Identifier not found: port'; echo "   at: GDScript::reload (res://compile_error.gd:5)"; sleep 30 & wait; exit 0 ;;
+  *compile_error.gd) echo 'SCRIPT ERROR: Compile Error: Identifier not found: port'; echo "   at: GDScript::reload (res://compile_error.gd:5)"; sleep 600 & wait; exit 0 ;;
   *floods.gd) (echo $$ > "$project/flood.pid"; while :; do echo "flood from a child"; done) & while :; do echo "flood"; done ;;
-  *error_then_hang.gd) echo 'SCRIPT ERROR: Invalid access to property or key "name" on a base object of type "Nil".'; sleep 30 & wait; exit 0 ;;
+  *error_then_hang.gd) echo 'SCRIPT ERROR: Invalid access to property or key "name" on a base object of type "Nil".'; sleep 600 & wait; exit 0 ;;
   *shows_display.gd) echo "args: $all"; echo "display: \${DISPLAY:-none} \${WAYLAND_DISPLAY:-none}"; exit 0 ;;
   *prints_log.gd) cat "$project/printed.log"; if [ -e "$project/fail" ]; then exit 1; fi; exit 0 ;;
-  *no_display.gd) echo 'ERROR: X11 Display is not available'; echo 'ERROR: Could not create window 0: timeout.'; sleep 30 & wait; exit 0 ;;
+  *no_display.gd) echo 'ERROR: X11 Display is not available'; echo 'ERROR: Could not create window 0: timeout.'; sleep 600 & wait; exit 0 ;;
   *reads_autoload.gd)
     if [ -z "$runner" ]; then echo 'SCRIPT ERROR: Compile Error: Identifier not found: Lobby'; echo "   at: GDScript::reload (res://lobby_reader.gd:3)"; fi
     echo "ran $script with $last"; exit 0 ;;
@@ -201,7 +201,7 @@ ${reimportBranch}    exit 0 ;;
     done
     exit 0 ;;
 ${memoryBranch}${sweepBranch}${gutBranch}  *godot_cli_tools/*.gd)
-    if grep -q hangs_on_error "\${GODOT_CLI_JOB:-/dev/null}"; then echo 'SCRIPT ERROR: Trying to assign an array of type "Array" to a variable of type "Array[String]".'; sleep 30 & wait; fi
+    if grep -q hangs_on_error "\${GODOT_CLI_JOB:-/dev/null}"; then echo 'SCRIPT ERROR: Trying to assign an array of type "Array" to a variable of type "Array[String]".'; sleep 600 & wait; fi
     exit 0 ;;
   *) exit 0 ;;
 esac
@@ -217,7 +217,7 @@ esac
  * @returns A process whose command line reads as an editor open on root.
  */
 export async function fakeEditor(root: string): Promise<() => void> {
-  const editor = spawn('sh', ['-c', 'sleep 30; true', 'godot', '--editor', '--path', root], {
+  const editor = spawn('sh', ['-c', 'sleep 600; true', 'godot', '--editor', '--path', root], {
     argv0: 'godot',
     stdio: 'ignore',
   })

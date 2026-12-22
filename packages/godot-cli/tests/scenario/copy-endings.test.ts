@@ -5,13 +5,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { ownEnv } from '@benfeather-skills/engine-runtime'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { z } from '../../src/core/operations.ts'
 import { scenarioWorker } from '../../src/scenario/copies.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
 
 afterEach(() => {
+  vi.useRealTimers()
   removeWork()
 })
 
@@ -34,7 +35,7 @@ it('a run given a seed passes it to every copy', async () => {
 })
 
 it("a copy that can't start fails with why, and the others it stopped say so", async () => {
-  const w = { ...work('echo Hosting; sleep 30', {}), executable: '/no/such/godot' }
+  const w = { ...work('echo Hosting; sleep 600', {}), executable: '/no/such/godot' }
   const { copies } = played.parse(
     await scenarioWorker(w, { ...ownEnv(), GODOT: undefined }, new AbortController().signal),
   )
@@ -43,7 +44,9 @@ it("a copy that can't start fails with why, and the others it stopped say so", a
 })
 
 it("a failed host's grace runs out at the copies' budget, stopping the client", async () => {
-  const script = 'echo Hosting\nif [ "$ROLE" = host ]; then exit 3; fi\nsleep 30'
+  // Date stands still, so the grace's timer ends the client and not its own deadline, which is as long
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const script = 'echo Hosting\nif [ "$ROLE" = host ]; then exit 3; fi\nsleep 600'
   const w = { ...work(script, {}), timeout: 1 }
   const { copies } = played.parse(await scenarioWorker(w, ownEnv(), new AbortController().signal))
   expect(copies.find((copy) => copy.role === 'client')).toMatchObject({
@@ -55,7 +58,7 @@ it("a failed host's grace runs out at the copies' budget, stopping the client", 
 it('a run cancelled before or while it plays stops its copies', async () => {
   const before = new AbortController()
   before.abort()
-  const w = work('echo Hosting; sleep 30', {})
+  const w = work('echo Hosting; sleep 600', {})
   const early = played.parse(await scenarioWorker(w, ownEnv(), before.signal))
   expect(early.copies.every((copy) => !copy.ok)).toBe(true)
   const during = new AbortController()
@@ -63,7 +66,7 @@ it('a run cancelled before or while it plays stops its copies', async () => {
     during.abort()
   }, 300)
   const late = played.parse(
-    await scenarioWorker(work('echo Hosting; sleep 30', {}), ownEnv(), during.signal),
+    await scenarioWorker(work('echo Hosting; sleep 600', {}), ownEnv(), during.signal),
   )
   expect(late.copies.every((copy) => !copy.ok)).toBe(true)
 })
@@ -91,7 +94,7 @@ it('the first copy whose GPU falls back to software fails, and stops the others'
   const { env, close } = gpuStandIn()
   // Both copies play before either falls back, however slowly the host started.
   const script =
-    'echo Hosting\nuntil [ -s client.log ]; do sleep 0.05; done\necho "Vulkan 1.3 - Forward+ - Using Device: llvmpipe"\nsleep 30'
+    'echo Hosting\nuntil [ -s client.log ]; do sleep 0.05; done\necho "Vulkan 1.3 - Forward+ - Using Device: llvmpipe"\nsleep 600'
   try {
     const w = { ...work(script, {}), render: 'gpu' as const }
     const { copies } = played.parse(await scenarioWorker(w, env, new AbortController().signal))

@@ -10,7 +10,7 @@ import { execute, operations } from '../../src/core/operations.ts'
 import { latestEvidence } from '../../src/jobs/evidence.ts'
 import { sameJob } from '../../src/jobs/start.ts'
 import { loadOperations } from '../../src/registry.ts'
-import { fixture, defined } from '../support/fixtures.ts'
+import { fixture, defined, unhurriedS } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -28,7 +28,7 @@ it('a job waiting for the checkout lease is queued, and job wait and job cancel 
   const f = setup()
   const release = await lease(join(f.ws.state, 'locks/workspace'), 'verify')
   cleanup.push(release)
-  const running = execute('scenario run', { names: ['nope'], wait: 60 }, f.ws.root)
+  const running = execute('scenario run', { names: ['nope'], wait: unhurriedS }, f.ws.root)
   let queued = listJobs(f.ws)[0]
   while (queued === undefined) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
@@ -42,11 +42,11 @@ it('a job waiting for the checkout lease is queued, and job wait and job cancel 
   // A second start of the same run returns the queued job rather than queue another.
   const again = await execute(
     'job start',
-    { operation: 'scenario run', input: { names: ['nope'], wait: 60 } },
+    { operation: 'scenario run', input: { names: ['nope'], wait: unhurriedS } },
     f.ws.root,
   )
   expect(again.data).toMatchObject({ jobId: queued.id, state: 'queued', alreadyStarted: true })
-  const cancelled = await execute('job cancel', { id: queued.id, wait: 5 }, f.ws.root)
+  const cancelled = await execute('job cancel', { id: queued.id, wait: unhurriedS }, f.ws.root)
   expect(cancelled.data).toMatchObject({
     state: 'cancelled',
     cancellation: { kind: 'job-request' },
