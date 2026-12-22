@@ -1,6 +1,6 @@
 // Admission: everything an engine launch holds before its process starts, taken in one call and in
-// one order: its turn on the GPU, the checkout lease (set down while it queues for the GPU), the
-// memory floor's wait, an engine slot a process, and their memory claim. A launch nested in an
+// one order: its turn on the GPU, the checkout lease (set down while it queues: admission-lease.ts),
+// the memory floor's wait, an engine slot a process, and their memory claim. A launch nested in an
 // admission (`inside`), or started as a process inside one (ENGINE_RUNTIME_ADMISSION), takes only
 // what that one lacks. Every refusal names what was refused, who holds it and what to run instead.
 
@@ -32,7 +32,8 @@ const isStarted = (value: unknown): value is StartedProcess =>
  * Runs `launch` holding everything `run` declares, in order: the GPU (render gpu; the whole lease
  * when timed), the checkout lease (the caller's, set down while it queues for the GPU and taken
  * back at the front), the memory floor's wait, an engine slot each of `run.engines`, and their
- * memory claim. What `run.inside` covers is not taken again. The grants are released when `launch`
+ * memory claim. With `run.readsWhenAdmitted` the lease stays down while it queues for its engines too,
+ * and is held again when `launch` starts. What `run.inside` covers is not taken again. The grants are released when `launch`
  * settles, or for `holder: 'started'` pass to the process it returns, held until that process
  * exits.
  *

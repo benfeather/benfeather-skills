@@ -49,13 +49,13 @@ export type Machine = Readonly<{
 
 /**
  * A lease a root caller holds on its checkout, which its tool defines: set down while its run
- * queues for the GPU, and taken back at the front of the checkout's line once the GPU is its own.
- * The admissions it makes hold it for what runs inside them.
+ * queues for the GPU, or for its engines (Run.readsWhenAdmitted), and taken back at the front of the
+ * checkout's line. A take-back that outwaits `waitMs` fails RESOURCE_BUSY. The admissions it makes hold it for what runs inside them.
  */
 export type CheckoutLease = Readonly<{
   setDown: () => void
   takeBack: (
-    options?: Readonly<{ signal?: AbortSignal | undefined; meanwhile?: string }>,
+    options?: Readonly<{ signal?: AbortSignal | undefined; meanwhile?: string; waitMs?: number }>,
   ) => Promise<void>
 }>
 
@@ -99,6 +99,11 @@ export type Run = Readonly<{
   timed?: boolean | undefined
   /** Each process it starts, with its claim; none is a turn, holding the GPU or the lease alone. */
   engines: readonly Engine[]
+  /**
+   * Its launch reads the checkout only once admitted, so the caller's checkout lease is set down
+   * while it queues for its engines too: what it read before may have changed.
+   */
+  readsWhenAdmitted?: boolean | undefined
   /** StartedProcess: its grants pass to the process its launch returns, held until that exits. */
   holder?: 'call' | 'started' | undefined
   /** The admission it is nested in, or a root caller. */

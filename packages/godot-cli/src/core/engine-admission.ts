@@ -1,12 +1,13 @@
 // godot-cli's side of admission (engine-runtime's admit): the caller a context admits as, what its
-// launches admit inside, and a turn, an admission of no engines that holds the GPU or the checkout
-// lease alone for what runs in it.
+// launches admit inside, and a turn, an admission that holds the GPU, the checkout lease or an
+// engine's grants for what runs in it.
 
 import {
   admit,
   localMachine,
   type Admission,
   type Caller,
+  type Engine,
   type Machine,
   type Render,
 } from '@benfeather-skills/engine-runtime'
@@ -71,13 +72,21 @@ const within = <C extends AdmissionContext>(ctx: C, held: Admission): C => ({
   admission: held,
 })
 
-/** A turn: what it is named in waits, how it draws, and whether it times frames. */
-export type Turn = Readonly<{ operation: string; render?: Render | undefined; timed?: boolean }>
+/**
+ * A turn: what it is named in waits, how it draws, whether it times frames, and the engines it takes
+ * for the launches in it, if any.
+ */
+export type Turn = Readonly<{
+  operation: string
+  render?: Render | undefined
+  timed?: boolean
+  engines?: readonly Engine[]
+}>
 
 /**
- * Runs `action` in a turn: an admission of no engines, holding the GPU when `turn.render` is gpu
- * (all of it when timed; the context's checkout lease set down while it waits and taken back at the
- * front of the line), and the checkout lease the context holds, so the godot-cli commands it starts
+ * Runs `action` in a turn: an admission holding the GPU when `turn.render` is gpu (all of it when
+ * timed), `turn.engines`, the context's checkout lease set down while it waits for either and held
+ * again before `action`, which so reads the checkout itself, and the checkout lease the context holds, so the godot-cli commands it starts
  * take it as handed over. The action gets the context as the turn leaves it, whose launches nest in
  * it, and the turn's admission.
  *
@@ -99,7 +108,8 @@ export function withTurn<C extends AdmissionContext, T>(
       operation: turn.operation,
       render: turn.render,
       timed: turn.render === 'gpu' && turn.timed === true,
-      engines: [],
+      engines: turn.engines ?? [],
+      readsWhenAdmitted: true,
       inside: insideOf(ctx),
     },
     (held) => action(within(ctx, held), held),

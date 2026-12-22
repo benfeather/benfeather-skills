@@ -1,8 +1,7 @@
-import { renderUsage } from 'citty'
 import { expect, it } from 'vitest'
 import { z } from 'zod'
 
-import { commandTree } from '../../src/core/command.ts'
+import { helpText } from '../../src/core/command.ts'
 import { operations } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { policySteps } from '../../src/verify/policies.ts'
@@ -46,8 +45,8 @@ it('each check operation says when to use it and describes every field', () => {
   }
 })
 
-it("godot-cli help states what holds for every operation's call", async () => {
-  const text = await renderUsage(commandTree())
+it("godot-cli help states what holds for every operation's call", () => {
+  const text = helpText(false).replaceAll(/\s+/gu, ' ')
   for (const fact of [
     'Exit status: 0 when the operation succeeded, 1 when it failed, 2 when the command line was invalid',
     'an unknown flag fails before anything runs',
