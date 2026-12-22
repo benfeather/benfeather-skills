@@ -25,6 +25,8 @@ export type ImportLog = {
    * dependencies, printed while the model reimports, which Godot imports the model without.
    */
   readonly warnings: readonly ImportMessage[]
+  /** The source Godot was reimporting when its output ended, when it ended in the middle of it. */
+  readonly unfinished: string | undefined
 }
 
 // The engine errors Godot 4 logs while importing a model (FBX, glTF) whose own dependencies are
@@ -117,7 +119,8 @@ function messages(drafts: ReadonlyMap<string, Draft>): ImportMessage[] {
  *
  * @param output - Godot's output, colour codes and all.
  * @param known - The errors that only warn (engine.knownErrors).
- * @returns The errors that fail the import, and the known and model-dependency errors that only warn.
+ * @returns The errors that fail the import, the known and model-dependency errors that only warn, and
+ *   the source it ended in the middle of.
  */
 export function readImportLog(output: string, known: KnownErrors): ImportLog {
   const lines = output
@@ -137,7 +140,7 @@ export function readImportLog(output: string, known: KnownErrors): ImportLog {
     const into = onlyWarns({ line, importing, following }, known) ? warnings : errors
     record(into, line, [...namedFiles(line), ...locationFiles], importing)
   }
-  return { errors: messages(errors), warnings: messages(warnings) }
+  return { errors: messages(errors), warnings: messages(warnings), unfinished: importing }
 }
 
 // How many messages a sentence spells out.

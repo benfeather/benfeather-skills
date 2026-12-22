@@ -11,31 +11,26 @@ import {
 import { emptyImportCache, seedImportCache } from './seed-import-cache.ts'
 import { staleImports, withScriptSources } from './state.ts'
 
-/** What a private import reimports, how long each attempt may take, and the cache it starts from. */
+/** What a private import reimports, and the cache it starts from. */
 export type ImportPlan = ScriptRecordPlan &
   RecordingSnapshot & {
-    /** The assets each attempt invalidates first, so Godot reimports them. */
+    /** The assets an attempt invalidates first, so Godot reimports them. */
     readonly assets: readonly string[]
-    /** How long one attempt may run, in milliseconds. */
-    readonly timeoutMs: number
     /** The checkout whose cache seeded an empty one, when one did. */
     readonly seededFrom: string | undefined
     /** The post-import scripts changed since the cache's import, whose sources are among assets. */
     readonly scripts: readonly ScriptChange[]
   }
 
-const importTimeoutMs = 180_000
-const coldImportTimeoutMs = 600_000
-
 /**
  * Plans a private import: a checkout with no cache is seeded from a same-commit checkout when it
- * can, and otherwise imports everything under the longer cold timeout. A warm or seeded cache also
- * reimports each source whose post-import script changed since the cache's import.
+ * can, and otherwise imports everything. A warm or seeded cache also reimports each source whose
+ * post-import script changed since the cache's import.
  *
  * @param ctx - The operation's context, whose checkout is imported.
  * @param project - The private project's directory.
  * @param staleAssets - The assets known stale, when the caller has already scanned for them.
- * @returns The assets to reimport, the attempt timeout and the checkout that seeded the cache.
+ * @returns The assets to reimport and the checkout that seeded the cache.
  */
 export function planImport(
   ctx: Context,
@@ -48,14 +43,12 @@ export function planImport(
   const { recording } = scriptPlan
   const inputs = { ...scriptPlan, ...snapshotRecording(project, recording) }
   // A cold import imports everything, so no script change adds to it.
-  if (cold && seededFrom === undefined)
-    return { assets: [], timeoutMs: coldImportTimeoutMs, seededFrom, scripts: [], ...inputs }
+  if (cold && seededFrom === undefined) return { assets: [], seededFrom, scripts: [], ...inputs }
   const stale =
     (seededFrom === undefined ? staleAssets : undefined) ??
     staleImports(ctx.ws, { cacheRoot: project, vouched: ctx.snapshot?.vouched })
   return {
     assets: withScriptSources(stale, recording),
-    timeoutMs: importTimeoutMs,
     seededFrom,
     scripts: recording,
     ...inputs,
@@ -97,7 +90,7 @@ export async function runImport(
   let clean = false
   try {
     const plan = planImport(ctx, project, staleAssets)
-    const result = await attemptImport(ctx, project, plan)
+    const result = await attemptImport(ctx, project, plan.assets)
     try {
       const pending = bringBackImport(ctx.ws, project, plan, filter)
       clean = result.attempts === 1

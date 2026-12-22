@@ -38,10 +38,18 @@ it('a post-import script that is gone is reimported every time, with no hash pla
   expect(plan.planned.size).toBe(0)
 })
 
-it('an import attempt that timed out says how long it had, and what it logged first', () => {
-  const result = { command: ['godot'], exitCode: 0, output: '', timedOut: true, log: null }
-  const logged = readImportLog('ERROR: Cannot load res://art/a.png.\n', [])
-  expect(attemptFailure(result, logged, 90_000)).toMatch(/^timed out after 90 s: .*art\/a\.png/u)
+it('an import attempt that was stopped says whether it hung, where, and what it logged first', () => {
+  const result = { command: ['godot'], exitCode: 143, output: '', timedOut: true, log: null }
+  const limits = { stallMs: 90_000, totalMs: 7_200_000 }
+  const error = 'ERROR: Cannot load res://art/a.png.\n'
+  const stuck = readImportLog(`${error}[  52% ] reimport | rock.glb\n`, [])
+  expect(attemptFailure(result, stuck, { stalled: true, limits })).toMatch(
+    /^hung, .* 90 s \(last at rock\.glb\): .*art\/a\.png/u,
+  )
+  const between = readImportLog(error, [])
+  expect(attemptFailure(result, between, { stalled: false, limits })).toMatch(
+    /^was still advancing .* 7200 s: .*art\/a\.png/u,
+  )
 })
 
 it('a checkout git lists as no worktree seeds its import from none', () => {
