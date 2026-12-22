@@ -294,7 +294,8 @@ async function frameSheets(
  * @param options.directory - The directory.
  * @param options.output - The output.
  * @param options.rate - The rate.
- * @param options.size - The WIDTHxHEIGHT black bars fill the mp4's picture out to; the AVI's own unless given.
+ * @param options.size - The WIDTHxHEIGHT black bars fill the mp4's picture out to; the AVI's own
+ * unless given.
  * @returns The video report.
  */
 export async function recordVideo(
