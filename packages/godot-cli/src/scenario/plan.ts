@@ -5,8 +5,13 @@ import type { Context } from '../core/operations.ts'
 import { renders, type Render, vulkanPinning } from '../engine/visuals.ts'
 import { outputPath, overwriteField } from '../output/output-path.ts'
 import { runLimit, type Budget } from './budget.ts'
-import type { NetworkView } from './copies.ts'
-import { maxEarly, resolveRecipe, type Recipe, type RecipeView } from './recipes.ts'
+import {
+  maxEarly,
+  resolveRecipe,
+  type NetworkView,
+  type Recipe,
+  type RecipeView,
+} from './recipes.ts'
 import { shotFolder, type ScenarioTarget } from './shot-folder.ts'
 
 export const scenarioInput = z

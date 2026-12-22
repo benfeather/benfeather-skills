@@ -3,7 +3,7 @@ import { relative } from 'node:path'
 import { readJson, ToolError } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
-import { config } from '../core/config.ts'
+import { config, type ProjectConfig } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
 import { schemaProblems } from '../core/schema-problems.ts'
@@ -112,6 +112,14 @@ export const recipeSchema = z
   })
   .strict()
 export type Recipe = z.infer<typeof recipeSchema>
+/** The profile's scenario settings, as a run reads them. */
+export type NetworkView = Readonly<
+  Omit<NonNullable<ProjectConfig['scenarios']>, 'commonArgs' | 'suites' | 'smokeWhen'>
+> & {
+  readonly commonArgs: readonly string[]
+  readonly suites: Readonly<Record<string, readonly string[]>>
+}
+
 /** A recipe as a run reads it: nothing changes one once it is parsed. */
 export type RecipeView = Readonly<Omit<Recipe, 'args' | 'covers'>> & {
   readonly args: readonly string[]

@@ -1,6 +1,7 @@
 import { rmSync } from 'node:fs'
 
 import type { Context } from '../core/operations.ts'
+import { embeddedVersion } from '../engine/display-process.ts'
 import { engineProject, type ImportCacheReport } from '../engine/godot.ts'
 import {
   scenarioIteration,
@@ -8,7 +9,7 @@ import {
   type ScenarioRun,
   type ScenarioTurn,
 } from './iteration.ts'
-import type { Plan, ScenarioInput } from './plan.ts'
+import { runRender, type Plan, type ScenarioInput } from './plan.ts'
 import type { Joined } from './play-beside.ts'
 import type { PlayedOn, ScenarioReuse } from './reuse.ts'
 import { playRound } from './round.ts'
@@ -101,7 +102,7 @@ export async function playScenarios(
   const portBase = Math.floor(Math.random() * 10000)
   let started = 0
   const playIn = (index: number, i: number): PlayIn<PlayedIteration> => {
-    return (now, { plan, peaksGB, moved, importCache }) => {
+    return async (now, { plan, peaksGB, moved, importCache }) => {
       site.importCache ??= importCache
       // The tree changed while the play waited for its turn: copy its imports and settings again.
       if (moved) removeProject()
@@ -113,6 +114,7 @@ export async function playScenarios(
         i,
         port: portOf(portBase, started++),
         peaksGB,
+        engineVersion: await embeddedVersion(now, runRender(input, plan)),
       })
     }
   }

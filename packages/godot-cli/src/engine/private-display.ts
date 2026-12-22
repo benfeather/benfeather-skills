@@ -6,6 +6,7 @@ import { ToolError, gpuDriverProblem, stopGroup } from '@benfeather-skills/engin
 
 import { godotArgs } from '../core/godot-args.ts'
 import type { Display, DisplayServer } from './display-server.ts'
+import { embeddedArgs } from './mac-embedded.ts'
 import { vulkanDriver, type Environment, type Render } from './visuals.ts'
 import { swayServer } from './wayland-display.ts'
 import { xvfbServer } from './xvfb.ts'
@@ -71,22 +72,21 @@ export function workingDriver(render: Exclude<Render, 'headless'>, env: Environm
   return driver
 }
 
-// Godot's embedded mode, which the editor's Game tab runs a game in: a background process with no
-// window or Dock icon, drawing with the GPU, so a run never takes the focus of the person at the
-// Mac. It crashes without a debugger, which --debug gives it, and the last two keep that debugger
-// from stopping at a prompt.
-const windowless = ['--embedded', '--debug', '--ignore-error-breaks', '--skip-breakpoints']
-
 /**
  * The Godot arguments that draw a run where withDisplay has it draw: none for a headless one, no
  * window on macOS, and Wayland's driver on its display, as Godot tries X11 first unless told.
  * @param args - The run's own Godot arguments, which say whether it is headless.
+ * @param version - The version of the Godot that runs them, needed only on macOS (embeddedVersion).
  * @param display - The display it asks for: X11 unless given.
  * @returns The arguments to put before the run's own.
  */
-export function displayArgs(args: readonly string[], display?: Display): readonly string[] {
+export function displayArgs(
+  args: readonly string[],
+  version: string | undefined,
+  display?: Display,
+): readonly string[] {
   if (godotArgs(args).headless) return []
-  if (process.platform === 'darwin') return windowless
+  if (process.platform === 'darwin') return embeddedArgs(version)
   return display === 'wayland' ? ['--display-driver', 'wayland'] : []
 }
 

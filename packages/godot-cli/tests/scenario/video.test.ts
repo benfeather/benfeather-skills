@@ -16,7 +16,7 @@ import {
   onLinux,
   testLimitMs,
 } from '../support/fixtures.ts'
-import { removeWork, work } from '../support/scenario-work.ts'
+import { answersVersion, removeWork, work } from '../support/scenario-work.ts'
 
 const cleanup: string[] = []
 afterEach(() => {
@@ -139,6 +139,7 @@ async function recordingFixture() {
   writeFileSync(
     engine,
     `#!/bin/sh
+${answersVersion}
 echo "args: $*"
 movie=; previous=
 for arg in "$@"; do [ "$previous" = --write-movie ] && movie=$arg; previous=$arg; done

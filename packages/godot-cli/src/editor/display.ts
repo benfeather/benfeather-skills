@@ -13,7 +13,7 @@ import { editorPids } from '../core/editors.ts'
 import { worktreeEditorEnvironment } from '../core/godot-data.ts'
 import { present } from '../core/narrow.ts'
 import type { Context } from '../core/operations.ts'
-import { displayArgs, workingDriver } from '../engine/display-process.ts'
+import { displayArgs, embeddedVersion, workingDriver } from '../engine/display-process.ts'
 import { releaseXvfb, requireXvfb, startXvfb } from '../engine/xvfb.ts'
 import { managedProcesses, startProcess, stopProcess } from './processes.ts'
 
@@ -142,13 +142,17 @@ export async function editorEnvironment(
  * @param env - The environment it opens with.
  * @returns The arguments and the display.
  */
-export function worktreeDrawing(
+export async function worktreeDrawing(
   ctx: Context,
   display: EditorDisplay,
   env: Readonly<Record<string, string>>,
-): { args: readonly string[]; shown: string } {
+): Promise<{ args: readonly string[]; shown: string }> {
   if (opensHeadless(ctx, display)) return { args: [headlessArgument], shown: 'headless' }
-  if (process.platform === 'darwin') return { args: displayArgs([]), shown: 'embedded' }
+  if (process.platform === 'darwin')
+    return {
+      args: displayArgs([], await embeddedVersion({ ...ctx, env }, 'gpu')),
+      shown: 'embedded',
+    }
   return {
     args: ['--display-driver', 'x11'],
     shown: present(env['DISPLAY'], 'the private display'),

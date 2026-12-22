@@ -9,6 +9,7 @@ import { loadOperations } from '../../src/registry.ts'
 import { withDrawing, until } from '../support/fixtures.ts'
 import { cleanLater, gpuQueued, holdGpu, soloCheckout } from '../support/gpu-runs.ts'
 import { heldGrant } from '../support/held-grant.ts'
+import { answersVersion } from '../support/scenario-work.ts'
 
 await loadOperations()
 
@@ -48,7 +49,10 @@ withDrawing(
     f.write('.tmp/nvidia.json', '{}')
     const started = join(f.ws.root, '.tmp/started')
     const engine = join(f.ws.root, '.tmp/godot')
-    writeFileSync(engine, `#!/bin/sh\ntouch ${started}\necho "Scenario: 1 checks, 0 failures"\n`)
+    writeFileSync(
+      engine,
+      `#!/bin/sh\n${answersVersion}\ntouch ${started}\necho "Scenario: 1 checks, 0 failures"\n`,
+    )
     chmodSync(engine, 0o755)
     ownEnv()['GODOT'] = engine
     // A stand-in for the card's driver: the stand-in engine draws nothing.
@@ -87,7 +91,7 @@ withDrawing(
     const engine = join(f.ws.root, '.tmp/godot')
     writeFileSync(
       engine,
-      `#!/bin/sh\n[ -d ${checkout} ] && [ -n ${heldGrant('gpu')} ] && touch ${held}\necho "Scenario: 1 checks, 0 failures"\n`,
+      `#!/bin/sh\n${answersVersion}\n[ -d ${checkout} ] && [ -n ${heldGrant('gpu')} ] && touch ${held}\necho "Scenario: 1 checks, 0 failures"\n`,
     )
     chmodSync(engine, 0o755)
     ownEnv()['GODOT'] = engine

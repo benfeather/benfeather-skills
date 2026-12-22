@@ -2,7 +2,7 @@ import type { ProcessResult } from '@benfeather-skills/engine-runtime'
 
 import { holderName, withTurn } from '../core/engine-admission.ts'
 import { engineClaims } from '../core/engine-limits.ts'
-import { engine, type EngineOptions } from '../core/environment.ts'
+import { checkedVersion, engine, type EngineOptions } from '../core/environment.ts'
 import type { Context } from '../core/operations.ts'
 import { displayArgs, type Render, runOnDisplay } from './display-process.ts'
 import type { Display } from './display-server.ts'
@@ -50,10 +50,11 @@ export function withEngineTurn<T>(
   const turn = { operation: holderName(ctx, 'engine run'), render, timed, engines }
   return withTurn(ctx, turn, (now, { waitedMs }) =>
     action(now, async (args, options) => {
+      const version = await checkedVersion(now, options.env)
       const result = await runOnDisplay(
         { render, display, env: options.env, signal: ctx.signal, failPattern: options.failPattern },
         (drawn, failOn) =>
-          engine(now, [...displayArgs(args, display), ...args], {
+          engine(now, [...displayArgs(args, version, display), ...args], {
             ...options,
             env: { ...drawn },
             ...failOn,

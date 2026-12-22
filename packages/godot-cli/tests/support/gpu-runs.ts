@@ -8,6 +8,7 @@ import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach } from 'vitest'
 
 import { fixture } from './fixtures.ts'
+import { answersVersion } from './scenario-work.ts'
 
 /** A fixture checkout, as fixtures.ts makes one. */
 export type Fixture = ReturnType<typeof fixture>
@@ -76,7 +77,7 @@ export function soloCheckout(
   const engine = join(f.ws.root, '.tmp/godot')
   writeFileSync(
     engine,
-    `#!/bin/sh\n${script(join(f.ws.state, 'locks/workspace'))}\necho "Scenario: 1 checks, 0 failures"\n`,
+    `#!/bin/sh\n${answersVersion}\n${script(join(f.ws.state, 'locks/workspace'))}\necho "Scenario: 1 checks, 0 failures"\n`,
   )
   chmodSync(engine, 0o755)
   ownEnv()['GODOT'] = engine

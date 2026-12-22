@@ -11,14 +11,14 @@ import { instance } from '../support/shapes.ts'
 const project = useFixtures()
 
 /** Checks the stand-in engine, one `--version` try per timeout. */
-type CheckEngine = (timeoutsMs: readonly number[]) => Promise<void>
+type CheckEngine = (timeoutsMs: readonly number[]) => Promise<string>
 
 /**
  * The ToolError a check rejects with.
  * @param check - Whether only to check.
  * @returns The ToolError a check rejects with.
  */
-async function failure(check: Promise<void>): Promise<ToolError> {
+async function failure(check: Promise<unknown>): Promise<ToolError> {
   const error: unknown = await check.then(
     () => null,
     (reason: unknown) => reason,
@@ -139,5 +139,5 @@ it.each([
 it('a .0 release without its patch number passes a floor of that release', async () => {
   const floor = JSON.stringify({ version: 1, engine: { minimumVersion: '4.8.0' } })
   const godot = fakeGodot('echo 4.8.stable.nixpkgs.6b1d9928d', { 'godot-cli.json': floor })
-  await expect(godot.check([waitLimitMs])).resolves.toBeUndefined()
+  await expect(godot.check([waitLimitMs])).resolves.toBe('4.8.0')
 })

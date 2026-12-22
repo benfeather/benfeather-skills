@@ -4,6 +4,9 @@ import { join } from 'node:path'
 
 import type { ScenarioWork } from '../../src/scenario/copies.ts'
 
+/** A stand-in engine's answer to --version, which a drawn scenario asks first on macOS. */
+export const answersVersion = '[ "$1" = --version ] && echo 4.7.2.stable && exit'
+
 const made: string[] = []
 
 /** Removes the folders of the work records made since the last call. */

@@ -6,7 +6,7 @@ import { atomicJson, readJson, type Render } from '@benfeather-skills/engine-run
 import { config } from '../core/config.ts'
 import { type Context, jobOf } from '../core/operations.ts'
 import { launchWork, type RunMemory } from '../workers/scenario-launch.ts'
-import type { CopiesOutcome, NetworkView, ScenarioWork } from './copies.ts'
+import type { CopiesOutcome, ScenarioWork } from './copies.ts'
 import {
   copyRoles,
   renderLabel,
@@ -52,8 +52,10 @@ export interface ScenarioRun {
 
 /** One run of a scenario: the network and project it plays in, its plan, and its repeat's index. */
 export interface ScenarioTurn {
-  readonly network: NetworkView
+  readonly network: ScenarioWork['network']
   readonly project: string
+  /** The version of the Godot that plays it, where that decides how it draws (embeddedVersion). */
+  readonly engineVersion: string | undefined
   readonly plan: Plan
   readonly i: number
   /** Its port, unless the run names one: no other play of the run has it. */
@@ -83,6 +85,7 @@ function scenarioWork(ctx: Context, input: ScenarioInput, turn: ScenarioTurn): S
     network,
     godotArgs: input.godotArgs,
     executable: config(ctx.ws).engine.executable,
+    ...(turn.engineVersion === undefined ? {} : { engineVersion: turn.engineVersion }),
     knownErrors: config(ctx.ws).engine.knownErrors,
     project,
     recipe: plan.recipe,

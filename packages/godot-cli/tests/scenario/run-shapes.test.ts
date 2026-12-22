@@ -7,6 +7,7 @@ import { afterEach, expect, vi } from 'vitest'
 import { execute, z } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { inIsolation, useFixtures } from '../support/fixtures.ts'
+import { answersVersion } from '../support/scenario-work.ts'
 
 await loadOperations()
 
@@ -51,7 +52,7 @@ function project(engine: object, script: string, seedPattern?: string) {
       },
     }),
   })
-  f.write('.tmp/godot', `#!/bin/sh\n${script}\n`)
+  f.write('.tmp/godot', `#!/bin/sh\n${answersVersion}\n${script}\n`)
   chmodSync(join(f.ws.root, '.tmp/godot'), 0o755)
   vi.stubEnv('GODOT', join(f.ws.root, '.tmp/godot'))
   f.write('.tmp/nvidia.json', '{}')

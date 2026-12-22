@@ -5,6 +5,7 @@ import { withDisplay } from './private-display.ts'
 import { displayFailure } from './no-display.ts'
 import type { Environment, Render } from './visuals.ts'
 
+export { embeddedVersion } from './mac-embedded.ts'
 export { displayArgs, workingDriver } from './private-display.ts'
 export type { Environment, Render } from './visuals.ts'
 

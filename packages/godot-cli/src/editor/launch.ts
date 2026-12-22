@@ -73,7 +73,7 @@ export async function startEditor(ctx: Context, display: EditorDisplay): Promise
   const starting = admitStarted(ctx, run, async (start): Promise<StartedEditor> => {
     if (!ctx.ws.isWorktree)
       return start(command(opensHeadless(ctx, display) ? [headlessArgument] : [])).process
-    const { args, shown } = worktreeDrawing(ctx, display, env)
+    const { args, shown } = await worktreeDrawing(ctx, display, env)
     const started = await withEditorPorts(
       ctx,
       (ports) => start(command([...args, ...portArguments(ports)])).process,

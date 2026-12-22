@@ -10,23 +10,17 @@ import {
   type Render,
 } from '../engine/display-process.ts'
 import { compileErrors } from '../engine/godot.ts'
-import { hostNotReady, lateMarkerMissed, type RecipeView } from './recipes.ts'
+import { hostNotReady, lateMarkerMissed, type NetworkView, type RecipeView } from './recipes.ts'
 import type { Stall } from './stall.ts'
 import { analyzeCopy, endStops, type CopyReport, type ProcessView } from './verdict.ts'
 import { copyFrames, type VideoWork } from './video.ts'
 import { watchStall } from './watch-stall.ts'
 
-/** The profile's scenario settings, as a run reads them. */
-export type NetworkView = Readonly<
-  Omit<NonNullable<ProjectConfig['scenarios']>, 'commonArgs' | 'suites' | 'smokeWhen'>
-> & {
-  readonly commonArgs: readonly string[]
-  readonly suites: Readonly<Record<string, readonly string[]>>
-}
 export interface ScenarioWork {
   readonly godotArgs: readonly string[]
   readonly network: NetworkView
   readonly executable: string
+  readonly engineVersion?: string
   /** The logged errors that fail no copy (engine.knownErrors). */
   readonly knownErrors: ProjectConfig['engine']['knownErrors']
   readonly project: string
@@ -128,7 +122,7 @@ export function copyCommand(work: ScenarioWork, executable: string, role = 'host
     executable,
     '--log-file',
     join(work.directory, `${role}.godot.log`),
-    ...displayArgs([...mode, ...work.godotArgs]),
+    ...displayArgs([...mode, ...work.godotArgs], work.engineVersion),
     ...mode,
     ...work.godotArgs,
     ...copyFrames(work.video, role, work.stepFps),

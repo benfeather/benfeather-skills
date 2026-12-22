@@ -10,5 +10,7 @@ it("a run's drawn copies open no window on macOS, and its headless ones are left
     onPlatform(platform, () => copyCommand(mixed, 'godot', role))
   expect(await command('darwin', 'host')).toContain('--embedded')
   expect(await command('darwin', 'client')).not.toContain('--embedded')
+  const newer = { ...mixed, engineVersion: '4.8.0' }
+  expect(await onPlatform('darwin', () => copyCommand(newer, 'godot'))).toContain('--wid')
   expect(await command('linux', 'host')).not.toContain('--embedded')
 })

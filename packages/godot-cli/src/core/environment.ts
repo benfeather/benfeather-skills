@@ -128,7 +128,7 @@ const versionProbeTimeoutsMs = [10_000, 30_000, 60_000] as const
 const probeOutputLimit = 2000
 
 /** The checks made or under way, by executable, minimum and PATH; concurrent callers share one. */
-const engineChecks = new Map<string, Promise<void>>()
+const engineChecks = new Map<string, Promise<string>>()
 
 /**
  * Checks once per executable, minimum and PATH that the engine is new enough. A probe that times
@@ -140,14 +140,14 @@ const engineChecks = new Map<string, Promise<void>>()
  * @param executable - The executable.
  * @param options - Its options.
  * @param timeoutsMs - The timeouts ms.
- * @returns What it gives.
+ * @returns The engine's version, as major.minor.patch.
  */
 export async function checkEngine(
   ws: Workspace,
   executable: string,
   options: Omit<ProcessOptions, 'cwd'>,
   timeoutsMs: readonly number[] = versionProbeTimeoutsMs,
-): Promise<void> {
+): Promise<string> {
   const { minimumVersion } = config(ws).engine
   const key = [executable, minimumVersion, options.env?.['PATH']].join('\0')
   const known = engineChecks.get(key)
@@ -162,10 +162,11 @@ export async function checkEngine(
         executable,
         version,
       })
+    return version
   })()
   engineChecks.set(key, check)
   try {
-    await check
+    return await check
   } catch (error) {
     engineChecks.delete(key)
     throw error
@@ -227,6 +228,26 @@ function probeOutcome(last: ProbeAttempt): string {
 }
 
 /**
+ * The Godot a run in `env` starts.
+ * @param ws - The checkout.
+ * @param env - The environment.
+ * @returns The executable.
+ */
+const executableIn = (ws: Workspace, env: Readonly<NodeJS.ProcessEnv>): string =>
+  env['GODOT'] ?? ownEnv()['GODOT'] ?? config(ws).engine.executable
+
+/**
+ * The version of the Godot a run in `env` starts, checked as every engine run's is (checkEngine).
+ * @param ctx - The operation's context.
+ * @param env - The environment.
+ * @returns The version, as major.minor.patch.
+ */
+export const checkedVersion = (
+  ctx: Pick<AdmissionContext, 'ws' | 'signal'>,
+  env: Readonly<Record<string, string | undefined>>,
+): Promise<string> => checkEngine(ctx.ws, executableIn(ctx.ws, env), { env, signal: ctx.signal })
+
+/**
  * How engine() runs Godot: run's options but where and in what memory, which it decides; with
  * `joinsNetwork`, on the enclosing network run's network, if it's inside one.
  */
@@ -252,8 +273,8 @@ export async function engine(
   const { ws } = ctx
   const profile = config(ws)
   const env = options.env ?? ctx.env
-  const executable = env['GODOT'] ?? ownEnv()['GODOT'] ?? profile.engine.executable
-  await checkEngine(ws, executable, { env, signal: ctx.signal })
+  await checkedVersion(ctx, env)
+  const executable = executableIn(ws, env)
   const command = [executable, ...engineLogArgs(ws, options.log), ...args]
   const claim = godotArgs(args).headless ? 'headless' : 'drawn'
   const { joinsNetwork = false, ...launch } = options

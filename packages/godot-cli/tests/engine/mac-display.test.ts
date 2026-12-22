@@ -44,7 +44,7 @@ const windowless = expect.arrayContaining(['--embedded', '--debug']) as unknown
 
 it('a drawn run opens no window on macOS, and a headless one is left as it is', async () => {
   const given = (platform: NodeJS.Platform, args: readonly string[]) =>
-    onPlatform(platform, () => displayArgs(args))
+    onPlatform(platform, () => displayArgs(args, '4.7.2'))
   expect(await given('darwin', ['--path', '.'])).toEqual(windowless)
   // A --headless after Godot's -- is the script's own
   expect(await given('darwin', ['-s', 'a.gd', '--', '--headless'])).toEqual(windowless)
