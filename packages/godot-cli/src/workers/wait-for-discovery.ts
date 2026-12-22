@@ -3,7 +3,6 @@
 // drops every extension tool until it ends (about 11.5 s after launch), so a session whose first
 // call is an extension tool gets "Tool X not found". Remove this, and its use in mcp.ts's relay,
 // when godot-cli's pin of @npgamedev/godot-mcp-server moves to a release with the fix (PR #82).
-import { setTimeout } from 'node:timers/promises'
 
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
 
@@ -17,7 +16,7 @@ export type DiscoveryTiming = {
   readonly waitMs?: number
   readonly pollMs?: number
   readonly now?: () => number
-  readonly sleep?: (ms: number) => Promise<unknown>
+  readonly sleep: (ms: number) => Promise<unknown>
 }
 
 function textOf(block: unknown): string | undefined {
@@ -59,12 +58,7 @@ function notFound(result: Answer, name: string): string | undefined {
 export function waitForDiscovery<C extends { readonly name: string }, R extends Answer>(
   callTool: (call: C) => Promise<R>,
   listNames: () => Promise<readonly string[]>,
-  {
-    waitMs = 12_000,
-    pollMs = 250,
-    now = Date.now,
-    sleep = (ms) => setTimeout(ms),
-  }: DiscoveryTiming = {},
+  { waitMs = 12_000, pollMs = 250, now = Date.now, sleep }: DiscoveryTiming,
 ): (call: C) => Promise<R> {
   const listed = async (answer: string): Promise<readonly string[]> => {
     try {
