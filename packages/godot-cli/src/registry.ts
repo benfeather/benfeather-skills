@@ -50,5 +50,7 @@ export async function loadOperations(): Promise<void> {
     import('./scene/rig.ts'),
     import('./placement/audit.ts'),
     import('./placement/compare.ts'),
+    import('./bench/bench.ts'),
+    import('./bench/compare.ts'),
   ])
 }
