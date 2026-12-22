@@ -16,7 +16,7 @@ func _initialize() -> void:
 	var failed: PackedStringArray = []
 	# This script compiled in order to run, and loading it again would wait on itself.
 	var own_path := (get_script() as Script).resource_path
-	for path in OS.get_cmdline_user_args():
+	for path: String in OS.get_cmdline_user_args():
 		if path == own_path:
 			continue
 		# A script that fails to compile still loads, but it can't be instantiated.
@@ -30,11 +30,11 @@ func _initialize() -> void:
 			"Mistyped const: %s: %s holds elements that aren't its element type; name each as a "
 			+ "const of its own, or build it in a function"
 		)
-		for name in mistyped:
+		for name: String in mistyped:
 			printerr(advice % [path, name])
 		if not mistyped.is_empty():
 			failed.append(path)
-	for path in failed:
+	for path: String in failed:
 		printerr("Failed to compile: ", path)
 	quit(1 if failed.size() > 0 else 0)
 

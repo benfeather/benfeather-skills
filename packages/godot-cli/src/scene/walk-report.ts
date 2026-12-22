@@ -12,17 +12,10 @@ import {
   type Kind,
   type Tuning,
 } from './walk-detect.ts'
+import { nearReach, type Moment } from './walk-motion.ts'
 import type { WalkFrame } from './walk-path.ts'
+import type { Streams } from './walk-streams.ts'
 import { holes, stretch } from './walk-surface.ts'
-
-/** The runner's streams: every frame shrunk 4x (two runs' when repeated), each sampled frame
- * shrunk 2x, and each sampled frame's geometry mask at 4x. */
-export type Streams = Readonly<{
-  motion: Buffer
-  repeat: Buffer | null
-  detail: Buffer
-  mask: Buffer
-}>
 
 /** What the detectors need of the walk: its frames, which are sampled, the frame size and fov. */
 export type Walk = Readonly<{
@@ -52,9 +45,6 @@ const centi = (value: number): number => Math.round(value * 100) / 100
 
 export type Found = Readonly<{ frame: number; rank: number; finding: Finding }>
 
-const slice = (buffer: Buffer, index: number, bytes: number): Uint8Array =>
-  buffer.subarray(index * bytes, (index + 1) * bytes)
-
 /**
  * The region as the report words it: "x 10-40% y 60-100%".
  * @param region - The region.
@@ -64,6 +54,20 @@ const regionText = (region: Region): string =>
   `x ${percent(region.x0)}-${percent(region.x1)}% y ${percent(region.y0)}-${percent(region.y1)}%`
 
 const percent = (fraction: number): number => Math.round(fraction * 100)
+
+/**
+ * How near geometry must be, in metres, to be swept past the lens too fast for blink to judge: each
+ * frame's near mask holds only that.
+ * @param walk - The walk.
+ * @param tuning - The thresholds.
+ * @returns Each frame's distance, 0 where the camera does not move.
+ */
+export const nearGeometry = (walk: Omit<Walk, 'sampled'>, tuning: Tuning): number[] =>
+  nearReach(
+    walk.frames,
+    { width: walk.size[0] / 4, height: walk.size[1] / 4, fov: walk.fov },
+    tuning.blinkSweep * motionBlock,
+  )
 
 /**
  * Every detector's findings over the walk, each with the frame it is on and its rank in the series
@@ -80,42 +84,40 @@ export function findAll(walk: Walk, streams: Streams, tuning: Tuning): Found[] {
 function temporalFindings(walk: Walk, streams: Streams, tuning: Tuning): Found[] {
   const [width, height] = [walk.size[0] / 4, walk.size[1] / 4]
   const bytes = width * height * 3
-  const plane = (buffer: Buffer, index: number): Plane =>
-    lumaPlane({ width, height, data: slice(buffer, index, bytes) })
+  const plane = (data: Uint8Array): Plane => lumaPlane({ width, height, data })
   const found: Found[] = []
   const keep = (frame: number, finding: Finding | null) => {
     if (finding !== null) found.push({ frame, rank: frame, finding })
   }
+  const blinkAt = (index: number, planes: Moment['planes']): Finding | null => {
+    const pose = (at: number) => valueAt(walk.frames, at)
+    const poses = [pose(index - 1), pose(index), pose(index + 1)] as const
+    const mask = streams.near(index, width * height * 4)
+    const near = mask === null ? null : alphaOf(mask)
+    return blink({ planes, poses, fov: walk.fov, near }, tuning)
+  }
   let before: Plane | null = null
   let now: Plane | null = null
   for (const frame of walk.frames) {
-    const next = plane(streams.motion, frame.index)
-    if (streams.repeat !== null)
-      keep(frame.index, runFlicker(next, plane(streams.repeat, frame.index), tuning))
+    const next = plane(streams.motion(frame.index, bytes))
+    const repeated = streams.repeat?.(frame.index, bytes) ?? null
+    if (repeated !== null) keep(frame.index, runFlicker(next, plane(repeated), tuning))
     if (frame.cut) [before, now] = [null, null]
     if (now !== null && frame.still)
       keep(frame.index, still(differenceGrid(now, next, motionBlock), tuning))
-    if (before !== null && now !== null) keep(frame.index - 1, blinkAt([before, now, next], tuning))
+    if (before !== null && now !== null)
+      keep(frame.index - 1, blinkAt(frame.index - 1, [before, now, next]))
     ;[before, now] = [now, next]
   }
   return found
 }
 
 /**
- * Whether the middle of three consecutive frames blinks.
- * @param planes - The frames before, at and after it.
- * @param tuning - The thresholds.
- * @returns blink's finding.
+ * A geometry mask's alpha.
+ * @param mask - Its bytes, RGBA8.
+ * @returns The alpha of each pixel.
  */
-const blinkAt = (planes: readonly [Plane, Plane, Plane], tuning: Tuning): Finding | null =>
-  blink(
-    {
-      before: differenceGrid(planes[0], planes[1], motionBlock),
-      after: differenceGrid(planes[1], planes[2], motionBlock),
-      across: differenceGrid(planes[0], planes[2], motionBlock),
-    },
-    tuning,
-  )
+const alphaOf = (mask: Uint8Array): Uint8Array => mask.filter((_, at) => at % 4 === 3)
 
 function sampledFindings(walk: Walk, streams: Streams, tuning: Tuning): Found[] {
   const [width, height] = [walk.size[0] / 4, walk.size[1] / 4]
@@ -125,16 +127,14 @@ function sampledFindings(walk: Walk, streams: Streams, tuning: Tuning): Found[] 
     const beauty = lumaPlane({
       width,
       height,
-      data: slice(streams.motion, index, width * height * 3),
+      data: streams.motion(index, width * height * 3),
     })
-    const alpha = Uint8Array.from(
-      slice(streams.mask, rank, width * height * 4).filter((_, at) => at % 4 === 3),
-    )
+    const alpha = alphaOf(streams.mask(rank, width * height * 4))
     const elevations = rowElevations(frame.pitch, walk.fov, height)
     const detail = lumaPlane({
       width: detailWidth,
       height: detailHeight,
-      data: slice(streams.detail, rank, detailWidth * detailHeight * 3),
+      data: streams.detail(rank, detailWidth * detailHeight * 3),
     })
     const findings = [
       ...holes(beauty, { width, height, alpha }, elevations, tuning),

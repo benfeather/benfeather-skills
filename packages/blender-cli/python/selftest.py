@@ -14,8 +14,8 @@ surface through itself, a black or a transparent texture patch, a lopsided box u
 --symmetric) must fail exactly their gate and report a location near the break. Then bakes a high
 sphere onto a low one and checks the images aren't black, exports and re-imports a GLB (and a
 rig crouched by its action, which must measure at rest; a standing and a hung box under each
-pivot), checks repair keeps a fold's and an open dish's winding and turns an inside-out copy, unfolds a
-decimated thin plate's folds and crossings to a clean audit (and refuses a tube through the
+pivot), checks a rigged GLB's asset leaves out its bones' custom shape, checks repair keeps a
+fold's and an open dish's winding and turns an inside-out copy, unfolds a decimated thin plate's folds and crossings to a clean audit (and refuses a tube through the
 body), normalizes an import, checks an
 unmeasured coplanar_overlaps reads SKIP, reduces a mesh both ways (decimating a shuffled copy in a
 second Blender to the same element order), remeshes past QuadriFlow's
@@ -761,6 +761,45 @@ def test_export_pivot(out):
     return "standing GLB passes bottom only, hung GLB top only"
 
 
+def test_bone_shapes(out):
+    """A rigged GLB's asset objects leave out the mesh its import gives the bones as their custom
+    shape, whatever either is called, unless it is named; inspect flags it and counts without it."""
+    import contextlib
+    import io
+
+    import bpy
+    import inspect_scene
+    from blendkit import export, scene
+
+    obj, _ = crouching()
+    path = export.export_glb([obj], os.path.join(out, "rigged.glb"))
+    scene.load(path)
+    crate, shape = (bpy.context.scene.objects[n] for n in ("crate", "Icosphere"))
+    crate.name, shape.name = "rock", "body"
+    crate.name = "Icosphere"
+    found = [o.name for o in scene.asset_objects()]
+    assert found == ["Icosphere"], "asset objects %s" % found
+    assert scene.asset_objects(["body"]) == [shape], "a named bone shape is left out"
+
+    blend = os.path.join(out, "rigged.blend")
+    scene.save(blend)
+    printed, argv = io.StringIO(), sys.argv
+    sys.argv = ["inspect", "--", blend]
+    try:
+        with contextlib.redirect_stdout(printed):
+            inspect_scene.main()
+    finally:
+        sys.argv = argv
+    lines = printed.getvalue().splitlines()
+    flagged = [line.split()[0] for line in lines if line.endswith("bone shape")]
+    assert flagged == ["body"], "inspect flagged %s" % flagged
+    triangles = scene.triangles(bpy.context.scene.objects["Icosphere"])
+    assert any(" %d triangles" % triangles in line for line in lines), (
+        printed.getvalue()
+    )
+    return "the bones' shape is left out by use, kept by name"
+
+
 def test_inspect_animation():
     """Inspect reports active actions and ordered NLA layers with their strip settings."""
     from inspect_scene import animation_details
@@ -1222,6 +1261,7 @@ def main():
         ("export over an imported model", lambda: test_rebuild(out)),
         ("export + re-import at rest", lambda: test_export_rest(out)),
         ("export pivot top", lambda: test_export_pivot(out)),
+        ("bone shapes", lambda: test_bone_shapes(out)),
         ("inspect animation", test_inspect_animation),
         ("import + normalize", lambda: test_normalize(out)),
         ("coplanar_overlaps skipped", test_coplanar_skip),

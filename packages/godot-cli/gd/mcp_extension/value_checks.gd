@@ -13,7 +13,7 @@ static func kind_problem(value: Object, listed: String, script: Variant = null) 
 		listed = (script as Script).resource_path
 	elif listed.is_empty():
 		return ""
-	for name in listed.split(",", false):
+	for name: String in listed.split(",", false):
 		if value.is_class(name) or _scripted_as(value, name):
 			return ""
 	var path := str(value.get("resource_path")) if value is Resource else ""
@@ -45,7 +45,7 @@ static func _scripted_as(value: Object, name: String) -> bool:
 static func enum_problem(value: int, listed: String) -> String:
 	var allowed: Array[int] = []
 	var next := 0
-	for option in listed.split(",", false):
+	for option: String in listed.split(",", false):
 		var named := option.split(":")
 		if named.size() > 1:
 			next = int(named[1])

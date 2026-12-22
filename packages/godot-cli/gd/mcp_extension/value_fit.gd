@@ -113,7 +113,7 @@ static func _typed(raw: Array, current: Array, readers: GodotCliToolkitReaders) 
 		current.get_typed_builtin(), current.get_typed_class_name(), current.get_typed_script()
 	)
 	var elements: Array = []
-	for index in raw.size():
+	for index: int in raw.size():
 		var fitted := fit_entry(raw[index], element, readers)
 		if not str(fitted["error"]).is_empty():
 			return _refused("element %d: %s" % [index, fitted["error"]])
@@ -211,7 +211,9 @@ static func _coerced(raw: Variant, readers: GodotCliToolkitReaders) -> Dictionar
 ## {"value", "error"}: an untagged array or dictionary read element by element, so an inline
 ## resource inside one is fitted as it is at the top.
 static func _each(raw: Variant, readers: GodotCliToolkitReaders) -> Dictionary:
-	var held: Variant = [] if raw is Array else {}
+	var held: Variant = {}
+	if raw is Array:
+		held = []
 	var keys: Array = range((raw as Array).size()) if raw is Array else (raw as Dictionary).keys()
 	for key: Variant in keys:
 		var item: Variant = raw[key]
@@ -251,7 +253,7 @@ static func _filled(
 ## {"value", "error"}: the array as the packed type, each element fitted to its element type.
 static func _packed(raw: Array, type: int, readers: GodotCliToolkitReaders) -> Dictionary:
 	var elements: Array = []
-	for index in raw.size():
+	for index: int in raw.size():
 		var element := fit(raw[index], ELEMENTS[type], readers)
 		var problem := str(element["error"])
 		if problem.is_empty():

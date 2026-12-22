@@ -47,7 +47,7 @@ A variable set to something overrides its key in the file, for one run or a test
 The other settings each tool reads from its environment:
 
 - `ENGINE_RUNTIME_STATE_DIR`: the state folder, `${XDG_STATE_HOME:-~/.local/state}/engine-runtime/` by default.
-- `ENGINE_RUNTIME_SLOT_WAIT`: seconds a foreground launch waits for the GPU or a slot without the queue ahead of it moving before `RESOURCE_BUSY` (90 by default; a job waits however long). While that queue moves it keeps its place, up to 5 minutes in all (or the setting, if longer).
+- `ENGINE_RUNTIME_SLOT_WAIT`: seconds a foreground launch waits for the GPU or a slot without the queue ahead of it moving before `RESOURCE_BUSY` (90 by default; a job waits however long). While that queue moves it keeps its place, up to 5 minutes in all (or the setting, if longer). A launch that could have the GPU only once an open editor closes fails at once instead, in a job too.
 - `ENGINE_RUNTIME_PLAYER=1` marks a person's launch, which a game's play script sets: it never waits for agents, and is granted at once whatever the pools hold.
 
 The tools set `ENGINE_RUNTIME_ADMISSION` (an admission) and `ENGINE_RUNTIME_JOB_DIR` (a job's folder) for the processes they start; callers never do.

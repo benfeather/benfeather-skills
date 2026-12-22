@@ -228,7 +228,7 @@ likeLinux(
     )
     expect(result.error).toMatchObject({
       code: 'DISPLAY_UNAVAILABLE',
-      message: expect.stringContaining('xorg-server'),
+      message: expect.stringMatching(/Xvfb is not on PATH.*install/u),
     })
     expect(godotLog(f)).toEqual([])
   },
