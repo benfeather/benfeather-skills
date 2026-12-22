@@ -37,7 +37,7 @@ func _run() -> void:
 
 func _nodes(state: SceneState) -> Array:
 	var nodes: Array = []
-	for index in state.get_node_count():
+	for index: int in state.get_node_count():
 		var node := {
 			"path": String(state.get_node_path(index)),
 			"name": String(state.get_node_name(index)),
@@ -54,7 +54,7 @@ func _nodes(state: SceneState) -> Array:
 			node.instance = instance.resource_path
 			if node.type.is_empty():
 				node.type = _root_type(instance)
-		for property in state.get_node_property_count(index):
+		for property: int in state.get_node_property_count(index):
 			var name := String(state.get_node_property_name(index, property))
 			var value: Variant = state.get_node_property_value(index, property)
 			if name == "script":
@@ -80,7 +80,7 @@ func _root_type(scene: PackedScene) -> String:
 
 func _connections(state: SceneState) -> Array:
 	var found: Array = []
-	for index in state.get_connection_count():
+	for index: int in state.get_connection_count():
 		var entry := {
 			"source": String(state.get_connection_source(index)),
 			"signal": String(state.get_connection_signal(index)),

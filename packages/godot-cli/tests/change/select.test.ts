@@ -101,8 +101,12 @@ it('test refuses names beside --since, both flags, and a ref naming no commit', 
 
 it('no test selected starts no Godot', async () => {
   const ctx = contextOf(edit({}).ws)
-  const selection = selectByChange(ctx, { changed: true }, targets.tests)
-  const result = await runTests(ctx, [], selection)
+  const result = await runTests(
+    ctx,
+    [],
+    (now) => selectByChange(now, { changed: true }, targets.tests),
+    {},
+  )
   expect(result).toMatchObject({ verdict: { outcome: 'nothing ran' } })
   expect(JSON.stringify(result)).toMatch(/"ran 0 of 2 tests: no uncommitted changes/u)
 })

@@ -2,64 +2,59 @@
 
 import type { Selection } from '../change/select.ts'
 import { config } from '../core/config.ts'
+import { holderName, withTurn } from '../core/engine-admission.ts'
+import { engineClaims } from '../core/engine-limits.ts'
 import type { Context } from '../core/operations.ts'
-import { inEngineProject, ensureImportCache } from '../engine/godot.ts'
-import { requireVerdict, verdictData } from '../verdict/verdict.ts'
+import { chooseTests } from './choose-tests.ts'
 import { runConfiguredTests } from './command.ts'
 import { playTests } from './play.ts'
-import { type GutPick, testLimit } from './run.ts'
-import { scratchWritten, testScratch } from './scratch.ts'
-import { selectTests } from './select.ts'
+import { type GutPick, requireGut, testLimit } from './run.ts'
+import { chosenTests } from './test-functions.ts'
+
+/** Picks tests by a change on the checkout as it is now; undefined without a change to pick by. */
+export type SelectByChange = (now: Context) => Selection<string> | undefined
 
 /**
  * Runs the named tests, or every one, through GUT; a selection by change narrows every one to those
  * it names, `pick.testFunction` to those declaring a function whose name contains it, and the
- * result's note says how many ran and why.
+ * result's note says how many ran and why. A run with nothing to play, or that can't play, says so
+ * at once. Else it queues for its first engine with the checkout lease set down (withTurn), then
+ * picks the tests again on the checkout as it finds it: the import, the first shard or the
+ * configured command run in that engine, and the other shards take their own, the lease held, as
+ * the first plays the checkout.
  * @param ctx - The operation's context.
  * @param names - The names.
- * @param selection - The selection.
+ * @param select - Picks tests by the change, if the run has one.
  * @param pick - The pick.
  * @returns What it gives.
  */
 export async function runTests(
   ctx: Context,
   names: readonly string[],
-  selection?: Selection<string>,
-  pick: GutPick = {},
+  select: SelectByChange,
+  pick: GutPick,
 ): Promise<unknown> {
-  const policy = config(ctx.ws).tests
-  const command = policy.command
-  if (command) {
-    // The configured runner reads the names itself, and its exit is its one verdict.
-    const importCache = await ensureImportCache(ctx)
-    return inEngineProject(ctx, 'tests_project', async (project) => {
-      const scratch = testScratch(ctx, project)
-      const { log, note } = await runConfiguredTests(ctx, project, command, names)
-      const cases = [{ name: 'tests.command', ok: true }]
-      return {
-        ...verdictData(requireVerdict({ noun: 'test', cases }, 'TESTS_FAILED'), cases),
-        log,
-        ...(note === undefined ? {} : { note }),
-        ...scratchWritten(scratch),
-        ...(importCache ? { importCache } : {}),
-      }
-    })
+  if (!config(ctx.ws).tests.command) {
+    const found = chooseTests(ctx, names, select(ctx))
+    if ('result' in found) return found.result
+    // What playTests would refuse once the run had queued.
+    requireGut(ctx)
+    chosenTests(ctx.ws, found.tests, { testFunction: pick.testFunction })
   }
-  const every = selectTests(ctx, names)
-  const none = `no ${policy.suffix} GUT tests under ${policy.directory}/`
-  // A selection by change that reaches none stands; a run of every test in a project with none fails.
-  const refusal = {
-    note: `There are ${none}: write one there (a system's logic gets a GUT test), or run the scenarios that cover the change (scenario affected).`,
-  }
-  if (selection === undefined) {
-    if (every.length === 0) requireVerdict({ noun: 'test', cases: [] }, 'NO_TESTS', refusal)
-    return playTests(ctx, every, pick)
-  }
-  const note = `ran ${selection.line}`
-  if (selection.names.length > 0) return playTests(ctx, selection.names, { note, ...pick })
-  const nothingToRun = every.length === 0 ? none : selection.line
-  const verdict = requireVerdict({ noun: 'test', cases: [], nothingToRun }, 'NO_TESTS', refusal)
-  return { ...verdictData(verdict, []), note }
+  const turn = { operation: holderName(ctx, 'test'), engines: engineClaims(ctx.ws) }
+  // The run's end is wrapped, so the turn ends with the first shard and not with the last.
+  const { end } = await withTurn(ctx, turn, async (now): Promise<{ end: unknown }> => {
+    const { command } = config(now.ws).tests
+    if (command) return { end: await runConfiguredTests(now, command, names) }
+    const chosen = chooseTests(now, names, select(now))
+    if ('result' in chosen) return { end: chosen.result }
+    const { promise: firstEnded, resolve: ended } = Promise.withResolvers<void>()
+    const { tests, note } = chosen
+    const played = playTests(ctx, tests, { note, ...pick }, { ctx: now, ended })
+    await Promise.race([firstEnded, played])
+    return { end: played }
+  })
+  return end
 }
 
 /**

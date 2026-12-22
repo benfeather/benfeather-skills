@@ -45,7 +45,7 @@ class GodotCliSetReaders:
 
 	func _init(
 		coerce_value: Callable, serialize_value: Callable, describe: Callable, path: Callable
-	):
+	) -> void:
 		coerce = coerce_value
 		serialize = serialize_value
 		judge = describe
@@ -61,7 +61,7 @@ static func checked(root: Node, params: Dictionary, toolkit: GodotCliSetReaders)
 		var single := _entry(root, params, toolkit)
 		return {"error": single["error"]} if single.has("error") else {"params": single["entry"]}
 	var entries: Array = []
-	for index in (batch as Array).size():
+	for index: int in (batch as Array).size():
 		var one := _entry(root, batch[index], toolkit)
 		if one.has("error"):
 			var entry: Dictionary = batch[index]
@@ -117,7 +117,7 @@ static func held(node: Node, property: String) -> Variant:
 		if override != null:
 			return override
 	var target: Variant = node
-	for part in parts.slice(0, -1):
+	for part: String in parts.slice(0, -1):
 		target = (target as Object).get(part)
 		if not target is Object:
 			return null
