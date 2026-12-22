@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 import {
   atomicJson,
+  awaitEnd,
   readJson,
   ToolError,
   type Workspace,
@@ -25,7 +26,12 @@ export interface ManagedProcess {
   readonly command: readonly string[]
   readonly log: string
   readonly state: string
+  /** Set for an editor started to draw on the GPU, so a restart draws there too. */
+  readonly render?: 'gpu' | undefined
 }
+
+/** What a process starts with besides its command: its environment, the context's unless given. */
+export type StartOptions = Readonly<{ env?: Context['env']; render?: ManagedProcess['render'] }>
 
 export function managedProcesses(ws: Workspace): ManagedProcess[] {
   const directory = join(ws.state, 'processes')
@@ -36,12 +42,21 @@ export function managedProcesses(ws: Workspace): ManagedProcess[] {
     : []
 }
 
+/**
+ * The editor godot-cli last started in the checkout, running or not.
+ * @param ws - The checkout.
+ * @returns Its record, or undefined.
+ */
+export const editorProcess = (ws: Workspace): ManagedProcess | undefined =>
+  managedProcesses(ws).find(({ name }) => name === 'editor')
+
 export function startProcess(
   ctx: Context,
   name: ProcessName,
   command: readonly string[],
-  env = ctx.env,
+  options: StartOptions = {},
 ): ManagedProcess {
+  const { env = ctx.env, render } = options
   const old = managedProcesses(ctx.ws).find((p) => p.name === name)
   if (old && alive(old.pid, old.identity))
     throw new ToolError('PROCESS_ALREADY_RUNNING', `${name} is already running.`, old)
@@ -55,6 +70,7 @@ export function startProcess(
     cwd: ctx.ws.root,
     log,
     record: join(directory, `${name}.json`),
+    render,
   })
   const child = spawn(process.execPath, [entryPointPath('workers/process'), request], {
     cwd: ctx.ws.root,
@@ -72,18 +88,20 @@ export function startProcess(
     command,
     log,
     state: 'running',
+    render,
   }
   atomicJson(join(directory, `${name}.json`), record)
   return record
 }
 
+/** How long a managed process has to stop once told to. */
+const stopWithinMs = 4000
+
 export async function stopProcess(ctx: Context, name: string): Promise<unknown> {
   const record = managedProcesses(ctx.ws).find((p) => p.name === name)
   if (!record || !alive(record.pid, record.identity)) return { stopped: false, name }
   process.kill(record.pid, 'SIGTERM')
-  // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-  for (let i = 0; i < 40 && alive(record.pid, record.identity); i++) await Bun.sleep(100)
-  if (alive(record.pid, record.identity))
+  if (!(await awaitEnd(() => alive(record.pid, record.identity), stopWithinMs)))
     throw new ToolError(
       'PROCESS_STOP_PENDING',
       `${name} has not stopped; inspect its log before retrying.`,

@@ -98,6 +98,19 @@ it('a launch under the floor waits for memory to free, its job marked waiting fo
   expect(job.record.waiting).toBeUndefined()
 })
 
+it('a launch looks for the memory sooner after a short wait than after a long one', async () => {
+  const { ws, env } = aJob()
+  const gaps: number[] = []
+  const { root, slept } = onMachine(env, [...Array.from({ length: 9 }, () => 2), 6], {
+    onSleep: () => {
+      gaps.push(slept() - gaps.reduce((sum, gap) => sum + gap, 0))
+    },
+  })
+  await admitted(ws, root)
+  expect(gaps).toEqual(gaps.toSorted((a, b) => a - b))
+  expect(gaps[0]).toBeLessThan(gaps.at(-1)!)
+})
+
 it('a launch still under the floor at its bound gives up LOW_MEMORY, retryable', async () => {
   const { ws, env } = aJob()
   const { root, slept } = onMachine(env, [2], { waitMs: 5000 })

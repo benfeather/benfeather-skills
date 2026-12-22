@@ -263,6 +263,7 @@ export async function engine(
     {
       operation: holderName(ctx, 'engine'),
       engines: engineClaims(ws, 1, { claim }),
+      signal: ctx.signal,
       inside: insideOf(ctx),
     },
     (held) =>

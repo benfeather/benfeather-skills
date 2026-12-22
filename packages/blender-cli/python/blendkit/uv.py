@@ -8,7 +8,7 @@ import bmesh
 import bpy
 import numpy as np
 
-from . import measure, scene
+from . import measure, raster, scene
 
 
 def margin_px(texture_size):
@@ -157,9 +157,11 @@ def overlap(obj, res=512):
         (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1])
         - (c[:, 0] - a[:, 0]) * (b[:, 1] - a[:, 1])
     ) / 2
-    covered = []
-    for k in np.nonzero(np.abs(area) > 1e-12)[0]:
-        covered.append(_raster(tris[k] * res, area[k] * res * res, res))
+    real = np.abs(area) > 1e-12
+    covered = [
+        texels
+        for _, texels in raster.inside(tris[real] * res, area[real] * res * res, res)
+    ]
     if not covered:
         return 0.0, outside
     counts = np.bincount(np.concatenate(covered), minlength=res * res)
@@ -179,27 +181,8 @@ def coverage(obj, size):
         (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1])
         - (c[:, 0] - a[:, 0]) * (b[:, 1] - a[:, 1])
     ) / 2
-    hit = [_raster(tris[k], area[k], size) for k in np.nonzero(np.abs(area) > 1e-9)[0]]
+    real = np.abs(area) > 1e-9
     mask = np.zeros(size * size, bool)
-    if hit:
-        mask[np.concatenate(hit)] = True
+    for _, texels in raster.inside(tris[real], area[real], size):
+        mask[texels] = True
     return mask.reshape(size, size)
-
-
-def _raster(tri, area, res):
-    """Flat indices of the res-grid texel centres strictly inside tri (pixel coordinates)."""
-    lo = np.clip(np.floor(tri.min(axis=0) - 0.5), 0, res - 1).astype(int)
-    hi = np.clip(np.ceil(tri.max(axis=0) - 0.5), 0, res - 1).astype(int)
-    xs, ys = np.meshgrid(
-        np.arange(lo[0], hi[0] + 1) + 0.5, np.arange(lo[1], hi[1] + 1) + 0.5
-    )
-    px, py = xs.ravel(), ys.ravel()
-    weights = []
-    for i in range(3):
-        p, q = tri[(i + 1) % 3], tri[(i + 2) % 3]
-        weights.append(
-            ((q[0] - p[0]) * (py - p[1]) - (q[1] - p[1]) * (px - p[0])) / (2 * area)
-        )
-    # Strictly inside, so texels on an edge two triangles share count for neither.
-    mask = (weights[0] > 1e-7) & (weights[1] > 1e-7) & (weights[2] > 1e-7)
-    return (py[mask] - 0.5).astype(np.int64) * res + (px[mask] - 0.5).astype(np.int64)

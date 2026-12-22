@@ -4,7 +4,6 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
-import { inMemoryClaim } from './admission-record.ts'
 import { readCancelRequest, type CancelRequest, type JobCancellation } from './job-cancellation.ts'
 import { readJobChildren, signalChildren, type ChildRecord } from './job-children.ts'
 import { publishJobLink } from './job-link.ts'
@@ -148,48 +147,6 @@ export function inspectJob(ws: Workspace, id: string): JobRecord {
   // The requester writes separately, so the owner's last save cannot erase a racing request.
   const requested = readCancelRequest(directory)
   return requested === undefined ? job : { ...job, cancelRequest: requested }
-}
-
-/**
- * How often a wait reads a job's record: a job.json can run to hundreds of kilobytes, and several
- * agents wait at once, so it is read seldom.
- */
-export const JOB_POLL_MS = 2_000
-
-/**
- * The job once it settles: finished, or interrupted when its owner died. At the deadline it returns
- * the job as it stands, still queued or running. A settled job returns at once; inside an engine's
- * live memory claim (the admission ENGINE_RUNTIME_ADMISSION names holds one), an unsettled one fails
- * RESOURCE_BUSY (retryable) rather than wait, since the job may be queued for the very memory the
- * waiter holds.
- * @param ws - The checkout.
- * @param id - The job's ID.
- * @param timeoutMs - How long to wait.
- * @param signal - What ends the wait early.
- * @returns The record, settled or as it stands at the deadline.
- */
-export async function settledJob(
-  ws: Workspace,
-  id: string,
-  timeoutMs: number,
-  signal?: AbortSignal,
-): Promise<JobRecord> {
-  const deadline = Date.now() + timeoutMs
-  let job = inspectJob(ws, id)
-  if (unsettled(job) && timeoutMs > 0 && inMemoryClaim())
-    throw new ToolError(
-      'RESOURCE_BUSY',
-      `Job ${id} is ${job.state}, and this wait runs inside an engine run that holds engine memory, which waits for nothing: the job may be queued for that very memory. Wait for it outside the engine run, once it ends.`,
-      { id, state: job.state },
-      { retryable: true },
-    )
-  while (unsettled(job) && Date.now() < deadline) {
-    signal?.throwIfAborted()
-    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-    await Bun.sleep(Math.min(JOB_POLL_MS, deadline - Date.now()))
-    job = inspectJob(ws, id)
-  }
-  return job
 }
 
 /**

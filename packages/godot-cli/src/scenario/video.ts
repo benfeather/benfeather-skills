@@ -16,6 +16,7 @@ import { run, ToolError } from '@benfeather-skills/engine-runtime'
 
 import { present } from '../core/narrow.ts'
 import { type Context, jobOf } from '../core/operations.ts'
+import { sideBySide } from '../core/side-by-side.ts'
 import { contactSheet } from '../engine/visuals.ts'
 import { outputPath } from '../output/output-path.ts'
 import { runStem } from './plan.ts'
@@ -197,14 +198,25 @@ async function duration(ctx: Context, path: string): Promise<number> {
  * Godot's AVI as an H.264 mp4 at output, for any player; returns why not, else ''.
  * @param ctx - The operation's context.
  * @param avi - The AVI file.
- * @param output - The output.
- * @param directory - The directory.
+ * @param options - As recordVideo's.
+ * @param options.directory - The directory.
+ * @param options.output - The output.
+ * @param options.size - The WIDTHxHEIGHT black bars fill the picture out to, if any.
  * @returns Godot's AVI as an H.264 mp4 at output, for any player.
  */
-function encode(ctx: Context, avi: string, output: string, directory: string): Promise<string> {
+function encode(
+  ctx: Context,
+  avi: string,
+  {
+    directory,
+    output,
+    size,
+  }: Readonly<{ directory: string; output: string; size?: string | undefined }>,
+): Promise<string> {
   // Even sides, as yuv420p needs; CRF 23 keeps a 15 s clip near a megabyte.
   const video = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p']
-  const scale = ['-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2']
+  const bars = size === undefined ? '' : `pad=${size.replace('x', ':')}:(ow-iw)/2:(oh-ih)/2,`
+  const scale = ['-vf', `${bars}scale=trunc(iw/2)*2:trunc(ih/2)*2`]
   const audio = ['-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart']
   return ffmpeg(ctx, ['-i', avi, ...scale, ...video, ...audio, output], directory)
 }
@@ -242,15 +254,14 @@ async function frameSheets(
 ): Promise<string[]> {
   const frames = join(directory, 'frames')
   mkdirSync(frames, { recursive: true })
-  const images: string[] = []
-  for (const [i, moment] of moments.entries()) {
+  const stills = await sideBySide(moments, async (moment, i) => {
     const frame = join(frames, `${String(i).padStart(4, '0')}.png`)
     // ffmpeg starts at the first frame from -ss: a millisecond early, so rounding up can't skip one.
     const from = String(Math.max(0, moment.at - 0.001))
-    // oxlint-disable-next-line eslint/no-await-in-loop -- one image process at a time
     await ffmpeg(ctx, ['-ss', from, '-i', video, '-frames:v', '1', frame], directory)
-    if (existsSync(frame)) images.push(`${frame}=${moment.label}`)
-  }
+    return existsSync(frame) ? [`${frame}=${moment.label}`] : []
+  })
+  const images = stills.flat()
   const pages = Math.ceil(images.length / sheetTiles)
   const stem = video.replace(/\.mp4$/u, '.sheet')
   const sheets: string[] = []
@@ -283,12 +294,24 @@ async function frameSheets(
  * @param options.directory - The directory.
  * @param options.output - The output.
  * @param options.rate - The rate.
+ * @param options.size - The WIDTHxHEIGHT black bars fill the mp4's picture out to; the AVI's own
+ * unless given.
  * @returns The video report.
  */
 export async function recordVideo(
   ctx: Context,
   video: VideoWork,
-  { directory, output, rate }: Readonly<{ directory: string; output: string; rate: number }>,
+  {
+    directory,
+    output,
+    rate,
+    size,
+  }: Readonly<{
+    directory: string
+    output: string
+    rate: number
+    size?: string | undefined
+  }>,
 ): Promise<VideoReport> {
   const log = join(directory, `${video.role}.log`)
   const marks = existsSync(log) ? videoMarks(readFileSync(log, 'utf8'), video.fps) : []
@@ -304,7 +327,7 @@ export async function recordVideo(
     const note = "ffmpeg is not on the PATH: Godot's MJPEG AVI is kept as it is, with no sheet"
     return { copy, path: kept, size: statSync(kept).size, marks, note }
   }
-  const failed = await encode(ctx, video.file, output, directory)
+  const failed = await encode(ctx, video.file, { directory, output, size })
   if (failed !== '')
     return { copy, marks, error: `ffmpeg could not encode ${video.file}, kept: ${failed}` }
   rmSync(video.file)

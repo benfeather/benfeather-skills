@@ -87,11 +87,11 @@ _data = {
 `,
 }
 
-export function rigChecks(tally: Checker): void {
+export async function rigChecks(tally: Checker): Promise<void> {
   write(tally.root, rigFiles)
   git(tally.root, ['add', 'rig'])
   git(tally.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Rig'])
-  tally.expect(
+  await tally.expect(
     'scene rig reads the skeleton, mesh, attachment and clips',
     ['scene', 'rig', 'rig/figure.tscn'],
     {
@@ -100,7 +100,7 @@ export function rigChecks(tally: Checker): void {
       data: figureRig,
     },
   )
-  tally.expect(
+  await tally.expect(
     "scene clips measures the root bone's travel and lists its tracks",
     ['scene', 'clips', 'rig/figure.tscn', '--bone', 'Hips'],
     {
@@ -109,7 +109,7 @@ export function rigChecks(tally: Checker): void {
       data: hipsWalk,
     },
   )
-  tally.expect(
+  await tally.expect(
     'scene clips --diff finds the track only one side has and the one that differs',
     ['scene', 'clips', 'rig/figure.tscn', '--diff', 'rig/walk_fast.tres'],
     {

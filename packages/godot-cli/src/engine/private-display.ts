@@ -57,14 +57,18 @@ export type DisplayOptions = Readonly<{
 }>
 
 /**
- * Fails before any server starts when the GPU's driver can't draw.
+ * The Vulkan driver a render draws with on a private display, checked before any server starts.
  * @param render - The render.
- * @param driver - The driver.
+ * @param env - The environment it runs under.
+ * @returns The driver's ICD JSON.
+ * @throws ToolError RENDERER_UNAVAILABLE without one, or when the GPU's driver can't draw.
  */
-function requireGpuDriver(render: Render, driver: string): void {
-  if (render !== 'gpu' || !/nvidia/iu.test(basename(driver))) return
+export function workingDriver(render: Exclude<Render, 'headless'>, env: Environment): string {
+  const driver = vulkanDriver(render, env)
+  if (render !== 'gpu' || !/nvidia/iu.test(basename(driver))) return driver
   const problem = gpuDriverProblem()
   if (problem !== undefined) throw new ToolError('RENDERER_UNAVAILABLE', problem)
+  return driver
 }
 
 // Godot's embedded mode, which the editor's Game tab runs a game in: a background process with no
@@ -121,8 +125,7 @@ export async function withDisplay<T>(
   const { render, env, signal } = options
   if (render === 'headless') return action(env)
   if (process.platform === 'darwin') return action(macDisplay(options))
-  const driver = vulkanDriver(render, env)
-  requireGpuDriver(render, driver)
+  const driver = workingDriver(render, env)
   const server: DisplayServer =
     options.display === 'wayland' ? swayServer(render, env) : xvfbServer(env)
   try {

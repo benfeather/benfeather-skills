@@ -8,11 +8,13 @@
 // and records what it starts so `gui stop` closes only those.
 
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 
 import {
   alive,
   atomicJson,
+  changeOf,
+  nextLook,
   processIdentity,
   readJson,
   ToolError,
@@ -183,6 +185,9 @@ async function answered(
   return ready(answer.session, record.port, { reused, owned: true })
 }
 
+/** How seldom a start is looked at while its status file stands unchanged. */
+const readyMs = 200
+
 /**
  * Waits until the add-on of the Blender `record` names answers, recording Blender's pid. `started`
  * says this call started it, rather than joining another call's start.
@@ -199,6 +204,10 @@ async function awaitReady(
   { timeoutS, deadline }: Readonly<Timing>,
 ): Promise<Ready> {
   const { record, request, started } = start
+  using looks = nextLook({
+    slowestMs: readyMs,
+    watched: [changeOf(dirname(request.status), basename(request.status))],
+  })
   for (;;) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
     const done = await answered(env, record, request, !started)
@@ -210,7 +219,7 @@ async function awaitReady(
       )
     if (Date.now() > deadline) throw timeoutError(record, request, timeoutS, started)
     // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-    await Bun.sleep(200)
+    await looks.again(deadline - Date.now())
   }
 }
 

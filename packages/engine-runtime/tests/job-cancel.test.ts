@@ -15,7 +15,7 @@ import {
   type JobRecord,
 } from '../src/index.ts'
 import { cancelRequest } from '../src/job-cancellation.ts'
-import { checkout } from './fixtures.ts'
+import { checkout, until } from './fixtures.ts'
 import { beatAgo, foreignJob } from './foreign-job.ts'
 
 const closing: (() => void)[] = []
@@ -33,6 +33,15 @@ it('a run in a job whose cancel request is already written never starts', async 
   await expect(running).rejects.toMatchObject({ code: 'CANCELLED' })
   job.finish('failed', null)
   expect(existsSync(started)).toBe(false)
+})
+
+it('a job sees a cancel another process asks for, with nobody telling it', async () => {
+  const { ws, close } = checkout()
+  closing.push(close)
+  const job = new Job(ws, 'render', {})
+  atomicJson(cancelRequest(job.directory), {})
+  expect(await until(() => job.signal.aborted)).toBe(true)
+  job.finish('cancelled', null)
 })
 
 it('a cancel of a job whose owner runs in another pid namespace says it is unverified', async () => {

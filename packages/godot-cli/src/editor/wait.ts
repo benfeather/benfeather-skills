@@ -1,6 +1,12 @@
-import { ToolError, alive, processIdentity } from '@benfeather-skills/engine-runtime'
+import {
+  ToolError,
+  alive,
+  awaitEnd,
+  nextLook,
+  processIdentity,
+} from '@benfeather-skills/engine-runtime'
 
-import { registryEditors } from '../core/editors.ts'
+import { registryEditors, registryFolder } from '../core/editors.ts'
 import type { Context } from '../core/operations.ts'
 import { godotCall } from '../mcp/mcp.ts'
 import { errorMessage } from '../core/error-message.ts'
@@ -15,6 +21,9 @@ function signalPid(pid: number, signal: NodeJS.Signals): void {
   }
 }
 
+/** How long a killed editor has to be gone. */
+const killedWithinMs = 5000
+
 /**
  * Asks each editor to quit, then kills the ones still running after the grace period.
  * @param pids - The pids.
@@ -28,14 +37,10 @@ async function closeEditors(
   const owned = pids.map((pid) => ({ pid, identity: processIdentity(pid) }))
   const running = () => owned.filter((p) => alive(p.pid, p.identity))
   for (const { pid } of owned) signalPid(pid, 'SIGTERM')
-  const deadline = Date.now() + graceMs
-  // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-  while (running().length > 0 && Date.now() < deadline) await Bun.sleep(100)
+  await awaitEnd(() => running().length > 0, graceMs)
   const forced = running()
   for (const { pid } of forced) signalPid(pid, 'SIGKILL')
-  // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-  for (let i = 0; i < 50 && running().length > 0; i++) await Bun.sleep(100)
-  if (running().length > 0)
+  if (!(await awaitEnd(() => running().length > 0, killedWithinMs)))
     throw new ToolError('EDITOR_STOP_FAILED', 'An editor survived SIGKILL.', running())
   return owned.map(({ pid }) => ({ pid, forced: forced.some((p) => p.pid === pid) }))
 }
@@ -63,14 +68,14 @@ export async function quitEditors(
     } catch {
       // An editor that doesn't answer is closed by signal below.
     }
-    const deadline = Date.now() + graceMs
-    while (owned.some((p) => alive(p.pid, p.identity)) && Date.now() < deadline)
-      // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-      await Bun.sleep(100)
+    await awaitEnd(() => owned.some((p) => alive(p.pid, p.identity)), graceMs)
   }
   // The grace period is spent: one still running has two seconds to answer SIGTERM.
   return closeEditors(pids, Math.min(graceMs, 2000))
 }
+
+/** How seldom the registry is read while none of its entries changes. */
+const registrationMs = 300
 
 /**
  * Waits for a registry entry from an editor other than the ones just closed.
@@ -86,6 +91,11 @@ export async function awaitRegistration(
   launcher: ManagedProcess,
   deadline: number,
 ): Promise<{ pid: number; port: number }> {
+  using looks = nextLook({
+    slowestMs: registrationMs,
+    watched: [{ folder: registryFolder(), wakes: (name) => name.endsWith('.json') }],
+    signal: ctx.signal,
+  })
   while (Date.now() < deadline) {
     const entry = registryEditors(ctx.ws).find((e) => !closed.includes(e.pid))
     if (entry) return entry
@@ -95,7 +105,7 @@ export async function awaitRegistration(
       })
     ctx.signal.throwIfAborted()
     // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-    await Bun.sleep(250)
+    await looks.again(deadline - Date.now())
   }
   throw new ToolError('EDITOR_TIMEOUT', 'Editor did not register within the timeout.', {
     log: launcher.log,

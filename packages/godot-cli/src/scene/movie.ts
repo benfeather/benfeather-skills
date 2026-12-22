@@ -106,7 +106,7 @@ export interface MovieData {
 define({
   name: 'scene movie',
   description:
-    "Record a scene with Godot's movie writer at fixed fps (--write-movie, --fixed-fps, --quit-after seconds*fps), so the game runs at exactly fps frames per game second however slow the drawing is, on a private display (Linux): an Xvfb, or a headless Wayland compositor with display wayland. The window it presents is small (at most 320x180) whatever the resolution, which costs less than presenting the whole picture: the scene still sees the full size, and only DisplayServer.window_get_size() gives the small one. With ffmpeg on PATH the AVI becomes an H.264 mp4 with contact sheets of its frames; without it the AVI stays, and the result says so. strip START:END (seconds) also tiles every frame of that window, 8 to a row, into one PNG: the way to judge motion frame by frame (a hitch, a pop, a one-frame flash) that stills or a played video hide. It takes at most 240 frames, so keep it short. The setup script's frames are recorded too; frame 0 is the first drawn frame.",
+    "Record a scene with Godot's movie writer at fixed fps (--write-movie, --fixed-fps, --quit-after seconds*fps), so the game runs at exactly fps frames per game second however slow the drawing is, on a private display (Linux): an Xvfb, or a headless Wayland compositor with display wayland. The window it presents is small (at most 320x180) whatever the resolution, which costs less than presenting the whole picture: the scene still sees the full size, and only DisplayServer.window_get_size() gives the small one. resolution sizes the video too (the project's own size without it, as Godot picks it): the picture is framed as the project's window of that size shows it, with black bars where its stretch aspect leaves them; the AVI and strip leave the bars out. With ffmpeg on PATH the AVI becomes an H.264 mp4 with contact sheets of its frames; without it the AVI stays, and the result says so. strip START:END (seconds) also tiles every frame of that window, 8 to a row, into one PNG: the way to judge motion frame by frame (a hitch, a pop, a one-frame flash) that stills or a played video hide. It takes at most 240 frames, so keep it short. The setup script's frames are recorded too; frame 0 is the first drawn frame.",
   schema: z
     .object({
       ...sceneFields,
@@ -147,8 +147,9 @@ define({
     const staged = await runStage(
       ctx,
       input,
-      { mode: 'movie' },
+      { mode: 'movie', size: input.resolution },
       {
+        runner: 'movie.gd',
         render: input.render,
         display: input.display,
         timeout: input.timeout,
@@ -171,6 +172,7 @@ define({
         directory: jobOf(ctx).directory,
         output: join(out, 'movie.mp4'),
         rate: 2,
+        size: input.resolution,
       },
     )
     return movieData(staged, { frames, fps: input.fps, video, strip })

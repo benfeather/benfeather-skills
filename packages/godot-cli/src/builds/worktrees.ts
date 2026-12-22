@@ -1,4 +1,4 @@
-import { constants, cpSync, existsSync, mkdirSync, readFileSync, rmdirSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, rmdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import { atomicJson, git, ToolError, requireSuccess, run } from '@benfeather-skills/engine-runtime'
@@ -7,9 +7,9 @@ import { z } from 'zod'
 import { localPath, subfolderRefusal, workspace } from '../core/context.ts'
 import { emptyWorktrees } from '../core/disk.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
-import { importProject } from '../engine/godot.ts'
 import { adoptJobs } from '../jobs/retention.ts'
 import { installPackages } from '../setup/setup.ts'
+import { importScratch } from './scratch-cache.ts'
 
 /** A scratch worktree of one commit, and whether an earlier run left it. */
 export interface ScratchTree {
@@ -77,14 +77,9 @@ export async function scratchAdd(ctx: Context, ref: string): Promise<ScratchTree
   const path = join(ctx.ws.state, 'scratch', sha.slice(0, 10))
   if (existsSync(path)) return reuseScratch(path, sha)
   await checkoutScratch(ctx, path, sha)
-  if (existsSync(join(ctx.ws.root, '.godot')))
-    cpSync(join(ctx.ws.root, '.godot'), join(path, '.godot'), {
-      recursive: true,
-      mode: constants.COPYFILE_FICLONE,
-    })
   const nested = { ...ctx, ws: workspace(path) }
   await installPackages(nested)
-  await importProject(nested)
+  await importScratch(ctx, nested, sha)
   return { path, reused: false, sha }
 }
 

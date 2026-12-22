@@ -20,6 +20,7 @@ godot_mcp_toolkit is an editor add-on, reached through the bridge the project's 
 - **Batch independent changes**, and order dependent ones parent before child. Read each result for partial failures.
 - **The editor and the running game are separate contexts.** Use `game_start` and `game_stop`, the `runtime_*` tools, `input_simulate` and `runtime_screenshot` for the game. The world keeps moving while you wait.
 - **Failures come in kinds**: editor not running, missing path, a conflict, a compile error, an unsupported version. Read the response's hint and check the actual state before retrying.
+- **A scene too large for software drawing** (a big terrain, thousands of nodes): on Linux a worktree's editor draws in software, which can take all the machine's memory. Start it with `godot-cli editor start --render gpu`, and run `editor stop` as soon as the work is done: until then it holds a GPU slot, and every `--timed` run on the machine is refused.
 - **Several checkouts**: each worktree runs its own editor; two on one directory isn't supported. Copies with the same `config/name` share `user://logs/godot.log`, so read the console with `source: "buffer"` (4.5+).
 
 ## Text format

@@ -62,6 +62,8 @@ const modules: readonly OperationModule[] = [
   { names: ['scene rig', 'scene clips'], load: () => import('./scene/rig.ts') },
   { names: ['scene placement-audit'], load: () => import('./placement/audit.ts') },
   { names: ['scene placement-audit compare'], load: () => import('./placement/compare.ts') },
+  { names: ['scene bench'], load: () => import('./bench/bench.ts') },
+  { names: ['scene bench compare'], load: () => import('./bench/compare.ts') },
 ]
 
 /** Every built-in operation's name, in the order help lists them. */

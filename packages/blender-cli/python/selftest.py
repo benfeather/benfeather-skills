@@ -7,8 +7,27 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from blendkit import cli
 
 
+STATE = {}  # the outputs folder, base()'s file, and objects one test hands to the next
+
+
 def base():
-    """A clean bevelled box: Principled material with culling, UVs, origin at its foot."""
+    """A clean bevelled box: Principled material with culling, UVs, origin at its foot. Built once,
+    since unwrapping it is most of its cost, then loaded from its file in the outputs."""
+    import bpy
+    from blendkit import scene
+
+    if "base" not in STATE:
+        path = os.path.join(STATE["out"], "base.blend")
+        bpy.data.libraries.write(path, {_build_base()})
+        STATE["base"] = path
+    scene.reset()
+    with bpy.data.libraries.load(STATE["base"]) as (_, loaded):
+        loaded.objects = ["crate"]
+    return scene.link(bpy.data.objects["crate"])
+
+
+def _build_base():
+    """The clean bevelled box base() gives, built in an empty scene."""
     from blendkit import materials, scene, shapes, uv
 
     scene.reset()
@@ -473,15 +492,40 @@ def _bladed_ball(name, half, tube=False):
     return scene.link(bpy.data.objects.new(name, me))
 
 
+def _face_uvs(obj):
+    """Gives each of obj's faces a UV cell of its own, all at one scale: UVs that pass the audit,
+    without the seconds unwrap takes on a dense mesh."""
+    import math
+
+    from mathutils import Vector
+
+    mesh = obj.data
+    flat = []
+    for poly in mesh.polygons:
+        turn = poly.normal.rotation_difference(Vector((0.0, 0.0, 1.0)))
+        points = [(turn @ mesh.vertices[v].co).to_2d() for v in poly.vertices]
+        low = Vector((min(p.x for p in points), min(p.y for p in points)))
+        flat.append([p - low for p in points])
+    cell = 1.2 * max(max(p) for points in flat for p in points)
+    across = math.ceil(math.sqrt(len(flat)))
+    layer = mesh.uv_layers.new(name="UVMap").data
+    for n, (poly, points) in enumerate(zip(mesh.polygons, flat, strict=True)):
+        corner = Vector((n % across, n // across))
+        for loop, point in zip(poly.loop_indices, points, strict=True):
+            layer[loop].uv = (corner + point / cell) / across
+
+
 def test_unfold():
     """repair, unfold, repair clears the folds and crossings a decimated thin plate keeps (by
     collapses) and an undecimated one's crossing sheets (cut out and filled), leaving the audit
     clean; refuses a tube through the body, leaving it as it was; leaves an open dish's border
     open."""
-    from blendkit import reduce, repair, scene, uv
+    from blendkit import reduce, repair, scene
 
     def audited(obj):
-        uv.unwrap(obj, 512)
+        for layer in obj.data.uv_layers[:]:
+            obj.data.uv_layers.remove(layer)
+        _face_uvs(obj)
         return failing(obj)
 
     scene.reset()
@@ -545,9 +589,6 @@ def _open_edges(obj):
         return sum(1 for e in bm.edges if e.is_boundary)
     finally:
         bm.free()
-
-
-STATE = {}  # objects one test hands to the next
 
 
 def test_bake(out):
@@ -989,7 +1030,7 @@ def test_decimate_order():
     import subprocess
 
     import bpy
-    from blendkit import order, scene, uv
+    from blendkit import order, scene
 
     here = decimated_order()
     # This Blender's own path: binary_path skips the wrapper that adds numpy, and blender-cli
@@ -1022,7 +1063,7 @@ def test_decimate_order():
     scene.reset()
     obj = sphere("shuffled", 24, 12, bpy.data.materials.new("a"))
     obj.data.materials.append(bpy.data.materials.new("b"))
-    uv.unwrap(obj, 256)
+    _face_uvs(obj)
     group = obj.vertex_groups.new(name="height")
     for v in obj.data.vertices:
         group.add([v.index], v.co.z, "REPLACE")
@@ -1227,6 +1268,7 @@ def main():
         else tempfile.mkdtemp(prefix="blendkit_selftest_")
     )
     os.makedirs(out, exist_ok=True)
+    STATE["out"] = out
     print(
         "blendkit selftest on Blender %s, outputs in %s" % (bpy.app.version_string, out)
     )

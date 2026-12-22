@@ -27,6 +27,8 @@ export const thisMachine: MemoryMachine = {
 
 /** How long a job's launch waits for the floor, where its slot wait has no bound. */
 const jobFloorWaitMs = 300_000
+/** The shortest and the longest between two looks at the memory, whose freeing nothing tells of. */
+const firstPollMs = 50
 const pollMs = 1000
 const sayEveryMs = 60_000
 
@@ -160,8 +162,9 @@ export async function waitOutFloor(
       }
       signal?.throwIfAborted()
       slept = true
+      // As long again as it has waited, so a short dip costs no whole poll.
       // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-      await machine.sleep(Math.min(pollMs, waitMs - waited))
+      await machine.sleep(Math.min(Math.max(firstPollMs, waited), pollMs, waitMs - waited))
       signal?.throwIfAborted()
     }
   } finally {

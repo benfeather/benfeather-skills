@@ -14,6 +14,7 @@ import type { Pool } from './slot-pool.ts'
 import {
   giveUpIfLate,
   lookAtQueue,
+  refuseEndlessWait,
   startWait,
   waitReporter,
   type WaitClock,
@@ -23,7 +24,14 @@ import {
 import { totalHeld } from './total-held.ts'
 import type { Workspace } from './workspace.ts'
 
-const pollMs = 250
+/** How seldom a queued launch looks for room when no record leaves the pool: its holder may die. */
+const pollMs = 300
+
+/**
+ * How much later each launch in the queue looks than the one ahead of it when a record leaves: the
+ * first is the one it may let in, and the pool's lock is then free for it.
+ */
+const turnMs = 10
 
 /** What a launch asks of one pool, and what it runs inside. */
 export type GrantRequest = Readonly<{
@@ -40,6 +48,8 @@ export type GrantRequest = Readonly<{
    * once, whatever the pool holds and whoever queues, its record counted against the pool.
    */
   player?: boolean | undefined
+  /** Its process stays open until somebody closes it, so nothing queues behind it. */
+  lasting?: boolean | undefined
   /**
    * How long it waits in the queue without the queue ahead moving before RESOURCE_BUSY (Infinity
    * for however long); while it moves, up to a cap (slot-wait.ts).
@@ -87,6 +97,8 @@ type QueueState = Readonly<{
   me: SlotHolder
   granted: boolean
   waiting: boolean
+  /** How many launches queue ahead of it, as it last looked. */
+  ahead: number
   doneWaiting?: (() => void) | undefined
   /** When the wait began, by performance.now, and when it gives up. */
   started: number
@@ -225,7 +237,8 @@ async function tryOnce(
     )
     const now = performance.now()
     const clock = lookAtQueue(state.clock, { holders, ahead }, now, given.waitMs)
-    const at = { ...state, me: claim.me, clock }
+    const at = { ...state, me: claim.me, clock, ahead: ahead.length }
+    if (!entry.player) refuseEndlessWait(waiter(entry, at), holders)
     if (fits(entry, at, { holders, ahead, capped: claim.capped !== undefined })) {
       if (state.waiting && now >= clock.deadline)
         giveUpIfLate(waiter(entry, at), holders, ahead, { now, ms: now - state.started })
@@ -257,9 +270,11 @@ async function queueFor(
     me: entry.me,
     granted: false,
     waiting: false,
+    ahead: 0,
     started,
     clock: startWait(started, entry.waitMs),
   }
+  using looks = entry.folder.looks({ slowestMs: pollMs, signal })
   try {
     for (;;) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
@@ -267,7 +282,7 @@ async function queueFor(
       if (state.granted) break
       // Wake at the deadline rather than a poll past it, so a short wait fails on time.
       // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-      await Bun.sleep(Math.max(1, Math.min(pollMs, state.clock.deadline - performance.now())))
+      await looks.again(state.clock.deadline - performance.now(), state.ahead * turnMs)
     }
   } finally {
     if (state.waiting) entry.folder.remove('waiting', entry.me.token)
@@ -310,6 +325,7 @@ export async function takeGrant(ws: Workspace, request: GrantRequest): Promise<P
   const me = {
     ...holderRecord(ws, request.operation, { extra: need - covered, need, job, parent }),
     ...(pool.limit === undefined ? {} : { limit: pool.limit }),
+    ...(request.lasting === true ? { lasting: true as const } : {}),
   }
   const { inClaim } = request
   const folder = poolFolder(pool)
