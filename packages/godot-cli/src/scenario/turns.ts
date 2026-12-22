@@ -4,8 +4,8 @@
 // checkout's commits and gate still run, and everything the play reads of the tree (its recipe, the
 // import cache, the private project's files) is read after the wait, holding the lease again: a
 // play that then needs more than its turn took gives the turn back and asks for that, and the run
-// keeps its passes only when every play saw the same tree. While a play has its turn, others join it
-// (join.ts) on that tree and its private project, with the lease held.
+// keeps its passes only when every play saw the same tree. While a play has its turn, others
+// join (join.ts) on that tree and its private project, with the lease held.
 
 import { withTurn } from '../core/engine-admission.ts'
 import type { Context } from '../core/operations.ts'

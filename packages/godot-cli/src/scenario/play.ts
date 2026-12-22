@@ -66,10 +66,10 @@ export interface IterationTurns {
 const portOf = (base: number, nth: number): number => 24000 + ((base + nth * 97) % 10000)
 
 /**
- * Plays the scenarios `reuse` leaves to play, `input.repeat` rounds of them, each round side by side
- * as far as the engines free allow (playRound), and keeps their passes, on the one tree they all
- * played. The plays share a private project, built in the first turn, and again in one that finds
- * the tree moved.
+ * Plays the scenarios `reuse` leaves to play, `input.repeat` rounds of them, each round side by
+ * side as far as the engines free allow (playRound), and keeps their passes, on the one tree they
+ * all played. The plays share a private project, built in the first turn, and again in one that
+ * finds the tree moved.
  * @param ctx - The operation's context.
  * @param input - The input.
  * @param scenarioPlay - The scenario play.

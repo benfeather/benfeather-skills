@@ -10,8 +10,8 @@ import type { Context } from '../core/operations.ts'
 import { fromShell, shellNote } from '../core/shell-path.ts'
 
 /**
- * The project's user:// folder, where its runs save user data (a scenario's shots, given no --out):
- * Godot's app_userdata folder for the project's config/name.
+ * The project's user:// folder, where its runs save user data: Godot's app_userdata folder for the
+ * project's config/name. A scenario's plays each have a folder of their own instead.
  * @param ctx - The operation's context.
  * @returns The project's user:// folder, where its runs save user data.
  */

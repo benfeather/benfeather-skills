@@ -244,7 +244,7 @@ export async function contactSheet(
 define({
   name: 'image sheet',
   description:
-    "Shrink one screenshot to 960 px wide, or tile several into one labelled contact sheet. View the sheet instead of each full-size shot, to save context. Every word is an image and the sheet is --out (image sheet --out .tmp/sheet.png .tmp/shots/*.png); without --out it is sheet.png in the job's folder, which the result names. Relative paths are taken from the shell's directory, as its globs are; user:// paths from the project's user data folder, where scenarios save shots given no --out. It returns once the sheet is written or has failed; a failure ends with job: ID failed: CODE.",
+    "Shrink one screenshot to 960 px wide, or tile several into one labelled contact sheet. View the sheet instead of each full-size shot, to save context. Every word is an image and the sheet is --out (image sheet --out .tmp/sheet.png .tmp/shots/*.png); without --out it is sheet.png in the job's folder, which the result names. Relative paths are taken from the shell's directory, as its globs are; user:// paths from the project's user data folder. It returns once the sheet is written or has failed; a failure ends with job: ID failed: CODE.",
   schema: z
     .object({
       out: z
@@ -257,7 +257,7 @@ define({
         .array(z.string())
         .min(1)
         .describe(
-          "Images to tile, in order: every positional word, so a glob (image sheet .tmp/shots/*.png) names only images, in this checkout, in the project's user:// folder (a user:// path or its resolved one, such as a scenario's shots given no --out) or (from a worktree) anywhere in the main checkout or a checkout holding this one; append =LABEL to a path to caption its tile.",
+          "Images to tile, in order: every positional word, so a glob (image sheet .tmp/shots/*.png) names only images, in this checkout, in the project's user:// folder (a user:// path or its resolved one) or (from a worktree) anywhere in the main checkout or a checkout holding this one; append =LABEL to a path to caption its tile.",
         ),
       names: z
         .boolean()
