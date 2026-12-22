@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 
 import { restoreInvalidImports } from '../../src/import/invalid-imports.ts'
 import { readImportLog } from '../../src/import/log.ts'
-import { attemptFailure } from '../../src/import/run.ts'
+import { attemptFailure } from '../../src/import/attempt.ts'
 import { seedImportCache } from '../../src/import/seed-import-cache.ts'
 import { planPostImportScripts } from '../../src/import/post-import-scripts.ts'
 import { useFixtures } from '../support/fixtures.ts'
