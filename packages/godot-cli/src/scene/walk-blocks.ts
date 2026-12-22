@@ -37,6 +37,28 @@ export function lumaPlane(
 }
 
 /**
+ * Visits a block's pixels, row by row.
+ * @param size - The plane's width and height.
+ * @param size.width - Its width.
+ * @param size.height - Its height.
+ * @param block - The block's side in pixels.
+ * @param cell - The block, by its index in the grid.
+ * @param visit - Given each pixel's index.
+ */
+function eachPixel(
+  size: Readonly<{ width: number; height: number }>,
+  block: number,
+  cell: number,
+  visit: (pixel: number) => void,
+): void {
+  const columns = Math.ceil(size.width / block)
+  const [left, top] = [(cell % columns) * block, Math.floor(cell / columns) * block]
+  const [right, bottom] = [Math.min(size.width, left + block), Math.min(size.height, top + block)]
+  for (let y = top; y < bottom; y += 1)
+    for (let x = left; x < right; x += 1) visit(y * size.width + x)
+}
+
+/**
  * Each block's mean of `value(pixel)` over the pixels where `counted(pixel)` holds; NaN for a block
  * with none counted. Edge blocks cover what is left.
  * @param size - The plane's width and height.
@@ -55,20 +77,16 @@ export function blockMeans(
 ): Grid {
   const columns = Math.ceil(size.width / block)
   const rows = Math.ceil(size.height / block)
-  const sums = new Float64Array(columns * rows)
-  const counts = new Uint32Array(columns * rows)
-  for (let y = 0; y < size.height; y += 1)
-    for (let x = 0; x < size.width; x += 1) {
-      const pixel = y * size.width + x
-      if (!counted(pixel)) continue
-      const cell = Math.floor(y / block) * columns + Math.floor(x / block)
-      sums[cell] = valueAt(sums, cell) + value(pixel)
-      counts[cell] = valueAt(counts, cell) + 1
-    }
   const values = new Float32Array(columns * rows)
-  for (let cell = 0; cell < values.length; cell += 1)
-    values[cell] =
-      valueAt(counts, cell) === 0 ? Number.NaN : valueAt(sums, cell) / valueAt(counts, cell)
+  for (let cell = 0; cell < values.length; cell += 1) {
+    let [sum, count] = [0, 0]
+    eachPixel(size, block, cell, (pixel) => {
+      if (!counted(pixel)) return
+      sum += value(pixel)
+      count += 1
+    })
+    values[cell] = count === 0 ? Number.NaN : sum / count
+  }
   return { columns, rows, block, values }
 }
 

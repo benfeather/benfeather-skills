@@ -59,6 +59,7 @@ func run(stage: GodotCliCaptureStage, job: Dictionary, tree: SceneTree) -> Dicti
 		)
 	var starts: Array = walk.get("starts", [])
 	var lead: Dictionary = job.get("lead", {})
+	var slack := int(walk.get("slack", 0))
 	var cuts: Array = []
 	var late := 0
 	var state := -1
@@ -73,10 +74,12 @@ func run(stage: GodotCliCaptureStage, job: Dictionary, tree: SceneTree) -> Dicti
 			if starts.is_empty():
 				var least := int(lead.get("first", 30) if cuts.is_empty() else lead.get("each", 10))
 				cut.settle = await settle.wait(tree, least)
-				for _slack: int in int(walk.get("slack", 0)):
-					await RenderingServer.frame_post_draw
+				await _hold(stage, Engine.get_frames_drawn() + slack)
 			else:
-				late = maxi(late, await _align(int(starts[cuts.size()])))
+				var start := int(starts[cuts.size()])
+				late = maxi(late, Engine.get_frames_drawn() - start)
+				await _draw_until(start - slack)
+				await _hold(stage, start)
 			cut["drawn"] = Engine.get_frames_drawn()
 			cuts.append(cut)
 		if mask != null and bool(spec.sampled):
@@ -118,14 +121,18 @@ func _record_near(index: int) -> void:
 	_near_frames.append(index)
 
 
-## Draws frames until the engine has drawn `drawn`; returns how many frames past it the engine
-## already was, 0 when it reached it in time.
-func _align(drawn: int) -> int:
-	if Engine.get_frames_drawn() > drawn:
-		return Engine.get_frames_drawn() - drawn
+## Draws frames until the engine has drawn `drawn`, none once it has.
+func _draw_until(drawn: int) -> void:
 	while Engine.get_frames_drawn() < drawn:
 		await RenderingServer.frame_post_draw
-	return 0
+
+
+## Draws the frames a cut holds once settled, until the engine has drawn `drawn`: nothing is left to
+## wait for in them, so they go unshown.
+func _hold(stage: GodotCliCaptureStage, drawn: int) -> void:
+	stage.present(false)
+	await _draw_until(drawn)
+	stage.present(true)
 
 
 func _record(image: Image, dir: String, index: int, sampled: bool) -> void:

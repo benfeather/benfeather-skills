@@ -7,7 +7,7 @@ import { run } from '@benfeather-skills/engine-runtime'
 
 import { valueAt } from '../core/narrow.ts'
 import { onPath } from '../core/on-path.ts'
-import { jobOf, type Context } from '../core/operations.ts'
+import type { Context } from '../core/operations.ts'
 import { contactSheet } from '../engine/visuals.ts'
 import { flagImages, framePath } from './walk-frames.ts'
 import type { Flag } from './walk-report.ts'
@@ -182,7 +182,6 @@ export async function walkVideo(
     { cwd: ctx.ws.root, env: ctx.env, signal: ctx.signal },
   )
   if (result.exitCode !== 0) return `none: ffmpeg failed: ${result.output.slice(-300)}`
-  jobOf(ctx).artifact(video.output)
   return video.output
 }
 

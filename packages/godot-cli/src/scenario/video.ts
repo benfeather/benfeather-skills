@@ -16,6 +16,7 @@ import { run, ToolError } from '@benfeather-skills/engine-runtime'
 
 import { present } from '../core/narrow.ts'
 import { type Context, jobOf } from '../core/operations.ts'
+import { sideBySide } from '../core/side-by-side.ts'
 import { contactSheet } from '../engine/visuals.ts'
 import { outputPath } from '../output/output-path.ts'
 import { runStem } from './plan.ts'
@@ -253,15 +254,14 @@ async function frameSheets(
 ): Promise<string[]> {
   const frames = join(directory, 'frames')
   mkdirSync(frames, { recursive: true })
-  const images: string[] = []
-  for (const [i, moment] of moments.entries()) {
+  const stills = await sideBySide(moments, async (moment, i) => {
     const frame = join(frames, `${String(i).padStart(4, '0')}.png`)
     // ffmpeg starts at the first frame from -ss: a millisecond early, so rounding up can't skip one.
     const from = String(Math.max(0, moment.at - 0.001))
-    // oxlint-disable-next-line eslint/no-await-in-loop -- one image process at a time
     await ffmpeg(ctx, ['-ss', from, '-i', video, '-frames:v', '1', frame], directory)
-    if (existsSync(frame)) images.push(`${frame}=${moment.label}`)
-  }
+    return existsSync(frame) ? [`${frame}=${moment.label}`] : []
+  })
+  const images = stills.flat()
   const pages = Math.ceil(images.length / sheetTiles)
   const stem = video.replace(/\.mp4$/u, '.sheet')
   const sheets: string[] = []

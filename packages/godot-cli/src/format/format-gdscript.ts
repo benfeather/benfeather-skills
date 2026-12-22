@@ -1,6 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename } from 'node:path'
 
 import {
   ToolError,
@@ -10,9 +8,10 @@ import {
 } from '@benfeather-skills/engine-runtime'
 
 import { config } from '../core/config.ts'
-import { localPath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
-import { lineWidth, lintSettings, type LintConfig } from './line-limit.ts'
+import { checkInParts } from './check-in-parts.ts'
+import { overflowingConstructors } from './constructor-width.ts'
+import { lintSettings, type LintConfig } from './line-limit.ts'
 import { overLongLines, type OverLongLine } from './over-long-lines.ts'
 import { rewrapFiles } from './rewrap-files.ts'
 
@@ -20,8 +19,6 @@ import { rewrapFiles } from './rewrap-files.ts'
 // backslash on the first, put in parentheses on the second), and a rewrapped comment can move code
 // it reformats: format until the check passes, a few passes at most.
 const FORMAT_PASSES = 3
-
-const constructorDeclaration = /^[\t ]*func[\t ]+_init[\t ]*\(/mu
 
 // gdscript-formatter 0.27 writes lines past the width it is given by what it leaves out of its
 // measure: the comma ending a list item it joins, and _init's return suffix.
@@ -35,34 +32,6 @@ type WidthBatches = (
 
 function widthArgs(width: number | undefined): readonly string[] {
   return width === undefined ? [] : ['--max-line-length', String(width)]
-}
-
-async function overflowingConstructor(
-  ctx: Context,
-  path: string,
-  command: readonly string[],
-  { output, lint }: Readonly<{ output: string; lint: LintConfig }>,
-): Promise<boolean> {
-  const source = readFileSync(localPath(ctx.ws, path, true), 'utf8')
-  if (!constructorDeclaration.test(source)) return false
-
-  // Keep the real path for EditorConfig and keep the preview's stdout apart from diagnostics.
-  const redirect = 'output=$1; shift; exec "$@" > "$output"'
-  const args = [...command, '--stdout', path]
-  const preview = await run(['sh', '-c', redirect, 'format-preview', output, ...args], {
-    cwd: ctx.ws.root,
-    env: ctx.env,
-    signal: ctx.signal,
-  })
-  // The normal batch handles formatter failures and exclusions.
-  if (preview.exitCode !== 0 || preview.timedOut) return false
-
-  return readFileSync(output, 'utf8')
-    .split(/\r?\n/u)
-    .some(
-      (line) =>
-        constructorDeclaration.test(line) && lineWidth(line, lint) > lint['max-line-length'],
-    )
 }
 
 async function runFormatter(
@@ -90,26 +59,14 @@ async function runFormatter(
     })
 
   const full = [...command, ...widthArgs(fullWidth)]
-  const directory = mkdtempSync(join(tmpdir(), 'godot-cli-format-'))
-  const output = join(directory, 'preview.gd')
-  try {
-    const batchesFor: WidthBatches = async (files) => {
-      const normal: string[] = []
-      const overflow: string[] = []
-      for (const path of files) {
-        // oxlint-disable-next-line eslint/no-await-in-loop -- one formatter process at a time
-        if (await overflowingConstructor(ctx, path, full, { output, lint })) overflow.push(path)
-        else normal.push(path)
-      }
-      return [
-        [fullWidth, normal],
-        [narrowWidth, overflow],
-      ]
-    }
-    await formatBatch(ctx, paths, check, { command, lint, batchesFor })
-  } finally {
-    rmSync(directory, { recursive: true, force: true })
+  const batchesFor: WidthBatches = async (files) => {
+    const overflow = await overflowingConstructors(ctx, files, full, lint)
+    return [
+      [fullWidth, files.filter((path) => !overflow.has(path))],
+      [narrowWidth, [...overflow]],
+    ]
   }
+  await formatBatch(ctx, paths, check, { command, lint, batchesFor })
 }
 
 async function formatBatch(
@@ -135,12 +92,12 @@ async function formatBatch(
     for (const [width, paths] of await batchesFor(files)) {
       if (paths.length === 0) continue
       const name = width === undefined ? 'gdscript_format' : `gdscript_format_${width}`
-      const log = ctx.job && logSuffix !== undefined ? { log: ctx.job.log(name + logSuffix) } : {}
+      const log = logSuffix === undefined ? undefined : ctx.job?.log(name + logSuffix)
+      const formatter = [...command, ...widthArgs(width), ...flags]
       // oxlint-disable-next-line eslint/no-await-in-loop -- one formatter run per width, in turn
-      const result = await run([...command, ...widthArgs(width), ...flags, ...paths], {
-        ...options,
-        ...log,
-      })
+      const result = await (flags.includes('--check')
+        ? checkInParts(ctx, formatter, paths, log)
+        : run([...formatter, ...paths], { ...options, ...(log === undefined ? {} : { log }) }))
       if (result.exitCode !== 0 || result.timedOut) return result
     }
     return undefined

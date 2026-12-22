@@ -58,7 +58,7 @@ async function drawWalk(ctx: Context, input: WalkInput, drawing: Drawing): Promi
       states: file.states ?? [{ name: 'default' }],
       ...drawing.files,
       starts: drawing.starts ?? [],
-      slack: drawing.starts === undefined && input.repeat ? file.lead.slack : 0,
+      slack: input.repeat ? file.lead.slack : 0,
     },
   }
   const hook = { scene: input.scene ?? file.scene, setup: input.setup ?? file.setup }

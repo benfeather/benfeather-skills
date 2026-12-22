@@ -4,6 +4,7 @@ import { copyFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { Context } from '../core/operations.ts'
+import { sideBySide } from '../core/side-by-side.ts'
 import { heatmap } from '../image/measure.ts'
 import { decodeImage, encodeImage } from '../image/raster.ts'
 import type { Flag } from './walk-report.ts'
@@ -98,13 +99,11 @@ export async function keepFrames(
   clearEarlierWalk(folders.out, folders.kept)
   for (const index of frames)
     copyFileSync(framePath(folders.first, index), framePath(folders.kept, index))
-  for (const flag of flags) {
+  await sideBySide(flags, async (flag) => {
     const [first, repeat, difference] = flagImages(folders.kept, flag)
-    if (first === undefined || repeat === undefined || difference === undefined) continue
+    if (first === undefined || repeat === undefined || difference === undefined) return
     copyFileSync(framePath(folders.repeat, flag.peak), repeat.path)
-    // oxlint-disable-next-line eslint/no-await-in-loop -- one ImageMagick run at a time
-    const [a, b] = [await decodeImage(ctx, first.path), await decodeImage(ctx, repeat.path)]
-    // oxlint-disable-next-line eslint/no-await-in-loop -- one ImageMagick run at a time
+    const [a, b] = await Promise.all([decodeImage(ctx, first.path), decodeImage(ctx, repeat.path)])
     await encodeImage(ctx, heatmap({ a, b }, []), difference.path)
-  }
+  })
 }

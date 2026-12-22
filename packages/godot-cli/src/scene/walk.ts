@@ -1,7 +1,7 @@
 // The scene walk command: the camera walks a path file's segments through a scene at a fixed fps,
 // drawing every frame offscreen; the walk comes back as contact sheets, a per-frame manifest, an
 // MP4, a report of the frames its detectors flag, and the full-size frames any of those name.
-import { rmSync } from 'node:fs'
+import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { define, jobOf, type Context } from '../core/operations.ts'
@@ -91,14 +91,10 @@ async function drawAndCheck(
   const kept = join(out, 'frames')
   const keep = keptFrames(sampled, flags)
   await keepFrames(ctx, { frames: keep, flags }, { ...drawn.frames, out, kept })
-  const { sheets, flagged, sheetOf } = await walkSheets(ctx, {
-    frames,
-    sampled,
-    states,
-    flags,
-    kept,
-    out,
-  })
+  const [video, { sheets, flagged, sheetOf }] = await Promise.all([
+    walkVideo(ctx, { dir: drawn.frames.first, fps: input.fps, output: join(out, 'walk.mp4') }),
+    walkSheets(ctx, { frames, sampled, states, flags, kept, out }),
+  ])
   const counts = countKinds(flags)
   const report = {
     tuning,
@@ -116,11 +112,7 @@ async function drawAndCheck(
   }
   const images = new Map(keep.map((index) => [index, framePath(kept, index)]))
   const written = writeWalkFiles(out, { frames, sampled, states, images, report })
-  const video = await walkVideo(ctx, {
-    dir: drawn.frames.first,
-    fps: input.fps,
-    output: join(out, 'walk.mp4'),
-  })
+  if (existsSync(video)) jobOf(ctx).artifact(video)
   return {
     renderer: drawn.renderer,
     out,
