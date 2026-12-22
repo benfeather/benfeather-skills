@@ -71,7 +71,7 @@ static func _same_resource(asked: Resource, saved: Resource) -> bool:
 static func _same_items(asked: Array, saved: Array) -> bool:
 	if asked.size() != saved.size():
 		return false
-	for index in asked.size():
+	for index: int in asked.size():
 		if not same(asked[index], saved[index]):
 			return false
 	return true

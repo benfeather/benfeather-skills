@@ -19,13 +19,13 @@ func _run() -> void:
 		result.error = "can't instance %s as a scene" % job.get("scene", "")
 		printerr("ERROR: godot-cli: " + result.error)
 	else:
-		var root := target as Node
+		var scene_root := target as Node
 		var fields := {
 			"ok": true,
-			"skeletons": _skeletons(root),
-			"meshes": _meshes(root),
-			"attachments": _attachments(root),
-			"players": _players(root),
+			"skeletons": _skeletons(scene_root),
+			"meshes": _meshes(scene_root),
+			"attachments": _attachments(scene_root),
+			"players": _players(scene_root),
 		}
 		result.merge(fields, true)
 	GodotCliCommon.release(target)
@@ -33,9 +33,9 @@ func _run() -> void:
 	quit(0 if result.ok else 1)
 
 
-func _skeletons(root: Node) -> Array:
+func _skeletons(scene_root: Node) -> Array:
 	var found: Array = []
-	for node: Node in root.find_children("*", "Skeleton3D", true, false):
+	for node: Node in scene_root.find_children("*", "Skeleton3D", true, false):
 		var skeleton := node as Skeleton3D
 		var bones: Array = []
 		var globals: Array[Transform3D] = []
@@ -56,7 +56,7 @@ func _skeletons(root: Node) -> Array:
 			}
 			bones.append(bone_info)
 		var entry := {
-			"path": String(root.get_path_to(skeleton)),
+			"path": String(scene_root.get_path_to(skeleton)),
 			"motionScale": skeleton.motion_scale,
 			"bones": bones,
 		}
@@ -73,9 +73,9 @@ func _depth(skeleton: Skeleton3D, bone: int) -> int:
 	return depth
 
 
-func _meshes(root: Node) -> Array:
+func _meshes(scene_root: Node) -> Array:
 	var found: Array = []
-	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+	for node: Node in scene_root.find_children("*", "MeshInstance3D", true, false):
 		var instance := node as MeshInstance3D
 		var materials: Array = []
 		var surfaces: int = instance.mesh.get_surface_count() if instance.mesh != null else 0
@@ -83,7 +83,7 @@ func _meshes(root: Node) -> Array:
 			var material := instance.get_active_material(surface)
 			materials.append(material.resource_name if material != null else "")
 		var entry := {
-			"path": String(root.get_path_to(instance)),
+			"path": String(scene_root.get_path_to(instance)),
 			"skinned":
 			(
 				instance.skin != null
@@ -110,17 +110,19 @@ func _has_bones(mesh: ArrayMesh) -> bool:
 	return false
 
 
-func _attachments(root: Node) -> Array:
+func _attachments(scene_root: Node) -> Array:
 	var found: Array = []
-	for node: Node in root.find_children("*", "BoneAttachment3D", true, false):
+	for node: Node in scene_root.find_children("*", "BoneAttachment3D", true, false):
 		var attachment := node as BoneAttachment3D
-		found.append({"path": String(root.get_path_to(attachment)), "bone": attachment.bone_name})
+		found.append(
+			{"path": String(scene_root.get_path_to(attachment)), "bone": attachment.bone_name}
+		)
 	return found
 
 
-func _players(root: Node) -> Array:
+func _players(scene_root: Node) -> Array:
 	var found: Array = []
-	for node: Node in root.find_children("*", "AnimationPlayer", true, false):
+	for node: Node in scene_root.find_children("*", "AnimationPlayer", true, false):
 		var player := node as AnimationPlayer
 		var libraries: Array = []
 		for library_name: StringName in player.get_animation_library_list():
@@ -137,7 +139,7 @@ func _players(root: Node) -> Array:
 				clips.append(clip_entry)
 			libraries.append({"name": String(library_name), "clips": clips})
 		var entry := {
-			"path": String(root.get_path_to(player)),
+			"path": String(scene_root.get_path_to(player)),
 			"root": String(player.root_node),
 			"libraries": libraries,
 		}
