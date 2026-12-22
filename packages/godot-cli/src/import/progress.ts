@@ -1,6 +1,6 @@
 // Whether a running import still advances, read from its log. Godot names each source there as it
-// starts on it (`[  16% ] reimport | rock.glb`), and a multi-threaded import prints its current line
-// again every second whether it advances or not, so progress is a new line, not a longer log.
+// starts on it (`[  16% ] reimport | rock.glb`), and a multi-threaded import prints its current
+// line again every second whether it advances or not, so progress is a new line, not a longer log.
 import { followLog } from '@benfeather-skills/engine-runtime'
 
 /** The complete progress lines of some of a log. */

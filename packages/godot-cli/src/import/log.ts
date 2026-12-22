@@ -119,8 +119,8 @@ function messages(drafts: ReadonlyMap<string, Draft>): ImportMessage[] {
  *
  * @param output - Godot's output, colour codes and all.
  * @param known - The errors that only warn (engine.knownErrors).
- * @returns The errors that fail the import, the known and model-dependency errors that only warn, and
- *   the source it ended in the middle of.
+ * @returns The errors that fail the import, the known and model-dependency errors that only warn,
+ *   and the source it ended in the middle of.
  */
 export function readImportLog(output: string, known: KnownErrors): ImportLog {
   const lines = output

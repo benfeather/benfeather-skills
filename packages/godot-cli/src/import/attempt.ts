@@ -150,8 +150,8 @@ export async function attemptImport(
         warningCount: found.warnings.length,
       }
     last = reason
-    // Godot also records an import whose post-import script failed as finished, so none is kept from
-    // an attempt that logged an error.
+    // Godot also records an import whose post-import script failed as finished, so none is kept
+    // from an attempt that logged an error.
     keepsFinished = result.timedOut && found.errors.length === 0
     failed.push(failedAttempt(attempt, reason, result, found))
   }
