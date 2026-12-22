@@ -193,6 +193,7 @@ export function invalidatePrivateImports(project: string, assets: readonly strin
  * @param options - Its options.
  * @param options.cacheRoot - The cache root.
  * @param options.vouched - The vouched.
+ * @param options.paths - The checkout's files, when the caller has already listed them.
  * @param against - The project whose import cache is compared, the checkout's own by default, and a
  *   staged tree's vouched files (Context's `snapshot`), which a checkout in place lacks.
  * @returns The assets Godot would load from a stale import cache.
@@ -202,7 +203,12 @@ export function staleImports(
   {
     cacheRoot = ws.root,
     vouched,
-  }: Readonly<{ cacheRoot?: string; vouched?: ReadonlyMap<string, number> | undefined }> = {},
+    paths = files(ws),
+  }: Readonly<{
+    cacheRoot?: string
+    vouched?: ReadonlyMap<string, number> | undefined
+    paths?: readonly string[]
+  }> = {},
 ): string[] {
   const memo = new Map<string, boolean>()
   let settings: Map<string, string> | undefined
@@ -213,7 +219,7 @@ export function staleImports(
     settings: () => (settings ??= importedSettings(cacheRoot)),
     vouched,
   }
-  return files(ws)
+  return paths
     .filter((path) => path.endsWith('.import') && !hiddenFromImport(ws, path, memo))
     .map((path) => ({ source: path.slice(0, -'.import'.length), path }))
     .filter(({ source, path }) => {
@@ -261,13 +267,14 @@ export function importCacheDrift(
   ws: Workspace,
   vouched?: ReadonlyMap<string, number>,
 ): ImportDrift {
-  const classDrift = classCacheDrift(ws)
-  const scripts = changedPostImportScripts(ws)
+  const paths = files(ws)
+  const classDrift = classCacheDrift(ws, paths)
+  const scripts = changedPostImportScripts(ws, paths)
   return {
     classDrift,
     classes: classDrift ? driftNames(classDrift) : [],
     scripts,
-    assets: withScriptSources(staleImports(ws, { vouched }), scripts),
+    assets: withScriptSources(staleImports(ws, { vouched, paths }), scripts),
   }
 }
 
@@ -302,8 +309,9 @@ export function importReadiness(ws: Workspace): ImportReadiness {
     }
   if (!existsSync(join(ws.root, '.godot')))
     return { ready: false, next: 'Run godot-cli setup: the checkout has no import cache.' }
-  const scripts = changedPostImportScripts(ws)
-  const stale = withScriptSources(staleImports(ws), scripts)
+  const paths = files(ws)
+  const scripts = changedPostImportScripts(ws, paths)
+  const stale = withScriptSources(staleImports(ws, { paths }), scripts)
   if (stale.length === 0) return { ready: true }
   return {
     ready: false,

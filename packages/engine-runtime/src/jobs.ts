@@ -105,7 +105,8 @@ export class Job {
       startedAt: new Date().toISOString(),
       ...(queued ? { queuedAt: new Date().toISOString() } : {}),
       finishedAt: null,
-      provenance: options.provenance?.() ?? null,
+      // A queued job reads its sources as it begins; reading them here too would cost every run.
+      provenance: queued ? null : (options.provenance?.() ?? null),
       finalProvenance: null,
       sourceChanged: false,
       artifacts: [],
@@ -270,6 +271,8 @@ export class Job {
     clearInterval(this.poll)
     running.delete(this.directory)
     this.record.finalProvenance = this.removedProvenance ?? this.readFinalProvenance()
+    // One that ended in its queue ran on no sources, so none changed under it.
+    if (this.record.state === 'queued') this.record.provenance = this.record.finalProvenance
     this.record.sourceChanged =
       JSON.stringify(this.record.provenance) !== JSON.stringify(this.record.finalProvenance)
     // A cancel request reaches the job, not the caller's signal: its failure is the cancellation.

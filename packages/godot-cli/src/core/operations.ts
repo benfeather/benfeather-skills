@@ -12,7 +12,7 @@ import { z } from 'zod'
 import { claimFor, type HeldLease } from './checkout-lease.ts'
 import { assertRoom, withMemoryNote, type RoomNeeds } from './engine-limits.ts'
 import { startJob, type Job } from './jobs.ts'
-import { resolveCall, withNameHint } from './operation-names.ts'
+import { resolveCall } from './operation-names.ts'
 import { operationWorkspace } from './operation-workspace.ts'
 import { runOperation } from './run-operation.ts'
 import { stagedExtensionScope } from './staged-extension-scope.ts'
@@ -175,18 +175,6 @@ export function define<S extends z.ZodRawShape, R>(options: Definition<S, R>): v
 }
 
 /**
- * `error` with a hint naming the other operations whose names end in the same word as `name`, when
- * it is an argument or unknown-operation error: `godot-cli sweep` meant for a project's `animation
- * sweep`. Call it only where the caller's name isn't the operation's own (an unknown name), so a
- * bad value under the right name doesn't read as a wrong name.
- * @param error - The error.
- * @param name - The name.
- * @returns What it gives.
- */
-export const withOperationHint = (error: unknown, name: string): unknown =>
-  withNameHint(error, name, operations.keys())
-
-/**
  * The operation `name` names and its parsed input, or why there is none.
  * @param name - The name.
  * @param input - The input.
@@ -284,10 +272,18 @@ function failureOf(error: unknown, checkout: HeldLease | undefined): unknown {
   )
 }
 
+/**
+ * Runs the operation `name` on `input` and gives its result; a failure is a result too.
+ * @param name - The operation's name.
+ * @param input - Its input, before its schema parses it.
+ * @param at - The checkout it runs in, or a folder of it.
+ * @param options - What cancels it, and whether it waits its turn however long (a queued job).
+ * @returns The result.
+ */
 export async function execute(
   name: string,
   input: unknown,
-  cwd: string,
+  at: string | Workspace,
   options: Readonly<{ signal?: AbortSignal; inLine?: boolean }> = {},
 ): Promise<Result> {
   const signal = options.signal ?? new AbortController().signal
@@ -295,7 +291,7 @@ export async function execute(
   let job: Job | undefined
   let checkout: HeldLease | undefined
   try {
-    const { ws, staged } = await operationWorkspace(cwd, name, input)
+    const { ws, staged } = await operationWorkspace(at, name, input)
     const resolved = resolveOperation(name, input)
     const { operation, data, inspectOnly } = resolved
     job = prepareJob(ws, resolved, staged)

@@ -1,22 +1,10 @@
-"""blender-cli inspect: print a scene summary of a .blend or model file. See --help."""
+"""blender-cli inspect: print a scene summary of a .blend or model file."""
 
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from blendkit import cli
-
-HELP = """\
-Prints what a file holds, one line per object: type, collection, dimensions (m), triangle count
-(after modifiers), modifiers and materials. It lists each animated object's active action
-and NLA tracks and strips, then the scene's units and images. Hidden objects, the SRC
-collection and bones' custom shapes are marked, and the last two are left out of the triangle
-total. Read-only: nothing is saved except the optional JSON report.
-
-examples:
-  blender-cli inspect crate.blend
-  blender-cli inspect tripo_raw.glb --json crate.json
-"""
 
 
 def _strip_details(strip):
@@ -97,24 +85,12 @@ def _animation_lines(name, details):
 
 def main():
     """Prints the summary."""
-    p = cli.parser(
-        "blender-cli inspect",
-        "Summarise a .blend, .glb, .gltf, .fbx or .obj scene.",
-        HELP,
-    )
-    p.add_argument("file", help="the .blend or model file to read")
-    p.add_argument(
-        "--json", metavar="OUT", help="also write the summary as JSON to OUT"
-    )
-    args = cli.parse(p)
-    cli.require_blender(p)
+    args = cli.arguments("inspect")
     import json
 
     import bpy
     from blendkit import scene
 
-    if not os.path.isfile(args.file):
-        cli.fail("no such file: %s" % args.file)
     scene.load(args.file)
     src = {
         o

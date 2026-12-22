@@ -39,6 +39,7 @@ export function drawnProject(): ReturnType<typeof fixture> {
   const f = fixture({
     'project.godot': '[application]\n',
     'shows_display.gd': 'extends SceneTree\n',
+    'no_display.gd': 'extends SceneTree\n',
   })
   cleanup.push(f.close)
   const bin = join(f.ws.root, '.tmp/xbin')

@@ -2,7 +2,7 @@ import { ToolError } from '@benfeather-skills/engine-runtime'
 
 import { editorPids } from '../core/editors.ts'
 import type { Context } from '../core/operations.ts'
-import { displayProcess } from './display.ts'
+import { stopDisplay } from './display.ts'
 import { releaseEditorPorts } from './ports.ts'
 import { stopProcess } from './processes.ts'
 import { quitEditors } from './wait.ts'
@@ -22,7 +22,7 @@ export type StoppedEditor = {
  */
 export async function stopManaged(ctx: Context): Promise<Omit<StoppedEditor, 'closed'>> {
   const editor = await stopProcess(ctx, 'editor')
-  const display = await stopProcess(ctx, displayProcess)
+  const display = await stopDisplay(ctx)
   releaseEditorPorts(ctx.ws)
   return { editor, display }
 }

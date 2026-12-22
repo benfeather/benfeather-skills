@@ -73,10 +73,10 @@ describe('blender-cli', () => {
   })
 
   it('a check runs under its own name, printing its output, then what it took', async () => {
-    const printed = await cli(['audit', 'model.glb'])
+    const printed = await cli(['selftest', '--keep', 'out'])
     expect(printed.code).toBe(0)
-    expect(printed.stdout).toMatch(/^ARGS: -b .* model\.glb\n$/u)
-    expect(printed.stderr).toMatch(/^blender-cli audit: exit 0 /u)
+    expect(printed.stdout).toMatch(/^ARGS: -b .* -- \{"keep":"out"\}\n$/u)
+    expect(printed.stderr).toMatch(/^blender-cli selftest: exit 0 /u)
   })
 
   it('a failing run exits 1 with its error', async () => {

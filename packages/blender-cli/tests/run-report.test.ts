@@ -19,7 +19,10 @@ describe("a run's report", () => {
     expect(recentPeakGB(ws, request)).toBeGreaterThanOrEqual(0)
   })
 
-  const request = runRequest({ kind: 'run', script: 'r.py', args: [], gpu: false }, '/')
+  const request = runRequest(
+    { kind: 'run', script: 'r.py', args: [], gpu: false },
+    session(fakeBlender()).cwd,
+  )
   const result = { command: [], exitCode: 0, timedOut: false, output: 'done', log: null }
 
   it('reads no peak and no GPU use from a run nothing measured', () => {

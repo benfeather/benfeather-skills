@@ -91,7 +91,7 @@ export function fakeBlender(version = '5.1.1'): string {
     `#!/bin/sh
 case "$*" in *--version*) echo "Blender ${version}"; echo "build: test"; exit 0;; esac
 case "$1" in
-  -b) echo "ARGS: $*"; case "$*" in *threads.py*) echo "THREADS: $OMP_NUM_THREADS $OPENBLAS_NUM_THREADS $MKL_NUM_THREADS";; esac; case "$*" in *fail.py*) exit 3;; *slow.py*) exec sleep 600;; *steady.py*) sleep 0.6;; esac; case "$*" in *memory.py*) claim=$(grep -o '"memory": *"[^"]*"' "$ENGINE_RUNTIME_STATE_DIR/admissions/$ENGINE_RUNTIME_ADMISSION.json" | cut -d'"' -f4); grep -ho '"slots": [0-9]*' "$ENGINE_RUNTIME_STATE_DIR/memory/holders/$claim.json";; esac; exit 0;;
+  -b) echo "ARGS: $*"; case "$*" in *threads.py*) echo "THREADS: $OMP_NUM_THREADS $OPENBLAS_NUM_THREADS $MKL_NUM_THREADS";; esac; case "$*" in *fail.py*) exit 3;; *old.py*) echo "blender-cli: too old: 4.5.3"; exit 1;; *slow.py*) exec sleep 600;; *steady.py*) sleep 0.6;; esac; case "$*" in *memory.py*) claim=$(grep -o '"memory": *"[^"]*"' "$ENGINE_RUNTIME_STATE_DIR/admissions/$ENGINE_RUNTIME_ADMISSION.json" | cut -d'"' -f4); grep -ho '"slots": [0-9]*' "$ENGINE_RUNTIME_STATE_DIR/memory/holders/$claim.json";; esac; exit 0;;
 esac
 exec ${process.execPath} ${join(dir, 'addon.ts')} "$@"
 `,
@@ -110,6 +110,19 @@ exec ${process.execPath} ${join(dir, 'addon.ts')} "$@"
   return path
 }
 
+/** The scripts a session's folder holds, empty: the fake Blender goes by their names. */
+const scripts = [
+  'fail.py',
+  'job.py',
+  'make.py',
+  'memory.py',
+  'old.py',
+  'r.py',
+  'slow.py',
+  'steady.py',
+  'threads.py',
+]
+
 /**
  * A session in a scratch folder outside git, with `blender` as its Blender, the folder it is in
  * first on PATH (for the stand-in Xvfb beside a fake Blender) and no memory floor.
@@ -119,6 +132,7 @@ exec ${process.execPath} ${join(dir, 'addon.ts')} "$@"
  */
 export function session(blender: string, signal = new AbortController().signal): Session {
   const cwd = mkdtempSync(join(tmpdir(), 'blender-cli-tests', 'cwd-'))
+  for (const script of scripts) writeFileSync(join(cwd, script), '')
   const path = `${dirname(blender)}:${ownEnv()['PATH'] ?? ''}`
   return {
     cwd,

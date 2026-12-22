@@ -18,7 +18,7 @@ import {
 
 import { parseCommand } from './args.ts'
 import { entryPointPath } from './entry-point.ts'
-import type { Session } from './execute.ts'
+import { runRequest, type Session } from './execute.ts'
 import { blenderPool } from './limits.ts'
 
 /** How many settled jobs a checkout keeps; older ones go as a new one starts. */
@@ -57,6 +57,8 @@ export async function startJob(
   const command = parseCommand(request.argv[0], request.argv.slice(1))
   if (command.kind !== 'run' && command.kind !== 'check')
     throw new ToolError('INVALID_ARGUMENT', 'job start runs run or a check, as sheet or selftest.')
+  // Its files are looked for now, while the caller is here to be told.
+  runRequest(command, request.cwd)
   const launched = await launchWorker({
     ws,
     script: entryPointPath('worker'),

@@ -14,9 +14,11 @@ import {
 import { config } from './config.ts'
 import { holderName, insideOf, type AdmissionContext } from './engine-admission.ts'
 import { engineClaims } from './engine-limits.ts'
+import { engineVersion } from './engine-version.ts'
 import { godotArgs } from './godot-args.ts'
 import { godotDataEnvironment } from './godot-data.ts'
 import { present } from './narrow.ts'
+import { onPath } from './on-path.ts'
 
 /**
  * The first major.minor[.patch] version in a program's `--version` output, as major.minor.patch: a
@@ -81,10 +83,12 @@ const loopbackOnly = [
 ].join('')
 
 /**
- * `command` kept off the network, as admittedCommand wraps it inside the run's memory scope
- * (`unshare -r` cannot reach the user bus, so the scope goes outermost): on Linux, on a private
- * network of its own; on macOS, which has none to give, on the machine's loopback alone, so runs
- * there share its ports.
+ * `command` kept off the network, as admittedCommand wraps it inside the run's memory scope: on
+ * Linux, on a private network of its own; on macOS, which has none to give, on the machine's
+ * loopback alone, so runs there share its ports. On Linux the command stays its own user, with the
+ * capabilities that bring its loopback up: were it mapped to root, git in it would read every
+ * file's owner as changed, read the whole checkout again and save the index under root, and the
+ * run's closing mark would read it all once more (#213).
  *
  * @param command - The command.
  * @returns The texts.
@@ -94,7 +98,9 @@ export function privateCommand(command: readonly string[]): string[] {
   if (process.platform === 'linux')
     return [
       'unshare',
-      '-rn',
+      '--map-current-user',
+      '--keep-caps',
+      '--net',
       'sh',
       '-c',
       'ip link set lo up && exec "$@"',
@@ -128,7 +134,8 @@ const engineChecks = new Map<string, Promise<void>>()
  * Checks once per executable, minimum and PATH that the engine is new enough. A probe that times
  * out, fails or prints no version is retried with a longer timeout, then raises the retryable
  * ENGINE_VERSION_UNKNOWN; only a version read below the minimum is ENGINE_VERSION_UNSUPPORTED. A
- * failed check is forgotten, so the next call probes again.
+ * failed check is forgotten, so the next call probes again. Later commands take a Godot binary's
+ * version from the checkout's record while its file stays the same (engineVersion).
  * @param ws - The checkout.
  * @param executable - The executable.
  * @param options - Its options.
@@ -146,7 +153,10 @@ export async function checkEngine(
   const known = engineChecks.get(key)
   if (known) return known
   const check = (async () => {
-    const version = await probeVersion(ws, executable, options, timeoutsMs)
+    const path = onPath(executable, options.env ?? ownEnv(), ws.root)
+    const version = await engineVersion(ws, path, () =>
+      probeVersion(ws, executable, options, timeoutsMs),
+    )
     if (!versionAtLeast(version, minimumVersion))
       throw new ToolError('ENGINE_VERSION_UNSUPPORTED', `Godot >=${minimumVersion} is required.`, {
         executable,

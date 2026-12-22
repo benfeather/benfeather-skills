@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { expect, it, vi } from 'vitest'
 
-import { gitPlace } from '../src/index.ts'
+import { git, gitPlace } from '../src/index.ts'
 import { ownEnv } from '../src/own-env.ts'
 import { plainFolder, repo } from '../src/testing.ts'
 
@@ -50,19 +50,30 @@ it('a folder with no git, or one its repository ignores, has no git root and is 
     expect(gitPlace(root)).toMatchObject({ gitRoot: null, mainRoot: root, isWorktree: false })
 })
 
-it('a git that names the checkout but answers nothing else places the folder as its own repository', () => {
+it('a checkout whose git directory is no .git folder has the main checkout git lists for it', () => {
   const root = realpathSync(plainFolder().root)
-  mkdirSync(join(root, '.git'))
+  const store = join(root, 'store')
+  const work = join(root, 'work')
+  git(root, ['init', '--quiet', `--separate-git-dir=${store}`, work])
+  const listed = git(work, ['worktree', 'list', '--porcelain']).split('\n')[0]
+  const { gitRoot, commonDir, mainRoot } = gitPlace(work)
+  expect({ gitRoot, commonDir }).toEqual({ gitRoot: work, commonDir: store })
+  expect(`worktree ${mainRoot}`).toBe(listed)
+})
+
+it('a git that lists no checkouts places the folder as its own repository', () => {
+  const root = realpathSync(plainFolder().root)
+  const store = join(root, 'store')
   const bin = join(root, 'bin')
-  mkdirSync(bin)
-  const stand = '#!/bin/sh\n[ "$*" = "rev-parse --show-toplevel" ] && pwd && exit 0\nexit 1\n'
+  for (const folder of [store, bin]) mkdirSync(folder)
+  const stand = `#!/bin/sh\n[ "$1" = rev-parse ] || exit 1\nprintf '%s\\n' '${root}' '${store}'\n`
   writeFileSync(join(bin, 'git'), stand)
   chmodSync(join(bin, 'git'), 0o755)
   vi.stubEnv('PATH', `${bin}:${ownEnv()['PATH'] ?? ''}`)
   try {
     expect(gitPlace(root)).toEqual({
       gitRoot: root,
-      commonDir: join(root, '.git'),
+      commonDir: store,
       mainRoot: root,
       isWorktree: false,
     })

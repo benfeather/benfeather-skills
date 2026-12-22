@@ -8,7 +8,7 @@ Runs Blender headless under the machine's engine controls, so agents' Blender ru
 blender-cli run build.py -- --out model.glb    # any script; blendkit is importable
 blender-cli run --gpu render.py                # a script that renders or bakes on the GPU
 blender-cli run --blend scene.blend fix.py     # open a .blend first
-blender-cli audit model.glb --json             # the skill's checks: audit, sheet, export-check, inspect
+blender-cli audit model.glb --json audit.json  # the skill's checks: audit, sheet, export-check, inspect
 blender-cli selftest                           # blendkit against this machine's Blender
 blender-cli job start sheet model.glb          # a long run as a job, then job wait ID
 blender-cli doctor                             # Blender, the limits, who holds the slots and GPU, and the GUI session on 9876

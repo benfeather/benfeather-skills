@@ -37,11 +37,12 @@ export async function capabilities(
   platform: NodeJS.Platform,
 ): Promise<Record<string, unknown> & { godot: Runtime | Missing }> {
   const where = await gateEnvironment(ctx)
-  const found: Record<string, unknown> & { godot: Runtime | Missing } = {
-    bun: await probeVersion(ctx, [process.execPath, '--version'], '1.4.0'),
-    node: await probeVersion(ctx, ['node', '--version'], '24.0.0'),
-    godot: await probeGateGodot(ctx, platform, where),
-  }
+  const [bun, node, godot] = await Promise.all([
+    probeVersion(ctx, [process.execPath, '--version'], '1.4.0'),
+    probeVersion(ctx, ['node', '--version'], '24.0.0'),
+    probeGateGodot(ctx, platform, where),
+  ])
+  const found: Record<string, unknown> & { godot: Runtime | Missing } = { bun, node, godot }
   for (const [name, tool] of Object.entries(gateTools(ctx, where)))
     found[name] = tool.from === 'PATH' ? hinted(name, tool, platform) : tool
   const isolators = platform === 'darwin' ? ['sandbox-exec'] : ['unshare', 'ip']

@@ -29,18 +29,24 @@ describe('the command line', () => {
     })
   })
 
-  it("a check's arguments all go to its script", () => {
-    expect(parseArguments(['--timeout', '30', 'audit', 'model.glb', '--json'])).toEqual({
+  it("a check's arguments are its own, parsed as it declares them", () => {
+    const words = ['model.glb', '--json', 'audit.json']
+    expect(parseArguments(['--timeout', '30', 'audit', ...words])).toMatchObject({
       json: false,
       timeoutS: 30,
-      command: { kind: 'check', name: 'audit', args: ['model.glb', '--json'] },
+      command: {
+        kind: 'check',
+        name: 'audit',
+        args: words,
+        values: { file: 'model.glb', json: 'audit.json' },
+      },
     })
   })
 
   it('jobs: start takes a command, wait an ID and a timeout', () => {
-    expect(parseArguments(['job', 'start', 'sheet', 'm.glb']).command).toEqual({
+    expect(parseArguments(['job', 'start', 'sheet', 'm.glb', 'o.png']).command).toEqual({
       kind: 'job start',
-      argv: ['sheet', 'm.glb'],
+      argv: ['sheet', 'm.glb', 'o.png'],
     })
     expect(parseArguments(['job', 'wait', 'J', '--timeout', '5']).command).toEqual({
       kind: 'job wait',

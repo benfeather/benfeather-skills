@@ -3,7 +3,6 @@
 import { inCommitHook, type Result } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
-import { workspace } from './context.ts'
 import { present } from './narrow.ts'
 import { failedCases, isSteps, jobLine, passedJob, renderResult, stepNotes } from './render.ts'
 
@@ -33,16 +32,16 @@ function quietText(result: Result, root: string): string {
  * What the command line prints of an operation's result, and whether it goes to stderr: as JSON,
  * quiet as the commit hook shows it, or as its text, a failure's on stderr.
  * @param result - The result.
- * @param json - Whether to give it as JSON.
- * @param quiet - Whether to give the commit hook's short text.
+ * @param options - How to give it.
+ * @param options.json - Whether to give it as JSON.
+ * @param options.quiet - Whether to give the commit hook's short text.
+ * @param options.root - The checkout's root, which the text's paths are relative to.
  * @returns What the command line prints of the result, and whether it goes to stderr.
  */
 export function resultOutput(
   result: Result,
-  json: boolean,
-  quiet: boolean,
+  { json, quiet, root }: Readonly<{ json: boolean; quiet: boolean; root: string }>,
 ): Readonly<{ text: string; stderr: boolean }> {
-  const root = workspace().root
   if (json) return { text: JSON.stringify(result), stderr: false }
   if (quiet) return { text: quietText(result, root), stderr: false }
   return { text: renderResult(result, root), stderr: !result.ok }

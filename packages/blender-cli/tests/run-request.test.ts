@@ -1,17 +1,12 @@
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { expect, it } from 'vitest'
 
-import { pythonDir } from '../src/blender.ts'
 import { runRequest } from '../src/execute.ts'
 import { scratch } from './fake.ts'
 
-it("a run's script is blender-cli's own when the caller's folder has none of that name", () => {
-  const request = runRequest({ kind: 'run', script: 'sheet.py', args: [], gpu: false }, scratch())
-  expect(request.script).toBe(join(pythonDir, 'sheet.py'))
-})
-
-it("a run's --blend file is found from the caller's folder", () => {
+it("a run's script and --blend file are found from the caller's folder, or refused", () => {
   const cwd = scratch()
   const command = {
     kind: 'run',
@@ -20,5 +15,12 @@ it("a run's --blend file is found from the caller's folder", () => {
     gpu: false,
     blend: 'a.blend',
   } as const
-  expect(runRequest(command, cwd).blend).toBe(join(cwd, 'a.blend'))
+  expect(() => runRequest(command, cwd)).toThrow(/No such file: .*make\.py/u)
+  writeFileSync(join(cwd, 'make.py'), '')
+  expect(() => runRequest(command, cwd)).toThrow(/No such file: .*a\.blend/u)
+  writeFileSync(join(cwd, 'a.blend'), '')
+  expect(runRequest(command, cwd)).toMatchObject({
+    script: join(cwd, 'make.py'),
+    blend: join(cwd, 'a.blend'),
+  })
 })

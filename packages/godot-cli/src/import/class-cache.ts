@@ -29,13 +29,17 @@ const entry = /"class":\s*&?"([^"]+)"[\s\S]*?"path":\s*"res:\/\/([^"]+)"/gu
 /**
  * Every first-party script Godot imports that declares a `class_name`, by class.
  * @param ws - The checkout.
+ * @param paths - The checkout's files, when the caller has already listed them.
  * @returns Every first-party script Godot imports that declares a `class_name`, by class.
  */
-export function declaredClasses(ws: Workspace): Map<string, string> {
+export function declaredClasses(
+  ws: Workspace,
+  paths: readonly string[] = files(ws),
+): Map<string, string> {
   const holds = inCheckout(ws)
   const memo = new Map<string, boolean>()
   const declared = new Map<string, string>()
-  for (const path of files(ws)) {
+  for (const path of paths) {
     if (!path.endsWith('.gd') || !firstParty(path) || !importedIn(holds, path, memo)) continue
     const name = classDeclaration.exec(readFileSync(join(ws.root, path), 'utf8'))?.[1]
     if (name !== undefined) declared.set(name, path)
@@ -61,10 +65,11 @@ function cachedClasses(ws: Workspace): Map<string, string> | null {
  * Compares first-party `class_name` declarations with the import cache by a text scan, without
  * starting the engine. Returns null when the cache is current.
  * @param ws - The checkout.
+ * @param paths - The checkout's files, when the caller has already listed them.
  * @returns The class drift, or none.
  */
-export function classCacheDrift(ws: Workspace): ClassDrift | null {
-  const declared = declaredClasses(ws)
+export function classCacheDrift(ws: Workspace, paths?: readonly string[]): ClassDrift | null {
+  const declared = declaredClasses(ws, paths)
   const cached = cachedClasses(ws) ?? new Map<string, string>()
   const missing = [...declared]
     .filter(([name, path]) => cached.get(name) !== path)

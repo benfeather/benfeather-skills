@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   writeFileSync,
   rmSync,
 } from 'node:fs'
@@ -149,6 +150,20 @@ export function inSubfolder(files: Readonly<Record<string, string>> = {}): Recor
   }
 }
 
+/** How much of a log's end a failed test shows. */
+const shownLogLines = 40
+
+/**
+ * Prints the end of each log a checkout's jobs kept, before a failed test's fixture goes with them.
+ * @param ws - The checkout.
+ */
+function showLogs(ws: Workspace): void {
+  for (const name of new Bun.Glob('jobs/*/logs/*.log').scanSync({ cwd: ws.state })) {
+    const end = readFileSync(join(ws.state, name), 'utf8').trimEnd().split('\n')
+    process.stderr.write(`${name}, its end:\n${end.slice(-shownLogLines).join('\n')}\n`)
+  }
+}
+
 /**
  * Sets up fixtures for a test file's tests; each is removed after the test that made it.
  * @returns What it gives.
@@ -157,8 +172,11 @@ export function useFixtures(): (
   files?: Readonly<Record<string, string>>,
 ) => ReturnType<typeof fixture> {
   const made: ReturnType<typeof fixture>[] = []
-  afterEach(() => {
-    for (const f of made.splice(0)) f.close()
+  afterEach(({ task }) => {
+    for (const f of made.splice(0)) {
+      if (task.result?.state === 'fail') showLogs(f.ws)
+      f.close()
+    }
   })
   return (files = {}) => {
     const f = fixture(files)
@@ -257,6 +275,11 @@ export const withXvfb = needing(
   isolation && (process.platform !== 'linux' || has('Xvfb')),
   linuxNote('Xvfb in a private network namespace'),
   asOnLinux,
+)
+/** Tests of the real Xvfb in and out of private networks, which only Linux has. */
+export const betweenNetworks = onLinux(
+  process.platform === 'linux' && isolation && has('Xvfb'),
+  'Xvfb and private network namespaces',
 )
 /** How a drawn test's runs draw: in software on Linux's private Xvfb, on macOS with its GPU. */
 export const drawnRender = process.platform === 'darwin' ? 'gpu' : 'software'

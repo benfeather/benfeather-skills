@@ -13,6 +13,8 @@ export type DisplayServer = Readonly<{
   command: readonly [string, ...string[]]
   /** The server's own environment. */
   env: Environment
+  /** Told the server's process once it has started; none when nothing needs it. */
+  started?: (pid: number) => void
   /** The variables a client sets to draw on it, given the line it printed. */
   client: (ready: string) => Environment
   /** Removes what the server was given to run in, once it has stopped; none when it needs none. */

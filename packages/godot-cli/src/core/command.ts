@@ -4,7 +4,8 @@ import { ToolError } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { type Field, fields, fieldType, flag, INPUT_HELP } from './arguments.ts'
-import { callContract, operations, withOperationHint, type Operation } from './operations.ts'
+import { withNameHint } from './operation-names.ts'
+import { callContract, operations, type Operation } from './operations.ts'
 import { program, renderUsage, type ArgUsage, type CommandUsage } from './usage.ts'
 
 export { parseArguments } from './arguments.ts'
@@ -86,7 +87,10 @@ function description(node: Readonly<CommandNode>): string {
 function command(meta: CommandUsage['meta'], node: Readonly<CommandNode>): CommandUsage {
   return {
     meta,
-    args: node.op ? commandArgs(node.op) : {},
+    // Read only where the command's own help is asked for: it walks every field's schema.
+    get args() {
+      return node.op ? commandArgs(node.op) : {}
+    },
     subCommands: Object.fromEntries(
       [...node.children].map(([word, child]) => [word, childCommand(word, child)]),
     ),
@@ -127,30 +131,39 @@ export function helpText(json: boolean): string {
  * comments file.gd` format comments.
  * @param argv - The command line's arguments.
  * @param run - The run.
+ * @param known - The names of operations that exist but aren't loaded, for a mistaken name's hint.
  */
-export async function runCommandLine(argv: readonly string[], run: RunOperation): Promise<void> {
+export async function runCommandLine(
+  argv: readonly string[],
+  run: RunOperation,
+  known: readonly string[],
+): Promise<void> {
   let node = operationTree()
-  let cmd = commandTree()
+  let word: string | undefined
   let depth = 0
-  for (const word of argv) {
-    const child = node.children.get(word)
+  for (const next of argv) {
+    const child = node.children.get(next)
     if (child === undefined) break
     node = child
-    cmd = childCommand(word, child)
+    word = next
     depth++
   }
+  const usage = () => renderUsage(word === undefined ? commandTree() : childCommand(word, node))
   const [next] = argv.slice(depth)
   const { op } = node
-  if (op) await run(op, argv.slice(depth), () => renderUsage(cmd))
+  if (op) await run(op, argv.slice(depth), usage)
   else if (next !== undefined && !next.startsWith('-')) {
     const name = [...argv.slice(0, depth), next].join(' ')
-    throw withOperationHint(
+    // Only a name that is no operation's own gets the hint: a bad value under the right name
+    // would read as a wrong name.
+    throw withNameHint(
       new ToolError('INVALID_ARGUMENT', `Unknown command ${name}. Use godot-cli help.`),
       name,
+      new Set([...known, ...operations.keys()]),
     )
   } else {
     // oxlint-disable-next-line eslint/no-console -- usage is the command line's output
-    console.log(renderUsage(cmd))
+    console.log(usage())
   }
 }
 

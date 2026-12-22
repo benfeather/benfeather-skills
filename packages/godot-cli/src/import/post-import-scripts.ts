@@ -40,12 +40,13 @@ const recordPath = (root: string): string => join(stateFolder(root), 'post-impor
 /**
  * Each post-import script the checkout's .import files name, with the sources naming it.
  * @param ws - The checkout.
+ * @param paths - The checkout's files.
  * @returns Each post-import script the checkout's .import files name, with the sources naming it.
  */
-function scriptUsers(ws: Workspace): Map<string, string[]> {
+function scriptUsers(ws: Workspace, paths: readonly string[]): Map<string, string[]> {
   const memo = new Map<string, boolean>()
   const users = new Map<string, string[]>()
-  for (const path of files(ws)) {
+  for (const path of paths) {
     if (!path.endsWith('.import') || hiddenFromImport(ws, path, memo)) continue
     const text = readFileSync(join(ws.root, path), 'utf8')
     const parsed = resourcePath.safeParse(
@@ -101,14 +102,19 @@ export type ScriptRecordPlan = {
  * Compares this checkout's scripts against the hashes that belong to the input cache.
  * @param ws - The checkout.
  * @param recordRoot - The record root.
+ * @param paths - The checkout's files, when the caller has already listed them.
  * @returns The script record plan.
  */
-export function planPostImportScripts(ws: Workspace, recordRoot: string): ScriptRecordPlan {
+export function planPostImportScripts(
+  ws: Workspace,
+  recordRoot: string,
+  paths: readonly string[] = files(ws),
+): ScriptRecordPlan {
   const previous = recorded(recordRoot)
   const unchanged = new Map<string, string>()
   const planned = new Map<string, string>()
   const recording: ScriptChange[] = []
-  for (const [script, sources] of scriptUsers(ws)) {
+  for (const [script, sources] of scriptUsers(ws, paths)) {
     const hash = hashOf(ws.root, script)
     if (hash !== undefined && hash === previous[script]) unchanged.set(script, hash)
     else {
@@ -122,10 +128,14 @@ export function planPostImportScripts(ws: Workspace, recordRoot: string): Script
 /**
  * Lists the scripts with no recorded hash, or whose bytes differ from it.
  * @param ws - The checkout.
+ * @param paths - The checkout's files, when the caller has already listed them.
  * @returns The script change list.
  */
-export function changedPostImportScripts(ws: Workspace): readonly ScriptChange[] {
-  return planPostImportScripts(ws, ws.root).recording
+export function changedPostImportScripts(
+  ws: Workspace,
+  paths?: readonly string[],
+): readonly ScriptChange[] {
+  return planPostImportScripts(ws, ws.root, paths).recording
 }
 
 /**

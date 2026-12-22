@@ -63,10 +63,11 @@ it('a private network is refused off Linux and macOS', async () => {
   })
 })
 
-it('Linux runs the command in a network namespace of its own, arguments whole', async () => {
+it('Linux runs the command in a network namespace of its own, as its own user, arguments whole', async () => {
   const command = ['godot', '--path', 'a folder']
   const wrapped = await onPlatform('linux', () => privateCommand(command))
-  expect(wrapped.slice(0, 2)).toEqual(['unshare', '-rn'])
+  expect(wrapped[0]).toBe('unshare')
+  expect(wrapped).toEqual(expect.arrayContaining(['--net', '--map-current-user']))
   expect(wrapped.slice(-command.length)).toEqual(command)
 })
 

@@ -29,7 +29,7 @@ async function route(argv: readonly string[]) {
     calls.push({ op, name: op.name, args, usage: usage() })
   }
   const log = vi.spyOn(console, 'log').mockImplementation(() => {})
-  await runCommandLine(argv, run)
+  await runCommandLine(argv, run, [])
   return { calls, printed: log.mock.calls.map((call) => call.join(' ')).join('\n') }
 }
 
@@ -57,6 +57,13 @@ it('a group prints its usage, and its help line names its subcommands', async ()
     .record(z.string(), z.looseObject({ meta: z.looseObject({ description: z.string() }) }))
     .parse(tree.subCommands)
   expect(defined(groups['check']).meta.description).toContain('links, names')
+})
+
+it('no command prints the usage of the whole program, naming its groups', async () => {
+  const { calls, printed } = await route([])
+  expect(calls).toEqual([])
+  const [, usage] = printed.split('USAGE godot-cli ')
+  expect(defined(usage).split('COMMANDS')[0]).toMatch(/\bscene\b/u)
 })
 
 it("an operation's flags describe its fields; job start's input flag describes its file", () => {

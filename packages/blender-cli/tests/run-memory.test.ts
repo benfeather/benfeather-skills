@@ -41,11 +41,12 @@ describe("a run's memory", () => {
     const s = session(fakeBlender())
     const fits = await runOn(
       { ...s, env: { ...s.env, ENGINE_RUNTIME_MEMORY_BUDGET_GB: '64' } },
-      'a.py',
+      'make.py',
     )
     const over = await runOn(
       { ...s, env: { ...s.env, ENGINE_RUNTIME_MEMORY_BUDGET_GB: '1' } },
-      'a.py',
+      // Another script, so it claims no less for what the first was seen to hold
+      'r.py',
     )
     expect(fits.note).toBeUndefined()
     expect(over.note).toEqual(expect.any(String))
