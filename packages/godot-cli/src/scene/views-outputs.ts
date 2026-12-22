@@ -30,6 +30,17 @@ export const viewsOutcome = z.looseObject({ shots: z.array(shotRecord).default([
 export type ShotRecord = z.infer<typeof shotRecord>
 
 /**
+ * A shot's GPU time as its line gives it. No frame draws in 0 ms: that is a driver with no GPU
+ * timestamps, as Godot's Metal one has none.
+ * @param ms - The mean ms a frame took to draw.
+ * @returns The time, or that there is none.
+ */
+const gpuTime = (ms: number): string =>
+  ms === 0
+    ? 'gpu time not measured: this driver gives none'
+    : `gpu ${ms.toFixed(2)} ms/frame (drawing, presenting not included)`
+
+/**
  * The shots as the text result lists them: each PNG, how it settled, its luma and its GPU time
  * when measured, and a warning when any hit the settle's cap.
  * @param shots - The shots.
@@ -38,7 +49,7 @@ export type ShotRecord = z.infer<typeof shotRecord>
 export function shotLines(shots: readonly ShotRecord[]): { shots: string[]; warning?: string } {
   const lines = shots.map((shot) => {
     const settled = shot.settle.steady ? 'settled' : 'NOT settled'
-    const gpu = shot.gpu_ms === undefined ? '' : `  gpu ${shot.gpu_ms.toFixed(2)} ms/frame`
+    const gpu = shot.gpu_ms === undefined ? '' : `  ${gpuTime(shot.gpu_ms)}`
     return `${shot.path}  ${settled} after ${shot.settle.frames} frames  luma mean ${shot.mean.toFixed(1)} std ${shot.std.toFixed(1)}${gpu}`
   })
   const unsettled = shots.filter((shot) => !shot.settle.steady).length

@@ -69,13 +69,15 @@ it('an Xvfb that exits before it is ready fails the run', async () => {
   ).rejects.toThrow('Xvfb exited before becoming ready.')
 })
 
-it('a drawn run without Xvfb on PATH fails saying where it comes from', async () => {
+it('a drawn run without Xvfb on PATH fails naming each command that installs it', async () => {
   const env = { ...standIn('exit 1'), PATH: '/nonexistent' }
   await expect(
     withLinuxDisplay({ render: 'software', env, signal }, () => Promise.resolve('played')),
   ).rejects.toMatchObject({
     code: 'DISPLAY_UNAVAILABLE',
-    message: expect.stringContaining('xorg-server') as unknown,
+    message: expect.stringMatching(
+      /Xvfb is not on PATH.*`sudo apt install .+` or `nix profile add /u,
+    ) as unknown,
   })
 })
 
@@ -193,7 +195,7 @@ likeLinux(
   },
 )
 
-it('display wayland without sway on PATH fails saying where it comes from', async () => {
+it('display wayland without sway on PATH fails naming each command that installs it', async () => {
   const env = { ...standIn('exit 1', 'sway'), PATH: '/nonexistent' }
   await expect(
     withLinuxDisplay({ render: 'software', display: 'wayland', env, signal }, () =>
@@ -201,6 +203,8 @@ it('display wayland without sway on PATH fails saying where it comes from', asyn
     ),
   ).rejects.toMatchObject({
     code: 'DISPLAY_UNAVAILABLE',
-    message: expect.stringContaining('sway') as unknown,
+    message: expect.stringMatching(
+      /sway is not on PATH.*`sudo apt install .+` or `nix profile add /u,
+    ) as unknown,
   })
 })
