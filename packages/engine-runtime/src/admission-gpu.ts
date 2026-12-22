@@ -1,8 +1,8 @@
 // An admission's turn on the GPU, its first grant: inherited from the admission it runs inside,
-// or waited for with the caller's checkout lease set down, then the lease taken back at the front
-// of the checkout's line. A run inside an admission holding engine slots, a memory claim or a
-// checkout lease its caller cannot set down (one a parent process handed it), but not the GPU, may
-// not wait for it: its wait would hold what the GPU's holder may be waiting on.
+// or waited for with the caller's checkout lease set down, which admission-lease.ts takes back. A
+// run inside an admission holding engine slots, a memory claim or a checkout lease its caller
+// cannot set down (one a parent process handed it), but not the GPU, may not wait for it: its wait
+// would hold what the GPU's holder may be waiting on.
 
 import type { AdmissionRecord } from './admission-record.ts'
 import type { AdmissionStep } from './admission-step.ts'
@@ -85,8 +85,8 @@ const holdsBelowGpu = (step: AdmissionStep, parent: AdmissionRecord): boolean =>
 
 /**
  * The GPU for a run that draws on it: the enclosing admission's grant, or its own, the whole lease
- * when it is timed, queued for with the caller's checkout lease set down, which is taken back
- * before the next grant. Nothing for a run that does not draw on the card.
+ * when it is timed, queued for with the caller's checkout lease set down, which it leaves down
+ * (takeEnginesUnderLease). Nothing for a run that does not draw on the card.
  *
  * @throws ToolError GPU_NOT_EXCLUSIVE, GPU_NOT_INHERITED, or the lease's RESOURCE_BUSY.
  * @param step - The admission.
@@ -103,17 +103,12 @@ export async function takeGpu(step: AdmissionStep): Promise<GpuTurn> {
   if (parent !== undefined && holdsBelowGpu(step, parent)) throw notInherited(step, parent)
   const sized = await leaseSize(step)
   const pool = gpuPool(timed ? timedSize(sized) : sized, step.place.root)
-  const lease = step.caller.checkout
-  lease?.setDown()
-  const grant = await takeGrant(step.ws, { ...step.request, pool, count: timed ? pool.size : 1 })
-  try {
-    await lease?.takeBack({
-      signal: step.request.signal,
-      meanwhile: 'the GPU it holds sits idle meanwhile',
-    })
-  } catch (error) {
-    grant.release()
-    throw error
-  }
+  step.caller.checkout?.setDown()
+  const grant = await takeGrant(step.ws, {
+    ...step.request,
+    pool,
+    count: timed ? pool.size : 1,
+    lasting: run.holder === 'started',
+  })
   return { held: { token: grant.token, timed }, grant }
 }

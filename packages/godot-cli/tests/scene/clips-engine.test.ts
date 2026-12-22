@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
-import { useFixtures, withGodot } from '../support/fixtures.ts'
+import { useFixtures, withGodot, testLimitMs } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -38,7 +38,7 @@ withGodot.each([{}, { rootBone: 'Hips' }])(
     expect(result.error).toBeNull()
     expect(JSON.stringify(result.data)).toContain('"ground":2')
   },
-  120_000,
+  testLimitMs,
 )
 
 withGodot(
@@ -62,7 +62,7 @@ withGodot(
       ],
     })
   },
-  120_000,
+  testLimitMs,
 )
 
 // LeftFoot rises by 2 units. Its two vertices at Y=-1 follow 75% of that motion,
@@ -105,7 +105,7 @@ withGodot.each([
     expect(result.error).toBeNull()
     expect(result.data).toMatchObject({ clips: [{ footHeight: expected }] })
   },
-  120_000,
+  testLimitMs,
 )
 
 withGodot(
@@ -124,5 +124,5 @@ withGodot(
     expect(result.error).toBeNull()
     expect(result.data).toMatchObject({ other: 'res://copy.tres' })
   },
-  120_000,
+  testLimitMs,
 )

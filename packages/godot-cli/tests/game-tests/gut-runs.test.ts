@@ -8,7 +8,7 @@ import { z } from 'zod'
 
 import { renderResult } from '../../src/core/render.ts'
 import { fakeEngine, loggedEngine } from '../support/fake-engine.ts'
-import { defined, inIsolation, useFixtures } from '../support/fixtures.ts'
+import { defined, inIsolation, useFixtures, testLimitMs } from '../support/fixtures.ts'
 import { caseNames, gateTests, passedTests } from '../support/gut-run.ts'
 import { execute } from '../support/in-process.ts'
 
@@ -57,7 +57,7 @@ inIsolation(
     const every = await execute('test', {}, g.ws.root)
     expect(caseNames(every.data, true)).toEqual(['tick_test', 'fine_test'])
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -79,7 +79,7 @@ inIsolation(
       expect(none.error?.message).toContain(`${name} matches no *_test.gd under tests/`)
     }
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -93,7 +93,7 @@ inIsolation(
       'names: tests/net rig',
     )
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -108,7 +108,7 @@ inIsolation(
     const command = await execute('test', {}, g.ws.root)
     expect(command.data).toMatchObject({ importCache: { imported: true } })
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -126,7 +126,7 @@ inIsolation(
     expect(changed.data).toMatchObject({ verdict: { outcome: 'nothing ran' } })
     expect(JSON.stringify(changed.data)).toContain('no _test.gd GUT tests under tests/')
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -142,7 +142,7 @@ inIsolation(
       note: expect.stringMatching(/more than the pool/u) as unknown,
     })
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -156,7 +156,7 @@ inIsolation(
     expect(run.error?.code).toBe('PROCESS_FAILED')
     expect(renderResult(run, f.ws.root)).toMatch(/more than the pool/u)
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -175,7 +175,7 @@ inIsolation(
     expect(caseNames(details, false)).toEqual(['fail_test', 'broken_test'])
     expect(caseNames(details, true)).toEqual(['fine_test'])
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -189,7 +189,7 @@ inIsolation(
     const missing = await execute('test', { names: ['fine'] }, f.ws.root)
     expect(missing.error?.code).toBe('GUT_MISSING')
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -211,7 +211,7 @@ inIsolation(
     expect(since.data).toMatchObject(passedTests(1))
     expect(caseNames(since.data, true)).toEqual(['fine_test'])
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -229,7 +229,7 @@ inIsolation(
       expect((await execute('test', {}, f.ws.root)).data).toMatchObject(passedTests(1))
     expect(engine.gutRuns()).toHaveLength(2)
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -263,5 +263,5 @@ inIsolation(
     expect(plain.data).not.toHaveProperty('scratch')
     expect(plain.data).not.toHaveProperty('lines')
   },
-  60_000,
+  testLimitMs,
 )

@@ -10,7 +10,7 @@ import { z } from 'zod'
 import { recordPlayTime } from '../../src/scenario/play-times.ts'
 import { testPools } from '../support/admissions.ts'
 import { claimOf } from '../support/claim-of.ts'
-import { drawnRender, fixture, inIsolation } from '../support/fixtures.ts'
+import { drawnRender, fixture, inIsolation, testLimitMs } from '../support/fixtures.ts'
 import { execute } from '../support/in-process.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
@@ -69,7 +69,7 @@ inIsolation(
     expect(limit.claimBytes).toBeLessThan(limit.totalBytes)
     expect(poolStatus(memoryPool()).held).toBe(0)
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -90,7 +90,7 @@ inIsolation(
     for (const line of lines) expect(line).toBe(`claim "slots": ${String(4 * copy)}`)
     expect(poolStatus(memoryPool()).held).toBe(0)
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -133,7 +133,7 @@ inIsolation(
     expect(lines).toHaveLength(3)
     for (const line of lines) expect(line).toBe(`claim "slots": ${String(9 * 2 ** 30)}`)
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -155,7 +155,7 @@ inIsolation(
     )
     expect(poolStatus(memoryPool()).held).toBe(0)
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -175,5 +175,5 @@ inIsolation(
     )
     expect(poolStatus(memoryPool()).held).toBe(0)
   },
-  60_000,
+  testLimitMs,
 )

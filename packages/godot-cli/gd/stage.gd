@@ -7,7 +7,9 @@ extends SceneTree
 ## Jobs and results are JSON, so their Dictionaries and Arrays stay untyped.
 
 const SAMPLER_PRIORITY := 1 << 30
+const GodotCliPictureLuma := preload("res://godot_cli_tools/picture_luma.gd")
 const GodotCliShotCamera := preload("res://godot_cli_tools/shot_camera.gd")
+const GodotCliSmallWindow := preload("res://godot_cli_tools/small_window.gd")
 
 ## The job read from $GODOT_CLI_JOB.
 var job: Dictionary = {}
@@ -37,6 +39,7 @@ func _run() -> void:
 		return
 	job = parsed
 	result["renderer"] = _renderer()
+	GodotCliSmallWindow.keep(root)
 	var packed := load(String(job.scene)) as PackedScene
 	if packed == null:
 		_fail("can't load %s as a PackedScene" % job.scene)
@@ -112,7 +115,7 @@ func _shoot() -> void:
 			shot["error"] = "save_png(%s) failed: %s" % [path, error_string(saved)]
 		else:
 			shot.merge({"path": path, "size": [image.get_width(), image.get_height()]})
-			shot.merge(_luma(image))
+			shot.merge(GodotCliPictureLuma.stats(image))
 		shots.append(shot)
 		if temporary != null:
 			temporary.queue_free()
@@ -130,24 +133,6 @@ func _temporary_camera(at: Vector3, look: Vector3) -> Camera3D:
 		camera.global_basis = GodotCliShotCamera.looking(direction)
 	camera.make_current()
 	return camera
-
-
-## Mean and standard deviation of luminance (0-255) over a grid of up to 64x64 samples.
-func _luma(image: Image) -> Dictionary:
-	var values: Array[float] = []
-	var step_x := maxi(1, floori(image.get_width() / 64.0))
-	var step_y := maxi(1, floori(image.get_height() / 64.0))
-	for y: int in range(0, image.get_height(), step_y):
-		for x: int in range(0, image.get_width(), step_x):
-			values.append(image.get_pixel(x, y).get_luminance() * 255.0)
-	var mean := 0.0
-	for value: float in values:
-		mean += value
-	mean /= maxf(1.0, values.size())
-	var spread := 0.0
-	for value: float in values:
-		spread += (value - mean) * (value - mean)
-	return {"mean": mean, "std": sqrt(spread / maxf(1.0, values.size()))}
 
 
 func _trace() -> void:

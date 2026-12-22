@@ -15,7 +15,7 @@ import {
 } from '../../src/core/engine-limits.ts'
 import { engine } from '../../src/core/environment.ts'
 import { rootContext } from '../support/admissions.ts'
-import { defined, fixture, inIsolation } from '../support/fixtures.ts'
+import { defined, fixture, inIsolation, testLimitMs } from '../support/fixtures.ts'
 import { heldGrant } from '../support/held-grant.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
@@ -48,7 +48,7 @@ inIsolation(
     expect(await claimed(['--', '--headless'])).toBe(drawn)
     expect(await claimed(['--headless'])).toBe(headless)
   },
-  60_000,
+  testLimitMs,
 )
 
 it('a godot-cli launch admits under the memory floor its settings name', () => {

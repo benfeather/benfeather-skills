@@ -3,8 +3,9 @@
 
 import { randomUUID } from 'node:crypto'
 
-import { takeEngines, type EngineGrants } from './admission-engines.ts'
+import type { EngineGrants } from './admission-engines.ts'
 import { takeGpu, type GpuTurn } from './admission-gpu.ts'
+import { takeEnginesUnderLease } from './admission-lease.ts'
 import {
   admissionVariable,
   reownAdmission,
@@ -28,7 +29,7 @@ export type Taken = Readonly<{ gpu: GpuTurn; engines: EngineGrants }>
 export async function takeAll(step: AdmissionStep): Promise<Taken> {
   const gpu = await takeGpu(step)
   try {
-    return { gpu, engines: await takeEngines(step) }
+    return { gpu, engines: await takeEnginesUnderLease(step, gpu) }
   } catch (error) {
     gpu.grant?.release()
     throw error

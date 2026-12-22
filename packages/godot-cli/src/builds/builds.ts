@@ -5,7 +5,7 @@ import { admit, requireSuccess, runAdmitted, ToolError } from '@benfeather-skill
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
-import { holderName, insideOf } from '../core/engine-admission.ts'
+import { holderName, insideOf, withTurn } from '../core/engine-admission.ts'
 import { engineClaims } from '../core/engine-limits.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { scratchAdd, scratchRemove } from './worktrees.ts'
@@ -144,10 +144,50 @@ async function exportPreset(ctx: Context, how: ExportRun, preset: ExportPreset):
   return file
 }
 
+/**
+ * Builds the presets of the committed HEAD from its scratch worktree, one at a time, in the one
+ * engine `ctx` holds. The worktree stays under the checkout lease from its making to its removal,
+ * so no other export of the commit finds it half used.
+ * @param ctx - The operation's context, in its engine's turn.
+ * @param input - The input.
+ * @param input.presets - The presets to build, or none for every one.
+ * @param input.release - Whether they are release builds.
+ * @returns The commit built, and the files.
+ */
+async function exportBuilds(
+  ctx: Context,
+  input: Readonly<{ presets: readonly string[]; release: boolean }>,
+): Promise<{ revision: string; outputs: string[] }> {
+  const tree = await scratchAdd(ctx, 'HEAD')
+  const project = join(tree.path, 'project.godot')
+  const original = readFileSync(project, 'utf8')
+  const { isolatedSettings } = await import('../engine/godot.ts')
+  const env = exportEnv(ctx, join(jobOf(ctx).directory, 'export_data'))
+  const selected = selectPresets(
+    exportPresets(readFileSync(join(tree.path, 'export_presets.cfg'), 'utf8')),
+    input.presets,
+  )
+  const output = join(ctx.ws.root, 'build')
+  mkdirSync(output, { recursive: true })
+  try {
+    writeFileSync(project, isolatedSettings(original))
+    const outputs: string[] = []
+    for (const preset of selected)
+      outputs.push(
+        // oxlint-disable-next-line eslint/no-await-in-loop -- presets export one at a time from the one isolated tree
+        await exportPreset(ctx, { tree: tree.path, output, release: input.release, env }, preset),
+      )
+    return { revision: tree.sha, outputs }
+  } finally {
+    writeFileSync(project, original)
+    if (!tree.reused) await scratchRemove(ctx, tree.path)
+  }
+}
+
 define({
   name: 'export',
   description:
-    "Export debug (or release) builds of the committed HEAD to build/ from a scratch worktree with private editor settings, so it runs safely beside an open editor. Each preset's export takes a slot of the machine's Godot pool.",
+    "Export debug (or release) builds of the committed HEAD to build/ from a scratch worktree with private editor settings, so it runs safely beside an open editor. It takes a slot of the machine's Godot pool for the whole run, its checkout lease set down while it queues, so the checkout's commits and gate still run, and builds the HEAD it then finds.",
   schema: z
     .object({
       presets: z
@@ -160,30 +200,8 @@ define({
   job: true,
   exclusive: true,
   dev: true,
-  handler: async (ctx, input) => {
-    const tree = await scratchAdd(ctx, 'HEAD')
-    const project = join(tree.path, 'project.godot')
-    const original = readFileSync(project, 'utf8')
-    const { isolatedSettings } = await import('../engine/godot.ts')
-    const env = exportEnv(ctx, join(jobOf(ctx).directory, 'export_data'))
-    const selected = selectPresets(
-      exportPresets(readFileSync(join(tree.path, 'export_presets.cfg'), 'utf8')),
-      input.presets,
-    )
-    const output = join(ctx.ws.root, 'build')
-    mkdirSync(output, { recursive: true })
-    try {
-      writeFileSync(project, isolatedSettings(original))
-      const outputs: string[] = []
-      for (const preset of selected)
-        outputs.push(
-          // oxlint-disable-next-line eslint/no-await-in-loop -- presets export one at a time from the one isolated tree
-          await exportPreset(ctx, { tree: tree.path, output, release: input.release, env }, preset),
-        )
-      return { revision: tree.sha, outputs }
-    } finally {
-      writeFileSync(project, original)
-      if (!tree.reused) await scratchRemove(ctx, tree.path)
-    }
+  handler: (ctx, input) => {
+    const turn = { operation: holderName(ctx, 'build export'), engines: engineClaims(ctx.ws) }
+    return withTurn(ctx, turn, (now) => exportBuilds(now, input))
   },
 })

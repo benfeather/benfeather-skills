@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
-import { isolation, useFixtures, withGodot } from '../support/fixtures.ts'
+import { isolation, useFixtures, withGodot, testLimitMs } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -96,7 +96,7 @@ describe('scene clips --samples', () => {
   // The engine samples once for the block's tests, each of which skips with a note without one
   beforeAll(async () => {
     if (canRun) byClip = await sampled({ bone: 'Root,Lower', samples: 4 })
-  }, 120_000)
+  })
 
   withGodot("spreads samples over a clip, leaving out a looping clip's repeated end", () => {
     const once = posed(byClip.get('reach'))
@@ -131,5 +131,5 @@ withGodot.each([
     const lower = meanOf(byClip, 'reach', 'Lower')
     expect({ yAxis: near(lower.yAxis), origin: near(lower.origin) }).toEqual(expected)
   },
-  120_000,
+  testLimitMs,
 )

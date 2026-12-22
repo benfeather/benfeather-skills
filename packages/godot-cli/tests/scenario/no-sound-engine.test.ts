@@ -5,7 +5,7 @@ import { afterEach, expect, vi } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
-import { drawnRender, useFixtures, withDrawing } from '../support/fixtures.ts'
+import { drawnRender, useFixtures, withDrawing, testLimitMs } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -50,5 +50,5 @@ withDrawing(
     )
     expect(result.error).toBeNull()
   },
-  180_000,
+  testLimitMs,
 )

@@ -9,7 +9,7 @@ import { z } from 'zod'
 
 import { loadOperations } from '../../src/registry.ts'
 import { godotRendered } from '../../src/scenario/godot-rendered.ts'
-import { inIsolation } from '../support/fixtures.ts'
+import { inIsolation, testLimitMs } from '../support/fixtures.ts'
 import { soloCheckout } from '../support/gpu-runs.ts'
 import { heldGrant } from '../support/held-grant.ts'
 
@@ -51,5 +51,5 @@ inIsolation(
       delete ownEnv()['GODOT_CLI_VULKAN_GPU']
     }
   },
-  60_000,
+  testLimitMs,
 )

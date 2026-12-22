@@ -58,7 +58,10 @@ const shot = { name: 'a', path: 'a.png', size: square, mean: 100, std: 10 }
 describe('scene views result', () => {
   it('lists each shot, with its GPU time when timed, and warns of any that did not settle', () => {
     const steady = { ...shot, gpu_ms: 2.5, settle: { frames: 30, steady: true } }
-    expect(shotLines([steady])).toEqual({ shots: [expect.stringContaining('gpu 2.50')] })
+    expect(shotLines([steady])).toEqual({
+      shots: [expect.stringMatching(/gpu 2\.50 ms.*presenting not included/u)],
+    })
+    expect(shotLines([{ ...steady, gpu_ms: 0 }]).shots[0]).toContain('not measured')
     const restless = { ...shot, settle: { frames: 180, steady: false } }
     const lines = shotLines([steady, restless])
     expect(lines.shots[1]).toContain('NOT settled')

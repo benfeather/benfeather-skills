@@ -10,6 +10,7 @@ import { editorProject, editorWorktree } from '../support/editor-project.ts'
 import type { Fakes } from '../support/fakes.ts'
 import { inProcess } from '../support/in-process.ts'
 import { onPlatform } from '../support/platform.ts'
+import { unhurriedS } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -55,29 +56,53 @@ function argumentsOf(f: Fakes, data: unknown): string {
 
 it('the main checkout opens headless when asked, and a restart keeps it so', async () => {
   const { root, f } = editorProject(later)
-  const started = await onMacOs(f, root, 'editor start', { timeout: 20, headless: true })
+  const started = await onMacOs(f, root, 'editor start', { timeout: unhurriedS, headless: true })
   expect(argumentsOf(f, started)).toContain('--headless')
-  const restarted = await onMacOs(f, root, 'editor restart', { timeout: 20, grace: 5 })
+  const restarted = await onMacOs(f, root, 'editor restart', { timeout: unhurriedS, grace: 5 })
   expect(argumentsOf(f, restarted)).toContain('--headless')
   await onMacOs(f, root, 'editor stop', { grace: 5, main: true })
-}, 60_000)
+})
 
 it('the main checkout opens on the desktop unless asked, and a restart keeps it so', async () => {
   const { root, f } = editorProject(later)
-  const started = await onMacOs(f, root, 'editor start', { timeout: 20 })
+  const started = await onMacOs(f, root, 'editor start', { timeout: unhurriedS })
   expect(argumentsOf(f, started)).not.toContain('--headless')
-  const restarted = await onMacOs(f, root, 'editor restart', { timeout: 20, grace: 5 })
+  const restarted = await onMacOs(f, root, 'editor restart', { timeout: unhurriedS, grace: 5 })
   expect(argumentsOf(f, restarted)).not.toContain('--headless')
   await onMacOs(f, root, 'editor stop', { grace: 5, main: true })
-}, 60_000)
+})
 
-it("a worktree's editor is always headless, with ports of its own", async () => {
+it("a worktree's editor is headless unless drawn on the GPU, with ports of its own", async () => {
   const { root, f } = editorProject(later)
   const worktree = editorWorktree(root, 'side', later)
-  const started = await onMacOs(f, worktree, 'editor start', { timeout: 20 })
+  const started = await onMacOs(f, worktree, 'editor start', { timeout: unhurriedS })
   expect(argumentsOf(f, started)).toMatch(/--headless .*--lsp-port \d+/u)
   await onMacOs(f, worktree, 'editor stop', { grace: 5 })
-}, 60_000)
+})
+
+it("a worktree's editor drawn on the GPU opens no window, and a restart keeps it so", async () => {
+  const { root, f } = editorProject(later)
+  const worktree = editorWorktree(root, 'side', later)
+  const input = { timeout: unhurriedS, render: 'gpu' }
+  const started = await onMacOs(f, worktree, 'editor start', input)
+  expect(started).toMatchObject({ started: { display: 'embedded' } })
+  // --embedded opens no window, and crashes without --debug
+  const windowless = /--embedded --debug .*--lsp-port \d+/u
+  expect(argumentsOf(f, started)).toMatch(windowless)
+  const restarted = await onMacOs(f, worktree, 'editor restart', { timeout: unhurriedS, grace: 5 })
+  expect(argumentsOf(f, restarted)).toMatch(windowless)
+  await onMacOs(f, worktree, 'editor stop', { grace: 5 })
+})
+
+it('an editor asked for both no window and the GPU is refused', async () => {
+  const { root, f } = editorProject(later)
+  const worktree = editorWorktree(root, 'side', later)
+  const input = { headless: true, render: 'gpu' }
+  const result = await onPlatform('darwin', () =>
+    inProcess(worktree, 'editor start', input, f.env()),
+  )
+  expect(result.error).toMatchObject({ code: 'INVALID_ARGUMENT' })
+})
 
 it('a headless editor is refused off macOS, where a private display does the job', async () => {
   const { root, f } = editorProject(later)

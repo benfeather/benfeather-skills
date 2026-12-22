@@ -78,7 +78,7 @@ export const recipeSchema = z
       .boolean()
       .optional()
       .describe(
-        "The scenario times frames on the card (frame times, hitches, a host's cost), so a run drawn on the GPU takes every slot of the machine's GPU lease and draws alone: another job's drawing would get into its times. Default false: a drawn run takes one slot and shares the card with other runs that make pictures, as a settled shot is the same however busy the card is.",
+        "The scenario times frames on the card (frame times, hitches, a host's cost), so a run drawn on the GPU takes every slot of the machine's GPU lease and draws alone: another job's drawing would get into its times. A whole frame's time includes presenting the copy's window. Default false: a drawn run takes one slot and shares the card with other runs that make pictures, as a settled shot is the same however busy the card is.",
       ),
     timeout: z
       .number()

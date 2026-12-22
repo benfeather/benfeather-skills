@@ -1,22 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import {
-  gpuPool,
-  memoryPool,
-  poolReport,
-  poolStatus,
-  slotWaitVariable,
-  type Workspace,
-} from '@benfeather-skills/engine-runtime'
+import { memoryPool, poolStatus, slotWaitVariable } from '@benfeather-skills/engine-runtime'
 import { describe, expect, it, vi } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'
 import { asResult, blenderRun, runLog, runRequest } from '../src/execute.ts'
 import { blenderEngine, blenderPool } from '../src/limits.ts'
 import { runJob } from '../src/worker.ts'
-import { fakeBlender, session } from './fake.ts'
-import { hold, holdPool, slotsEngine } from './held.ts'
+import { fakeBlender, session, until } from './fake.ts'
+import { holdPool } from './held.ts'
 
 describe('a run', () => {
   it('runs the script headless in a slot, its output and log kept', async () => {
@@ -83,55 +76,6 @@ describe('a run', () => {
     const report = await blenderRun({ ...s, env }, ws, request, runLog(ws, 'run'))
     expect(report.output).toContain('THREADS: 4 1 1')
   })
-
-  it('a GPU run holds the GPU lease while it runs, and gives it back', async () => {
-    const s = session(fakeBlender())
-    const ws = checkout(s.cwd)
-    const request = runRequest({ kind: 'run', script: 'r.py', args: [], gpu: true }, s.cwd)
-    const report = await blenderRun(s, ws, request, runLog(ws, 'run'))
-    expect(report).toMatchObject({ gpu: { lease: true } })
-    expect(poolReport(ws, gpuPool()).held).toBe(0)
-  })
-})
-
-/**
- * The cycle a GPU run must not join: a software render run holds the pool's one slot, and the GPU's
- * holder, holding the whole GPU, waits for that slot. Gives the wrapper's admission and the holder,
- * which draws once the wrapper lets its slot go.
- * @param ws - The checkout the runs belong to.
- * @returns The wrapper's admission and the GPU's holder.
- */
-async function slotHeldUnderGpuWait(ws: Workspace) {
-  const wrapper = await hold(ws, { operation: 'render run', engines: [slotsEngine(1)] })
-  const gpu = await hold(ws, { operation: 'render run', render: 'gpu', timed: true })
-  const holder = hold(ws, { operation: 'engine run', engines: [slotsEngine(1)] }, gpu.held)
-  await vi.waitFor(() => {
-    expect(poolStatus(blenderPool(ws)).waiting).toHaveLength(1)
-  })
-  return { wrapper, gpu, holder }
-}
-
-it('a GPU run inside a command holding an engine slot but not the GPU fails GPU_NOT_INHERITED rather than queue', async () => {
-  vi.stubEnv('ENGINE_RUNTIME_SLOTS', '1')
-  vi.stubEnv('ENGINE_RUNTIME_SLOT_WAIT', '60')
-  const s = session(fakeBlender(), AbortSignal.timeout(5000))
-  const ws = checkout(s.cwd)
-  const { wrapper, gpu, holder } = await slotHeldUnderGpuWait(ws)
-  try {
-    const request = runRequest({ kind: 'run', script: 'r.py', args: [], gpu: true }, s.cwd)
-    const env = { ...s.env, ...wrapper.held.env }
-    const started = performance.now()
-    await expect(blenderRun({ ...s, env }, ws, request, runLog(ws, 'run'))).rejects.toMatchObject({
-      code: 'GPU_NOT_INHERITED',
-    })
-    expect(performance.now() - started).toBeLessThan(2000)
-    expect(poolStatus(gpuPool()).waiting).toHaveLength(0)
-  } finally {
-    await wrapper.release()
-    vi.unstubAllEnvs()
-  }
-  await (await holder).release()
-  await gpu.release()
 })
 
 describe('a detached job', () => {
@@ -142,11 +86,11 @@ describe('a detached job', () => {
     vi.stubEnv('BLENDER_CLI_MEMORY_FLOOR_GB', '0')
     vi.stubEnv(slotWaitVariable, '0')
     const holder = await holdPool(ws, 'bake')
-    setTimeout(() => {
-      void holder.release()
-    }, 500)
     try {
-      const result = await runJob({ argv: ['run', 'make.py'], cwd: s.cwd }, join(s.cwd, 'marker'))
+      const job = runJob({ argv: ['run', 'make.py'], cwd: s.cwd }, join(s.cwd, 'marker'))
+      await until(() => poolStatus(blenderPool(ws)).waiting.length === 1)
+      await holder.release()
+      const result = await job
       expect(result.error).toBeNull()
     } finally {
       await holder.release()

@@ -11,16 +11,19 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { cleanEnv, type Result, ownEnv } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { checkoutEditors } from '../../src/core/editors.ts'
-import { cliPath, scratch } from './fixtures.ts'
+import { cliPath, scratch, until } from './fixtures.ts'
 import { resultShape } from './shapes.ts'
 
 // Nix's build sandbox has no /usr/bin/env, so the fakes name bash by its path.
 const shell = Bun.which('bash') ?? '/bin/bash'
+
+const fakeBridge = fileURLToPath(import.meta.resolve('./fake-bridge.ts'))
 
 const fakeGodot = `#!${shell}
 # A stand-in Godot: --version, a headless import (--quit), and an editor that registers in
@@ -40,9 +43,12 @@ entry=$entries/fake-$$.json
 key=$root
 # FAKE_MAC: the toolkit lowercases a checkout's path on macOS.
 if [ -n "\${FAKE_MAC:-}" ]; then key=$(printf %s "$root" | tr '[:upper:]' '[:lower:]'); fi
-printf '{"_key": "%s", "pid": %s, "port": 16550, "started_at": %s}\\n' "$key" $$ "$(date +%s)" >"$entry"
+# FAKE_RENDERER is the line a real one prints as it opens its renderer, before it registers.
+if [ -n "\${FAKE_RENDERER:-}" ]; then echo "$FAKE_RENDERER"; fi
+"${process.execPath}" "${fakeBridge}" "$key" $$ "$entry" </dev/null >/dev/null 2>&1 &
 echo "editor $$ \${DISPLAY:-none}" >>"$log"
 echo "args $$ $*" >>"$log"
+echo "driver $$ \${VK_DRIVER_FILES:-none}" >>"$log"
 # FAKE_START_CLASSES (Class=path pairs, comma-separated) is the class cache an editor writes as it
 # opens, as a real one rebuilds its cache from the scripts on disk.
 if [ -n "\${FAKE_START_CLASSES:-}" ]; then
@@ -52,8 +58,6 @@ if [ -n "\${FAKE_START_CLASSES:-}" ]; then
   mkdir -p "$root/.godot"
   echo "list=[\${list}]" >"$root/.godot/global_script_class_cache.cfg"
 fi
-# A real editor rewrites filesystem_update4 as its first filesystem scan ends.
-mkdir -p "$root/.godot/editor" && : >"$root/.godot/editor/filesystem_update4"
 if [ -n "\${FAKE_IGNORE_TERM:-}" ]; then trap '' TERM; else
   # FAKE_RESPAWN: a launcher that opens the editor again as it closes, once.
   trap 'sleep "\${FAKE_TERM_DELAY:-0}"; rm -f "$entry"; [ -z "\${FAKE_RESPAWN:-}" ] || FAKE_RESPAWN= FAKE_GODOT_INNER= "$0" "\${args[@]}" >/dev/null 2>&1 & exit 0' TERM
@@ -174,6 +178,7 @@ export function fakes(): Fakes {
   mkdirSync(join(dir, 'xbin'))
   write(join(dir, 'xbin/Xvfb'), fakeXvfb, 0o755)
   write(join(dir, 'lvp_icd.json'), '{}')
+  write(join(dir, 'gpu_icd.json'), '{}')
   write(join(dir, 'server.mjs'), fakeServer)
   const mac = process.platform === 'darwin'
   const data = join(dir, mac ? 'Library/Application Support' : 'data')
@@ -194,6 +199,7 @@ export function fakes(): Fakes {
         FAKE_GODOT_LOG: f.godotLog,
         FAKE_MCP_LOG: f.mcpLog,
         GODOT_CLI_VULKAN_SOFTWARE: join(dir, 'lvp_icd.json'),
+        GODOT_CLI_VULKAN_GPU: join(dir, 'gpu_icd.json'),
         PATH: `${join(dir, 'xbin')}:${ownEnv()['PATH'] ?? ''}`,
       })
       delete env['IN_NIX_SHELL']
@@ -248,7 +254,7 @@ export function cli(
  * @param extra - The extra.
  * @returns The number.
  */
-export async function humanEditor(
+export function humanEditor(
   f: Fakes,
   root: string,
   extra: Readonly<Record<string, string>> = {},
@@ -259,13 +265,10 @@ export async function humanEditor(
     env: f.env(extra),
     stdio: ['ignore', 'ignore', 'ignore'],
   })
-  for (let i = 0; i < 100; i++) {
+  return until(() => {
     const pid = checkoutEditors(root).find((p) => !before.has(p))
-    if (pid !== undefined && existsSync(join(f.registry, `fake-${pid}.json`))) return pid
-    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-    await Bun.sleep(50)
-  }
-  throw new Error('The fake editor did not start.')
+    return pid !== undefined && existsSync(join(f.registry, `fake-${pid}.json`)) && pid
+  })
 }
 
 /**

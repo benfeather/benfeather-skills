@@ -241,3 +241,27 @@ function gaveUp(
     },
   )
 }
+
+/**
+ * Refuses a launch that can't be granted while the lasting holders stay open (an editor on the GPU,
+ * often for hours): it would wait as long, and in a strict pool stop every launch behind it. A
+ * lasting launch beside another also leaves a slot for the runs that end.
+ * @param waiter - The launch.
+ * @param holders - The pool's holders.
+ * @throws ToolError RESOURCE_BUSY, naming the lasting holders and how one is closed.
+ */
+export function refuseEndlessWait(waiter: Waiter, holders: readonly SlotHolder[]): void {
+  const { me, measure } = waiter
+  const lasting = holders.filter((each) => each.lasting === true)
+  if (lasting.length === 0) return
+  const left = measure.size - totalHeld(lasting, measure.size) - (me.lasting === true ? 1 : 0)
+  if (me.slots <= left) return
+  const instead =
+    "Once its work is done, close it with godot-cli editor stop in the editor's own checkout, then run this again."
+  throw refusalError(
+    'RESOURCE_BUSY',
+    `${me.operation} can't have ${waiter.wanted}: ${describeHolders(waiter.ws, lasting, measure)} stays held until that editor is closed, so a wait for it has no end. ${instead}`,
+    { refused: waiter.wanted, heldBy: lasting.map((each) => holderOf(each)), instead },
+    { retryable: true },
+  )
+}

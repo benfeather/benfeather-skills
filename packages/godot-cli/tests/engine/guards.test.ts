@@ -8,7 +8,7 @@ import { importProject, ensureImportCache } from '../../src/engine/godot.ts'
 import { classCacheDrift, describeDrift, onlyRemoved } from '../../src/import/class-cache.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { cache, fakeEngine, fakeEditor } from '../support/fake-engine.ts'
-import { defined, fixture, inIsolation } from '../support/fixtures.ts'
+import { defined, fixture, inIsolation, testLimitMs } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -155,7 +155,7 @@ inIsolation(
     const allowed = await execute('engine run', { forward, allowErrors: true }, f.ws.root)
     expect(allowed.ok).toBe(true)
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -167,7 +167,7 @@ inIsolation(
     expect(failed.error?.code).toBe('ENGINE_ERROR')
     expect(failed.error?.message).toContain('SCRIPT ERROR: Invalid access')
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -187,7 +187,7 @@ inIsolation(
       z.looseObject({ timedOut: z.boolean() }).parse(defined(failed.error).details).timedOut,
     ).toBe(false)
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -201,7 +201,7 @@ inIsolation(
       'ran res://reads_autoload.gd with shots',
     )
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -223,5 +223,5 @@ inIsolation(
       '?? root_new.tres',
     ])
   },
-  60_000,
+  testLimitMs,
 )

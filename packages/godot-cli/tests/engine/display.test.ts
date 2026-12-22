@@ -18,7 +18,7 @@ import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { vulkanDriver } from '../../src/engine/visuals.ts'
-import { likeLinux } from '../support/fixtures.ts'
+import { likeLinux, until } from '../support/fixtures.ts'
 import { withLinuxDisplay } from '../support/linux-display.ts'
 
 const cleanup: string[] = []
@@ -50,7 +50,7 @@ it('a headless run gets its environment as it is', async () => {
 })
 
 it('a drawn run plays on the display Xvfb gives, with the chosen Vulkan driver', async () => {
-  const env = standIn('echo 99\nexec sleep 30')
+  const env = standIn('echo 99\nexec sleep 600')
   const given = await withLinuxDisplay({ render: 'software', env, signal }, (display) =>
     Promise.resolve(display),
   )
@@ -69,13 +69,15 @@ it('an Xvfb that exits before it is ready fails the run', async () => {
   ).rejects.toThrow('Xvfb exited before becoming ready.')
 })
 
-it('a drawn run without Xvfb on PATH fails saying where it comes from', async () => {
+it('a drawn run without Xvfb on PATH fails naming each command that installs it', async () => {
   const env = { ...standIn('exit 1'), PATH: '/nonexistent' }
   await expect(
     withLinuxDisplay({ render: 'software', env, signal }, () => Promise.resolve('played')),
   ).rejects.toMatchObject({
     code: 'DISPLAY_UNAVAILABLE',
-    message: expect.stringContaining('xorg-server') as unknown,
+    message: expect.stringMatching(
+      /Xvfb is not on PATH.*`sudo apt install .+` or `nix profile add /u,
+    ) as unknown,
   })
 })
 
@@ -100,7 +102,7 @@ it('without an override, a mode draws with the first of its drivers in the folde
 })
 
 it('an abort once the display is up leaves it to the action, and stops it after', async () => {
-  const env = standIn('echo $$ > "$GODOT_CLI_VULKAN_SOFTWARE.pid"\necho 99\nexec sleep 30')
+  const env = standIn('echo $$ > "$GODOT_CLI_VULKAN_SOFTWARE.pid"\necho 99\nexec sleep 600')
   const pidFile = `${env['GODOT_CLI_VULKAN_SOFTWARE']}.pid`
   const controller = new AbortController()
   let pid = 0
@@ -111,8 +113,7 @@ it('an abort once the display is up leaves it to the action, and stops it after'
     // The copy, stopped by its own run, still has its display while it ends.
     expect(alive(pid)).toBe(true)
   })
-  await Bun.sleep(200)
-  expect(alive(pid)).toBe(false)
+  await until(() => !alive(pid))
 })
 
 function alive(pid: number): boolean {
@@ -147,7 +148,7 @@ function swaySession(serve: string): Record<string, string | undefined> {
 likeLinux(
   'display wayland draws on a headless sway in a runtime folder of its own, which no bus reaches, removed after',
   async () => {
-    const env = swaySession('echo wayland-7\nexec sleep 30')
+    const env = swaySession('echo wayland-7\nexec sleep 600')
     let mode = 0
     const given = await withLinuxDisplay(
       { render: 'software', display: 'wayland', env, signal },
@@ -193,7 +194,7 @@ likeLinux(
   },
 )
 
-it('display wayland without sway on PATH fails saying where it comes from', async () => {
+it('display wayland without sway on PATH fails naming each command that installs it', async () => {
   const env = { ...standIn('exit 1', 'sway'), PATH: '/nonexistent' }
   await expect(
     withLinuxDisplay({ render: 'software', display: 'wayland', env, signal }, () =>
@@ -201,6 +202,8 @@ it('display wayland without sway on PATH fails saying where it comes from', asyn
     ),
   ).rejects.toMatchObject({
     code: 'DISPLAY_UNAVAILABLE',
-    message: expect.stringContaining('sway') as unknown,
+    message: expect.stringMatching(
+      /sway is not on PATH.*`sudo apt install .+` or `nix profile add /u,
+    ) as unknown,
   })
 })

@@ -7,6 +7,7 @@ import { configDefaults, defineConfig } from 'vitest/config'
 import type { ViteUserConfig } from 'vitest/config'
 
 import { childCoverageDirectory, childCoverageVariable } from './child-files.ts'
+import { testLimitMs, waitLimitMs } from './waits.ts'
 
 const here = (file: string): string => fileURLToPath(new URL(file, import.meta.url))
 
@@ -48,7 +49,9 @@ export function packageConfig(tests: PackageTests): ViteUserConfig {
       },
       environment: 'node',
       slowTestThreshold: 100,
-      testTimeout: 60_000,
+      testTimeout: testLimitMs,
+      hookTimeout: testLimitMs,
+      expect: { poll: { timeout: waitLimitMs } },
       coverage: {
         provider: 'custom',
         customProviderModule: here('./coverage-module.ts'),

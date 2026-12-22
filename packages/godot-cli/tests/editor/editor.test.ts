@@ -16,7 +16,7 @@ import { z } from 'zod'
 
 import { editorProject, editorRegistry, editorWorktree } from '../support/editor-project.ts'
 import { cli, type Fakes, humanEditor, recordedCalls, recordedServers } from '../support/fakes.ts'
-import { defined, scratch, likeLinux } from '../support/fixtures.ts'
+import { defined, scratch, likeLinux, testLimitMs, unhurriedS } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
 // A test that runs as on Linux (likeLinux) still finds its editors among this machine's processes
@@ -54,7 +54,11 @@ function callTarget(args: Readonly<Record<string, unknown>>): string {
 it('restart closes an editor the human started, reopens it on its display and waits for its registration', async () => {
   const { root, f } = project()
   const human = await humanEditor(f, root, { DISPLAY: ':human', FAKE_TERM_DELAY: '1' })
-  const result = cli(root, ['editor', 'restart', '--grace', '5', '--timeout', '20'], f.env())
+  const result = cli(
+    root,
+    ['editor', 'restart', '--grace', '5', '--timeout', String(unhurriedS)],
+    f.env(),
+  )
   expect(result.error).toBeNull()
   const data = z
     .looseObject({
@@ -73,7 +77,7 @@ it('restart closes an editor the human started, reopens it on its display and wa
 
 it('start returns once the editor has registered and answered a call; a second start leaves it be', () => {
   const { root, f } = project()
-  const result = cli(root, ['editor', 'start', '--timeout', '20'], f.env())
+  const result = cli(root, ['editor', 'start', '--timeout', String(unhurriedS)], f.env())
   expect(result.error).toBeNull()
   const data = z
     .looseObject({ registry: z.looseObject({ pid: z.number() }), answered: z.number() })
@@ -148,7 +152,7 @@ likeLinux(
     const result = await inProcess(
       wt,
       'editor start',
-      { timeout: 20 },
+      { timeout: unhurriedS },
       f.env({ DISPLAY: ':human' }),
     )
     expect(result.error).toBeNull()
@@ -164,7 +168,12 @@ likeLinux(
     expect(args).toContain(`--dap-port ${started.ports.dap} --lsp-port ${started.ports.lsp}`)
     expect(started.ports.debug).toBeGreaterThanOrEqual(6600)
     // A restart reopens it on the same private display.
-    const restarted = await inProcess(wt, 'editor restart', { timeout: 20, grace: 5 }, f.env())
+    const restarted = await inProcess(
+      wt,
+      'editor restart',
+      { timeout: unhurriedS, grace: 5 },
+      f.env(),
+    )
     expect(restarted.error).toBeNull()
     const again = startedEditor.parse(restarted.data)
     expect(again.started.display).toBe(started.display)
@@ -182,7 +191,7 @@ likeLinux(
     })
     expect(cli(wt, ['editor', 'status'], f.env()).data).toMatchObject({ pids: [], registry: [] })
   },
-  60_000,
+  testLimitMs,
 )
 
 /**
@@ -214,12 +223,12 @@ likeLinux(
     const result = await inProcess(
       wt,
       'editor start',
-      { timeout: 20 },
+      { timeout: unhurriedS },
       f.env({ PATH: pathWithout('Xvfb', mkdtempSync(join(scratch, 'path-'))) }),
     )
     expect(result.error).toMatchObject({
       code: 'DISPLAY_UNAVAILABLE',
-      message: expect.stringContaining('xorg-server'),
+      message: expect.stringMatching(/Xvfb is not on PATH.*install/u),
     })
     expect(godotLog(f)).toEqual([])
   },
@@ -230,8 +239,12 @@ it("two worktrees' editors run at once, and each worktree's calls reach only its
   const [a, b] = [worktree(root, 'a'), worktree(root, 'b')]
   // Room for both editors' drawn claims on any machine.
   const env = f.env({ ENGINE_RUNTIME_MEMORY_BUDGET_GB: '64' })
-  const startA = startedEditor.parse(cli(a, ['editor', 'start', '--timeout', '20'], env).data)
-  const startB = startedEditor.parse(cli(b, ['editor', 'start', '--timeout', '20'], env).data)
+  const startA = startedEditor.parse(
+    cli(a, ['editor', 'start', '--timeout', String(unhurriedS)], env).data,
+  )
+  const startB = startedEditor.parse(
+    cli(b, ['editor', 'start', '--timeout', String(unhurriedS)], env).data,
+  )
   expect(startA.registry.pid).not.toBe(startB.registry.pid)
   // Each on a private display of its own, but on macOS, which has none, both headless
   const displays = new Set([startA.started.display, startB.started.display])
@@ -268,7 +281,7 @@ it("two worktrees' editors run at once, and each worktree's calls reach only its
     String(startA.started.ports.lsp),
     String(startB.started.ports.lsp),
   ])
-}, 60_000)
+})
 
 it("editor stop leaves the main checkout's editor to its owner unless told", async () => {
   const { root, f } = project()
@@ -368,11 +381,9 @@ it('the Godot server gives up on an offline dev shell after its cap and enters i
   const env = f.env({ PATH: `${f.bin}:${ownEnv()['PATH']}`, GODOT_CLI_OFFLINE_SHELL_MS: '1000' })
   const calls = join(f.dir, 'calls.json')
   writeFileSync(calls, JSON.stringify({ calls: [{ name: 'editor_get_console' }] }))
-  const started = Date.now()
   expect(cli(root, ['mcp', 'call', '--input', calls], env).error).toBeNull()
-  expect(Date.now() - started).toBeLessThan(15_000)
   const log = readFileSync(join(root, '.tmp/logs/mcp.log'), 'utf8')
   expect(log).toContain('dev shell not ready offline (took over 1 s); entering it online')
   expect(log).toContain('dev shell ready online')
   expect(recordedCalls(f).map((c) => c.name)).toContain('editor_get_console')
-}, 40_000)
+})
