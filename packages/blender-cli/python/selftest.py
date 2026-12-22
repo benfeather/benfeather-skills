@@ -14,8 +14,8 @@ surface through itself, a black or a transparent texture patch, a lopsided box u
 --symmetric) must fail exactly their gate and report a location near the break. Then bakes a high
 sphere onto a low one and checks the images aren't black, exports and re-imports a GLB (and a
 rig crouched by its action, which must measure at rest; a standing and a hung box under each
-pivot), checks repair keeps a fold's and an open dish's winding and turns an inside-out copy, unfolds a
-decimated thin plate's folds and crossings to a clean audit (and refuses a tube through the
+pivot), checks a rigged GLB's asset leaves out its bones' custom shape, checks repair keeps a
+fold's and an open dish's winding and turns an inside-out copy, unfolds a decimated thin plate's folds and crossings to a clean audit (and refuses a tube through the
 body), normalizes an import, checks an
 unmeasured coplanar_overlaps reads SKIP, reduces a mesh both ways (decimating a shuffled copy in a
 second Blender to the same element order), remeshes past QuadriFlow's
@@ -27,8 +27,27 @@ examples:
 """
 
 
+STATE = {}  # the outputs folder, base()'s file, and objects one test hands to the next
+
+
 def base():
-    """A clean bevelled box: Principled material with culling, UVs, origin at its foot."""
+    """A clean bevelled box: Principled material with culling, UVs, origin at its foot. Built once,
+    since unwrapping it is most of its cost, then loaded from its file in the outputs."""
+    import bpy
+    from blendkit import scene
+
+    if "base" not in STATE:
+        path = os.path.join(STATE["out"], "base.blend")
+        bpy.data.libraries.write(path, {_build_base()})
+        STATE["base"] = path
+    scene.reset()
+    with bpy.data.libraries.load(STATE["base"]) as (_, loaded):
+        loaded.objects = ["crate"]
+    return scene.link(bpy.data.objects["crate"])
+
+
+def _build_base():
+    """The clean bevelled box base() gives, built in an empty scene."""
     from blendkit import materials, scene, shapes, uv
 
     scene.reset()
@@ -493,15 +512,40 @@ def _bladed_ball(name, half, tube=False):
     return scene.link(bpy.data.objects.new(name, me))
 
 
+def _face_uvs(obj):
+    """Gives each of obj's faces a UV cell of its own, all at one scale: UVs that pass the audit,
+    without the seconds unwrap takes on a dense mesh."""
+    import math
+
+    from mathutils import Vector
+
+    mesh = obj.data
+    flat = []
+    for poly in mesh.polygons:
+        turn = poly.normal.rotation_difference(Vector((0.0, 0.0, 1.0)))
+        points = [(turn @ mesh.vertices[v].co).to_2d() for v in poly.vertices]
+        low = Vector((min(p.x for p in points), min(p.y for p in points)))
+        flat.append([p - low for p in points])
+    cell = 1.2 * max(max(p) for points in flat for p in points)
+    across = math.ceil(math.sqrt(len(flat)))
+    layer = mesh.uv_layers.new(name="UVMap").data
+    for n, (poly, points) in enumerate(zip(mesh.polygons, flat, strict=True)):
+        corner = Vector((n % across, n // across))
+        for loop, point in zip(poly.loop_indices, points, strict=True):
+            layer[loop].uv = (corner + point / cell) / across
+
+
 def test_unfold():
     """repair, unfold, repair clears the folds and crossings a decimated thin plate keeps (by
     collapses) and an undecimated one's crossing sheets (cut out and filled), leaving the audit
     clean; refuses a tube through the body, leaving it as it was; leaves an open dish's border
     open."""
-    from blendkit import reduce, repair, scene, uv
+    from blendkit import reduce, repair, scene
 
     def audited(obj):
-        uv.unwrap(obj, 512)
+        for layer in obj.data.uv_layers[:]:
+            obj.data.uv_layers.remove(layer)
+        _face_uvs(obj)
         return failing(obj)
 
     scene.reset()
@@ -565,9 +609,6 @@ def _open_edges(obj):
         return sum(1 for e in bm.edges if e.is_boundary)
     finally:
         bm.free()
-
-
-STATE = {}  # objects one test hands to the next
 
 
 def test_bake(out):
@@ -665,6 +706,30 @@ def test_export(out):
     )
 
 
+def test_rebuild(out):
+    """Exporting onto a model Godot has imported changes the GLB alone: the .import beside it, which
+    holds the uid scenes refer to and the import settings, stays as it was."""
+    from blendkit import export
+
+    folder = os.path.join(out, "imported")
+    path = export.export_glb([base()], os.path.join(folder, "crate.glb"))
+    settings = path + ".import"
+    imported = b'[remap]\n\nuid="uid://cai16x11ltyk3"\n\n[params]\n\nmeshes/generate_lods=false\n'
+    with open(settings, "wb") as file:
+        file.write(imported)
+    with open(path, "rb") as file:
+        built = file.read()
+    export.export_glb([hung()], path)
+    with open(path, "rb") as file:
+        assert file.read() != built, "the rebuild didn't write the GLB"
+    assert sorted(os.listdir(folder)) == ["crate.glb", "crate.glb.import"], (
+        "the rebuild left %s" % sorted(os.listdir(folder))
+    )
+    with open(settings, "rb") as file:
+        assert file.read() == imported, "the rebuild changed the .import"
+    return "the GLB is written anew, its .import untouched"
+
+
 def crouching(name="crouch"):
     """The box skinned to a one-bone rig whose action squashes it to 80% height from frame 1;
     the scene stands at frame 5. Returns (mesh, armature)."""
@@ -735,6 +800,45 @@ def test_export_pivot(out):
     assert results["hung", "bottom"] == ["ground z -0.6000 m, not 0"], results
     assert results["standing", "top"] == ["top z 0.6000 m, not 0"], results
     return "standing GLB passes bottom only, hung GLB top only"
+
+
+def test_bone_shapes(out):
+    """A rigged GLB's asset objects leave out the mesh its import gives the bones as their custom
+    shape, whatever either is called, unless it is named; inspect flags it and counts without it."""
+    import contextlib
+    import io
+
+    import bpy
+    import inspect_scene
+    from blendkit import export, scene
+
+    obj, _ = crouching()
+    path = export.export_glb([obj], os.path.join(out, "rigged.glb"))
+    scene.load(path)
+    crate, shape = (bpy.context.scene.objects[n] for n in ("crate", "Icosphere"))
+    crate.name, shape.name = "rock", "body"
+    crate.name = "Icosphere"
+    found = [o.name for o in scene.asset_objects()]
+    assert found == ["Icosphere"], "asset objects %s" % found
+    assert scene.asset_objects(["body"]) == [shape], "a named bone shape is left out"
+
+    blend = os.path.join(out, "rigged.blend")
+    scene.save(blend)
+    printed, argv = io.StringIO(), sys.argv
+    sys.argv = ["inspect", "--", blend]
+    try:
+        with contextlib.redirect_stdout(printed):
+            inspect_scene.main()
+    finally:
+        sys.argv = argv
+    lines = printed.getvalue().splitlines()
+    flagged = [line.split()[0] for line in lines if line.endswith("bone shape")]
+    assert flagged == ["body"], "inspect flagged %s" % flagged
+    triangles = scene.triangles(bpy.context.scene.objects["Icosphere"])
+    assert any(" %d triangles" % triangles in line for line in lines), (
+        printed.getvalue()
+    )
+    return "the bones' shape is left out by use, kept by name"
 
 
 def test_inspect_animation():
@@ -945,7 +1049,7 @@ def test_decimate_order():
     import subprocess
 
     import bpy
-    from blendkit import order, scene, uv
+    from blendkit import order, scene
 
     here = decimated_order()
     # This Blender's own path: binary_path skips the wrapper that adds numpy, and blender-cli
@@ -978,7 +1082,7 @@ def test_decimate_order():
     scene.reset()
     obj = sphere("shuffled", 24, 12, bpy.data.materials.new("a"))
     obj.data.materials.append(bpy.data.materials.new("b"))
-    uv.unwrap(obj, 256)
+    _face_uvs(obj)
     group = obj.vertex_groups.new(name="height")
     for v in obj.data.vertices:
         group.add([v.index], v.co.z, "REPLACE")
@@ -1186,6 +1290,7 @@ def main():
         else tempfile.mkdtemp(prefix="blendkit_selftest_")
     )
     os.makedirs(out, exist_ok=True)
+    STATE["out"] = out
     print(
         "blendkit selftest on Blender %s, outputs in %s" % (bpy.app.version_string, out)
     )
@@ -1195,8 +1300,10 @@ def main():
     tests += [
         ("bake", lambda: test_bake(out)),
         ("export + re-import", lambda: test_export(out)),
+        ("export over an imported model", lambda: test_rebuild(out)),
         ("export + re-import at rest", lambda: test_export_rest(out)),
         ("export pivot top", lambda: test_export_pivot(out)),
+        ("bone shapes", lambda: test_bone_shapes(out)),
         ("inspect animation", test_inspect_animation),
         ("import + normalize", lambda: test_normalize(out)),
         ("coplanar_overlaps skipped", test_coplanar_skip),

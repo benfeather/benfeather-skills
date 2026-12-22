@@ -107,6 +107,8 @@ export type Run = Readonly<{
   readsWhenAdmitted?: boolean | undefined
   /** StartedProcess: its grants pass to the process its launch returns, held until that exits. */
   holder?: 'call' | 'started' | undefined
+  /** What stops its waits besides its caller's signal: a nested run's own. */
+  signal?: AbortSignal | undefined
   /** The admission it is nested in, or a root caller. */
   inside: Admission | Caller
 }>

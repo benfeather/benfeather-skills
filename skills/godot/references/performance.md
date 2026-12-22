@@ -8,12 +8,37 @@ Frame time, hitches and scale. Budgets belong to the design (`game-dev`'s specs)
 - **Each feature gets a budget at its worst case**, for example: "the AI adds at most 0.6 ms a physics frame with 40 agents awake". State how it's measured and what to cut if it's over.
 - **Measure on the target hardware**, such as a Steam Deck at 33.3 ms for a PC game that targets it, in a drawn run with the release renderer settings. Software rendering and headless runs say nothing about frame time.
 
-## Measuring
+## Before and after: `scene bench`
 
-1. **Find the bound side.** If the frame is slower than the CPU's process and physics times, the GPU is the bottleneck. The editor's Visual Profiler splits the two per frame. Fewer draw calls help a CPU-bound frame, since draw submission is CPU work.
+`godot-cli scene bench` plays a scene along camera segments, uncapped and offscreen, and reports each segment's frame times, hitches, draw calls and logged errors. Use it to judge any change to a scene's cost. The bench file is `scene walk`'s path file ([captures.md](captures.md)) plus `targets`, the most each metric may be, and `warmup`:
+
+```json
+{
+  "scene": "res://levels/town.tscn",
+  "setup": "res://tools/bench_hook.gd",
+  "targets": { "mean_ms": 16.7, "p99_ms": 25, "max_ms": 50, "errors": 0 },
+  "segments": [
+    { "name": "market", "speed": 4, "keys": [{ "at": [0, 2, 20] }, { "at": [0, 2, -20] }] }
+  ]
+}
+```
+
+1. Before the change: `job start "scene bench" -- bench.json --resolution 2560x1440 --out .tmp/bench/before`.
+2. After it, with the same file and resolution, into `.tmp/bench/after`.
+3. `scene bench compare .tmp/bench/before/report.json .tmp/bench/after/report.json`. Keep the change when what it was meant to improve is `better` and nothing is `worse`.
+
+- **Read the spread.** A number is the median of 5 runs, with the lowest and highest run in brackets. `(noise)` means that the runs can't tell the sides apart, not that they are equal: bench both again on a quieter machine, or with more `--runs`. Do the same when `notes` says that the machine was busier for one side.
+- **A target is missed only when every run misses it.** `undecided` is no pass: one is too close to call, or not measured.
+- **Find the bound side.** `draw_ms` far above `render_cpu_ms` is the CPU waiting for the GPU. macOS gives no `gpu_ms` (4.7, Metal), so this is the only sign of a GPU-bound frame there. A GPU-bound mean doesn't move for a CPU saving.
+- **A hitch in every run is the scene's**, one in a single run is the machine's. Each says its time in the segment and how much its slow part took. The first use of a material shows in `pipelines`; one already in view during the warm-up doesn't.
+- **What it leaves out**: presenting, and quality settings that game code gives the root window once the scene runs. The project settings' own are copied.
+
+## Measuring one system
+
+1. **Find the bound side**, with `scene bench` or the editor's Visual Profiler, which splits CPU and GPU per frame. Fewer draw calls help a CPU-bound frame, since draw submission is CPU work.
 2. **Time your own steps** with `Time.get_ticks_usec()` around the code, summed across `process_frame` and `physics_frame`. Report the mean, p95 and max over a fixed window that includes transitions. Run it with `godot-cli engine run --render gpu --timed` (`timed: true` for a scenario recipe). A whole frame's time includes presenting the window: draw offscreen ([below](#drawing-offscreen)) to keep that small, and say with each number whether presenting is in it.
 3. **Count draw calls and objects**: `RenderingServer.get_rendering_info()` totals 3D only and reads 0 for the first 2 frames. For 2D or per-viewport counts, sum `viewport_get_render_info` over every viewport and the visible, shadow and canvas passes.
-4. **Compare before and after** on the same scene, seed and camera path. Keep a change only when it measurably helps.
+4. **Compare before and after** on the same scene, seed and inputs, several runs a side. Keep a change only when it measurably helps.
 
 ## Drawing offscreen
 
@@ -62,6 +87,9 @@ func _run() -> void:
 - **Stagger work**: run AI decisions and perception every few frames, staggered across agents, and cache expensive queries. Budget a fixed number of path queries per frame. A navigation query on a large surface can cost around 80 µs (4.7).
 
 ## Traps
+
+- **An uncapped frame of a `godot-cli` run reads 8.3 ms or more on macOS**, even with vsync off, while the root viewport is presented (4.7). Take the root off it: `RenderingServer.viewport_attach_to_screen(root.get_viewport_rid(), Rect2(), DisplayServer.INVALID_WINDOW_ID)`.
+- **`OS.delay_msec()` overshoots on macOS**: 120 ms took about 230 ms in a run with no window (4.7). Time what it did rather than trust its argument.
 
 - **`Performance.TIME_PROCESS` and `TIME_PHYSICS_PROCESS`** report the slowest step of the last second, updated once a second. Reading them every frame overstates both the mean and the p95. Time steps with `Time.get_ticks_usec()` instead.
 - **`viewport_get_render_info` after `force_draw`** counts only the visible pass, so a MultiMesh or a GridMap octant counts once.

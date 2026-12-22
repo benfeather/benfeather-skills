@@ -38,3 +38,34 @@ jobs:
       - run: scripts/dev-shell-check.sh
       - run: bun install --frozen-lockfile
       - run: bun run check
+
+  # Each tool's selftest on its real engine, beside the gate, whose tests run Blender as a stand-in.
+  # Its Blender is the flake's nixpkgs', kept out of the dev shell for its size.
+  selftests:
+    name: godot-cli and blender-cli selftests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: nix develop --command bash -euo pipefail {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # GUT, so the selftest's GUT checks run rather than skip
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: bitwes/Gut
+          ref: aeb5d4f3f7f0a6c9b5e178876d6c99b791fda605 # v9.7.1
+          path: .tmp/gut
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      # Ubuntu's AppArmor forbids unprivileged user namespaces, where Godot runs off the network
+      - shell: bash
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: scripts/dev-shell-check.sh
+      - run: bun install --frozen-lockfile
+      - shell: nix shell --inputs-from . nixpkgs#blender --command nix develop --command bash -euo pipefail {0}
+        env:
+          GODOT_CLI_GUT: ${{ github.workspace }}/.tmp/gut/addons/gut
+        run: bun run selftests

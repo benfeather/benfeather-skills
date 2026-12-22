@@ -15,7 +15,8 @@ export type StoppedEditor = {
 }
 
 /**
- * Stops the editor godot-cli started in the checkout, its private display and its hold on its ports.
+ * Stops the editor godot-cli started in the checkout, its private display and its hold on its
+ * ports.
  * @param ctx - The operation's context.
  * @returns The editor and display processes stopped.
  */

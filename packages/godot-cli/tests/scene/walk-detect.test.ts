@@ -3,6 +3,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { differenceGrid, rowElevations, type Plane } from '../../src/scene/walk-blocks.ts'
+import type { Moment } from '../../src/scene/walk-motion.ts'
+import type { Pose } from '../../src/scene/walk-path.ts'
 import {
   blink,
   defaultTuning,
@@ -23,6 +25,15 @@ const plane = (value: (x: number, y: number) => number, shape = size): Plane => 
 }
 
 /**
+ * A plane's value at a pixel.
+ * @param of - The plane.
+ * @param x - The pixel's column.
+ * @param y - Its row.
+ * @returns The value.
+ */
+const valueOf = (of: Plane, x: number, y: number): number => of.values[y * of.width + x] ?? 0
+
+/**
  * A textured scene, panned `shift` pixels to the left.
  * @param shift - Pixels panned.
  * @returns Its plane.
@@ -37,15 +48,56 @@ const flash = (base: Plane): Plane => ({
   ),
 })
 
-const blinkOf = (frames: readonly [Plane, Plane, Plane]) =>
-  blink(
-    {
-      before: differenceGrid(frames[0], frames[1], motionBlock),
-      after: differenceGrid(frames[1], frames[2], motionBlock),
-      across: differenceGrid(frames[0], frames[2], motionBlock),
-    },
-    defaultTuning,
-  )
+const facing = (yaw: number): Pose => ({ at: [0, 0, 0], yaw, pitch: 0 })
+
+/**
+ * What blink finds in the middle of three frames.
+ * @param planes - The frames.
+ * @param camera - How the camera moved.
+ * @param camera.yaws - Its yaw at each frame; still unless given.
+ * @param camera.near - The near geometry's mask.
+ * @returns Its finding.
+ */
+const blinkOf = (
+  planes: Moment['planes'],
+  {
+    yaws = [0, 0, 0],
+    near = null,
+  }: { yaws?: [number, number, number]; near?: Uint8Array | null } = {},
+) => {
+  const poses = [facing(yaws[0]), facing(yaws[1]), facing(yaws[2])] as const
+  return blink({ planes, poses, fov: 60, near }, defaultTuning)
+}
+
+/**
+ * A night seen from one spot: lamps 3 degrees wide, lit at the given bearings.
+ * @param yaw - The camera's yaw in degrees, positive turning left.
+ * @param lamps - Each lamp's bearing, in the same degrees.
+ * @returns The frame, at a 60 degree vertical field of view.
+ */
+const night = (yaw: number, lamps: readonly number[]): Plane => {
+  const focal = size.height / 2 / Math.tan(Math.PI / 6)
+  return plane((x, y) => {
+    const bearing = yaw - (Math.atan((x + 0.5 - size.width / 2) / focal) * 180) / Math.PI
+    const lit = lamps.some((lamp) => Math.abs(lamp - bearing) < 1.5) && y > 20 && y < 70
+    return lit ? 220 : 4
+  })
+}
+
+/**
+ * Foliage: leaves a few pixels apart, each swayed to a side of its own.
+ * @param sway - Pixels swayed, at most.
+ * @returns Its plane.
+ */
+const leaves = (sway: number) =>
+  plane((x, y) => ((x + Math.round(sway * Math.sin(y / 3)) + 2 * (y % 7)) % 9 < 4 ? 40 : 160))
+
+/**
+ * Whether a pole 6 pixels wide covers a column.
+ * @param x - The column.
+ * @returns Whether it does.
+ */
+const pole = (x: number) => x >= 80 && x < 86
 
 describe('temporal detectors', () => {
   it('blink flags a one-frame flash and not a steady pan', () => {
@@ -56,6 +108,57 @@ describe('temporal detectors', () => {
   it('run-flicker flags a frame that differs between runs, and not one that matches', () => {
     expect(runFlicker(scene(0), flash(scene(0)), defaultTuning)?.region.x0).toBe(0)
     expect(runFlicker(scene(0), scene(0), defaultTuning)).toBeNull()
+  })
+
+  it('run-flicker lets foliage pass that swayed differently, and flags what one run lacks', () => {
+    expect(runFlicker(leaves(0), leaves(3), { ...defaultTuning, runSway: 0 })).not.toBeNull()
+    expect(runFlicker(leaves(0), leaves(3), defaultTuning)).toBeNull()
+    const calm = leaves(0)
+    const beam = plane((x, y) => (x >= 60 && x < 90 ? 100 : valueOf(calm, x, y)))
+    expect(runFlicker(calm, beam, defaultTuning)).not.toBeNull()
+    expect(runFlicker(beam, calm, defaultTuning)).not.toBeNull()
+  })
+
+  it('run-flicker flags faces fighting over the same pixels, however like foliage their grain', () => {
+    // Each run shows more of one face than of the other.
+    const fight = (share: number) =>
+      plane((x, y) => ((x * 7919 + y * 104_729) % 101 < share ? 40 : 200))
+    expect(runFlicker(fight(3), fight(60), defaultTuning)).not.toBeNull()
+  })
+
+  it("blink lets a lamp pass that a turn carries over the frame's edge, entering or leaving", () => {
+    const turn = [0, 14, 28] as const
+    // The frame's edge is 45 degrees off its middle: this lamp is in view only at the middle yaw
+    // and one beside it.
+    for (const [lamp, yaws] of [
+      [57, turn],
+      [57, turn.toReversed()],
+    ] as const) {
+      const [a = 0, b = 0, c = 0] = yaws
+      const frames = [night(a, [lamp]), night(b, [lamp]), night(c, [lamp])] as const
+      expect(blinkOf(frames)?.kind).toBe('blink')
+      expect(blinkOf(frames, { yaws: [a, b, c] })).toBeNull()
+    }
+  })
+
+  it('blink judges nothing that neither frame beside it sees', () => {
+    const frames = [night(0, []), night(180, [180]), night(360, [])] as const
+    expect(blinkOf(frames)?.kind).toBe('blink')
+    expect(blinkOf(frames, { yaws: [0, 180, 360] })).toBeNull()
+  })
+
+  it('blink flags a lamp that lights for one frame while the camera turns', () => {
+    const frames = [night(0, []), night(14, [20]), night(28, [])] as const
+    expect(blinkOf(frames, { yaws: [0, 14, 28] })?.kind).toBe('blink')
+  })
+
+  it('blink lets a near pole pass that the lens sweeps by, and flags the same pole far off', () => {
+    const beach = scene(0)
+    const shown = plane((x, y) => (pole(x) ? 30 : valueOf(beach, x, y)))
+    const frames = [beach, shown, beach] as const
+    const near = Uint8Array.from(shown.values, (_, pixel) => (pole(pixel % size.width) ? 255 : 0))
+    expect(blinkOf(frames)?.kind).toBe('blink')
+    expect(blinkOf(frames, { near })).toBeNull()
   })
 
   it('still flags change while the camera holds, and not an unchanged frame', () => {

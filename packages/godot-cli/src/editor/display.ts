@@ -1,11 +1,9 @@
 // A worktree's editor runs beside the main checkout's and other worktrees' editors, so it must
 // neither open a window on the human's screen nor take another editor's ports. It opens on a
-// private Xvfb display of its own (the `editor-display` process), drawn with software Vulkan or, when
-// asked, the GPU, and
-// binds its debugger, debug adapter and language server to ports no other editor holds
-// (ports.ts). The MCP
-// bridge needs nothing of the kind: the toolkit's plugin scans for a free port and registers it
-// under the checkout's own path, which is how the server finds it.
+// private Xvfb display of its own (the `editor-display` process), drawn with software Vulkan or,
+// when asked, the GPU, and binds its debugger, debug adapter and language server to ports no other
+// editor holds (ports.ts). The MCP bridge needs nothing of the kind: the toolkit's plugin scans for
+// a free port and registers it under the checkout's own path, which is how the server finds it.
 import { readFileSync } from 'node:fs'
 
 import { alive, waitForLog } from '@benfeather-skills/engine-runtime'
@@ -26,8 +24,8 @@ export const displayProcess = 'editor-display'
 export const headlessArgument = '--headless'
 
 /**
- * Where an editor opens: `headless`, with no window; `gpu`, a worktree's, off the screen but drawn on
- * the GPU; or on the display these variables name.
+ * Where an editor opens: `headless`, with no window; `gpu`, a worktree's, off the screen but drawn
+ * on the GPU; or on the display these variables name.
  */
 export type EditorDisplay = 'headless' | 'gpu' | Readonly<Record<string, string>>
 
@@ -134,8 +132,8 @@ export async function editorEnvironment(
 }
 
 /**
- * How a worktree's editor draws: its Godot arguments, and the display it reports. On macOS one drawn
- * on the GPU runs in Godot's embedded mode, which opens no window.
+ * How a worktree's editor draws: its Godot arguments, and the display it reports. On macOS one
+ * drawn on the GPU runs in Godot's embedded mode, which opens no window.
  * @param ctx - The operation's context.
  * @param display - The display.
  * @param env - The environment it opens with.

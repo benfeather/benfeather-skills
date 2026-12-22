@@ -131,7 +131,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   }
   if (first === 'selftest') {
     const { ownMachine, selftest } = await import('./selftest/selftest.ts')
-    process.exitCode = selftest(flags.args.slice(1), flags.json, ownMachine())
+    process.exitCode = await selftest(flags.args.slice(1), flags.json, ownMachine())
     return
   }
   await loadOperations()
