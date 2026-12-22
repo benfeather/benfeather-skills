@@ -93,6 +93,11 @@ const mistakes = [
   ['job', 'start', 'engine run', '--', '--no-such-flag'],
 ]
 
+it('a word short of its group is told the operations that end in it, though none is loaded', async () => {
+  const { printed } = await answered(['shot'])
+  expect(printed).toContain('Did you mean: scene shot?')
+})
+
 it.each(mistakes.map((argv) => [argv]))('%j is refused and starts no Godot', async (argv) => {
   const { code, printed, started } = await answered(argv)
   expect({ refused: code !== 0, started }).toEqual({ refused: true, started: false })

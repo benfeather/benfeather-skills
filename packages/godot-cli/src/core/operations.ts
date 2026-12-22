@@ -12,7 +12,7 @@ import { z } from 'zod'
 import { claimFor, type HeldLease } from './checkout-lease.ts'
 import { assertRoom, withMemoryNote, type RoomNeeds } from './engine-limits.ts'
 import { startJob, type Job } from './jobs.ts'
-import { resolveCall, withNameHint } from './operation-names.ts'
+import { resolveCall } from './operation-names.ts'
 import { operationWorkspace } from './operation-workspace.ts'
 import { runOperation } from './run-operation.ts'
 import { stagedExtensionScope } from './staged-extension-scope.ts'
@@ -173,18 +173,6 @@ export function define<S extends z.ZodRawShape, R>(options: Definition<S, R>): v
     ...(text ? { text: (data: unknown) => text(data as R) } : {}),
   })
 }
-
-/**
- * `error` with a hint naming the other operations whose names end in the same word as `name`, when
- * it is an argument or unknown-operation error: `godot-cli sweep` meant for a project's `animation
- * sweep`. Call it only where the caller's name isn't the operation's own (an unknown name), so a
- * bad value under the right name doesn't read as a wrong name.
- * @param error - The error.
- * @param name - The name.
- * @returns What it gives.
- */
-export const withOperationHint = (error: unknown, name: string): unknown =>
-  withNameHint(error, name, operations.keys())
 
 /**
  * The operation `name` names and its parsed input, or why there is none.

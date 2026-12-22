@@ -16,7 +16,7 @@ import { loadExtensions } from './core/extensions.ts'
 import { present } from './core/narrow.ts'
 import { execute, type Operation } from './core/operations.ts'
 import { resultOutput } from './core/result-output.ts'
-import { loadNamedOperation, loadOperations, refuseTakenNames } from './registry.ts'
+import { builtInNames, loadNamedOperations, refuseTakenNames } from './registry.ts'
 
 /** The command line's global flags, and the arguments left once they are taken out. */
 export interface Globals {
@@ -122,19 +122,19 @@ async function dispatch({ args, json, quiet }: Globals, ws?: Workspace): Promise
     await serve(args[2])
     return
   }
-  await runCommandLine(args, async (op, rest, usage) => {
+  const run = async (op: Operation, rest: readonly string[], usage: () => string) => {
     await runOperation(op, rest, usage, { json, quiet, ws })
-  })
+  }
+  await runCommandLine(args, run, builtInNames)
 }
 
 /**
- * Loads the operation the command line names, or every one when it names none of the tool's own (a
- * project's, a group, help), and the project's extensions.
+ * Loads the operations the command line names (loadNamedOperations) and the project's extensions.
  * @param args - The command line's words.
  * @returns The checkout the extensions came from; none for verify, whose gate picks its tree.
  */
 async function loadFor(args: readonly string[]): Promise<Workspace | undefined> {
-  if (!(await loadNamedOperation(args))) await loadOperations()
+  await loadNamedOperations(args)
   // Verify has a built-in schema and execute selects the tree its extensions come from.
   if (args[0] === 'verify') return undefined
   const ws = workspace()

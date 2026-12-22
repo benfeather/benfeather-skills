@@ -1,39 +1,46 @@
 // The table that lets a command load its own operation alone.
 import { expect, it, vi } from 'vitest'
 
-import { operations } from '../src/core/operations.ts'
-import { builtInNames, loadNamedOperation, loadOperations } from '../src/registry.ts'
+import { builtInNames } from '../src/registry.ts'
 
-it('words that name no built-in operation, or one that reads the others, load none', async () => {
-  const lines = [[], ['help'], ['scene'], ['scene', 'nope'], ['verify'], ['job', 'start']]
-  const loaded = await Promise.all(lines.map((words) => loadNamedOperation(words)))
-  expect(new Set(loaded)).toEqual(new Set([false]))
-  expect(operations.size).toBe(0)
+/**
+ * What a command line's words load, from an empty registry.
+ * @param words - The words.
+ * @returns The names of the operations loaded.
+ */
+async function loadedBy(...words: readonly string[]): Promise<readonly string[]> {
+  vi.resetModules()
+  const registry = await import('../src/registry.ts')
+  await registry.loadNamedOperations(words)
+  const { operations } = await import('../src/core/operations.ts')
+  return [...operations.keys()]
+}
+
+it('a command loads the operation it names, those named under it, and few others', async () => {
+  const format = await loadedBy('format', 'a.gd')
+  expect(format).toEqual(expect.arrayContaining(['format', 'format comments']))
+  expect(format).not.toContain('scene shot')
+  expect(await loadedBy('format', 'comments', 'a.gd')).toContain('format comments')
 })
 
-it('a command loads the operation it names, and those named under it', async () => {
-  expect(await loadNamedOperation(['format', 'a.gd'])).toBe(true)
-  expect(operations.has('format')).toBe(true)
-  expect(operations.has('format comments')).toBe(true)
-  expect(operations.has('scene shot')).toBe(false)
+it('a group loads its operations, and an unknown word none', async () => {
+  const group = await loadedBy('scene', 'nope')
+  const own = builtInNames.filter((name) => name.startsWith('scene '))
+  expect(group).toEqual(expect.arrayContaining(own))
+  expect(group).not.toContain('worktree add')
+  expect(await loadedBy('animation', 'sweep')).toEqual([])
 })
 
-it('the table names exactly the operations the modules define', async () => {
-  await loadOperations()
-  expect([...operations.keys()].toSorted()).toEqual([...builtInNames].toSorted())
+it('help, and an operation that reads the others, load every one', async () => {
+  for (const words of [[], ['help'], ['--help'], ['verify'], ['job', 'start', 'test']])
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each load empties the registry first
+    expect((await loadedBy(...words)).toSorted()).toEqual([...builtInNames].toSorted())
 })
 
 it("each module's own load defines the operations the table gives it", async () => {
   const missing: string[] = []
-  for (const name of builtInNames) {
-    vi.resetModules()
-    // oxlint-disable-next-line eslint/no-await-in-loop -- each load starts from an empty registry
-    const fresh = await import('../src/registry.ts')
+  for (const name of builtInNames)
     // oxlint-disable-next-line eslint/no-await-in-loop -- as above
-    if (!(await fresh.loadNamedOperation(name.split(' ')))) continue
-    // oxlint-disable-next-line eslint/no-await-in-loop -- as above
-    const registry = await import('../src/core/operations.ts')
-    if (!registry.operations.has(name)) missing.push(name)
-  }
+    if (!(await loadedBy(...name.split(' '))).includes(name)) missing.push(name)
   expect(missing).toEqual([])
 })

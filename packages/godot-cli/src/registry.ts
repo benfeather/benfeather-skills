@@ -65,37 +65,11 @@ const modules: readonly OperationModule[] = [
 /** Every built-in operation's name, in the order help lists them. */
 export const builtInNames: readonly string[] = modules.flatMap(({ names }) => names)
 
+/** The words that ask for help, which lists every operation. */
+const listsAll: ReadonlySet<string> = new Set(['help', '--help'])
+
 /** The operations that run or read any other, so need every one loaded. */
 const readsRegistry: ReadonlySet<string> = new Set(['job start', 'verify'])
-
-/**
- * The built-in operation `words` begin with, by its longest name: `format comments` before
- * `format`.
- * @param words - A command line's words, or an operation's name split into its own.
- * @returns The operation's name, or undefined when they begin with none.
- */
-function namedBuiltIn(words: readonly string[]): string | undefined {
-  return [2, 1]
-    .map((length) => words.slice(0, length).join(' '))
-    .find((name) => builtInNames.includes(name))
-}
-
-/**
- * Loads the built-in operation `words` begin with, and those named under it (`format comments`
- * under `format`), into the registry. Loads nothing when they name none, or one that needs them
- * all.
- * @param words - The command line's words.
- * @returns Whether the operation `words` name is ready to run.
- */
-export async function loadNamedOperation(words: readonly string[]): Promise<boolean> {
-  const name = namedBuiltIn(words)
-  if (name === undefined || readsRegistry.has(name)) return false
-  const wanted = modules.filter(({ names }) =>
-    names.some((other) => other === name || other.startsWith(`${name} `)),
-  )
-  await Promise.all(wanted.map(({ load }) => load()))
-  return true
-}
 
 /**
  * Loads every built-in operation into the registry; once they are loaded, it loads nothing more.
@@ -103,6 +77,32 @@ export async function loadNamedOperation(words: readonly string[]): Promise<bool
  */
 export async function loadOperations(): Promise<void> {
   await Promise.all(modules.map(({ load }) => load()))
+}
+
+/**
+ * The modules of the operation `name` and those named under it, or of the group `name`.
+ * @param name - An operation's name, or its first word.
+ * @returns The modules; none when nothing has that name.
+ */
+const under = (name: string): OperationModule[] =>
+  modules.filter(({ names }) =>
+    names.some((other) => other === name || other.startsWith(`${name} `)),
+  )
+
+/**
+ * Loads what a command line's words name: an operation and those named under it (`format comments`
+ * under `format`), or a group's (`scene`). Loads every one for help, which lists them, and for an
+ * operation that reads the others; none for a first word of no built-in, a project's or a mistake.
+ * @param words - The command line's words.
+ * @returns Once they are defined.
+ */
+export async function loadNamedOperations(words: readonly string[]): Promise<void> {
+  const [first = 'help'] = words
+  const two = words.slice(0, 2).join(' ')
+  if (listsAll.has(first) || readsRegistry.has(first) || readsRegistry.has(two))
+    return loadOperations()
+  const named = under(two)
+  await Promise.all((named.length > 0 ? named : under(first)).map(({ load }) => load()))
 }
 
 /**
