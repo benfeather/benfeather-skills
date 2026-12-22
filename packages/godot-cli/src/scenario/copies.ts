@@ -20,7 +20,7 @@ export interface ScenarioWork {
   readonly godotArgs: readonly string[]
   readonly network: NetworkView
   readonly executable: string
-  readonly engineVersion?: string
+  readonly engineVersion?: string | undefined
   /** The logged errors that fail no copy (engine.knownErrors). */
   readonly knownErrors: ProjectConfig['engine']['knownErrors']
   readonly project: string

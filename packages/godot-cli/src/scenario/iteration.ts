@@ -85,7 +85,7 @@ function scenarioWork(ctx: Context, input: ScenarioInput, turn: ScenarioTurn): S
     network,
     godotArgs: input.godotArgs,
     executable: config(ctx.ws).engine.executable,
-    ...(turn.engineVersion === undefined ? {} : { engineVersion: turn.engineVersion }),
+    engineVersion: turn.engineVersion,
     knownErrors: config(ctx.ws).engine.knownErrors,
     project,
     recipe: plan.recipe,
