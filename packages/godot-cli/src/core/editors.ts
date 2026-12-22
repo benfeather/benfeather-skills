@@ -144,15 +144,27 @@ export const editorPids = (ws: Workspace, windowed = false): number[] =>
 const registryKey = (root: string): string =>
   process.platform === 'darwin' ? root.toLowerCase() : root
 
-const registryEntry = z.object({ _key: z.string(), pid: z.number(), port: z.number() })
+const registryEntry = z.object({
+  _key: z.string(),
+  pid: z.number(),
+  port: z.number(),
+  // A toolkit that publishes none has no session to open; its editor still counts.
+  token_path: z.string().default(''),
+})
+
+/** How to reach a live editor's MCP bridge: its port, and the file its session token is in. */
+export interface EditorBridge {
+  readonly pid: number
+  readonly port: number
+  readonly tokenPath: string
+}
 
 /**
- * The checkout's editors the godot-mcp-toolkit registry lists, live, with their bridge ports.
+ * The bridges of the checkout's editors that the godot-mcp-toolkit registry lists, live.
  * @param ws - The checkout.
- * @returns The checkout's editors the godot-mcp-toolkit registry lists, live, with their bridge
- *   ports.
+ * @returns The bridges.
  */
-export function registryEditors(ws: Workspace): { pid: number; port: number }[] {
+export function registryBridges(ws: Workspace): EditorBridge[] {
   const dir = join(godotDataRoot(ownEnv()), 'godot-mcp-toolkit/entries')
   if (!existsSync(dir)) return []
   return readdirSync(dir).flatMap((name) => {
@@ -161,9 +173,18 @@ export function registryEditors(ws: Workspace): { pid: number; port: number }[] 
       // oxlint-disable-next-line eslint/no-underscore-dangle -- the toolkit registry's own field name
       if (entry._key !== registryKey(ws.root) || entry.port <= 0) return []
       process.kill(entry.pid, 0)
-      return [{ pid: entry.pid, port: entry.port }]
+      return [{ pid: entry.pid, port: entry.port, tokenPath: entry.token_path }]
     } catch {
       return []
     }
   })
 }
+
+/**
+ * The checkout's editors the godot-mcp-toolkit registry lists, live, with their bridge ports.
+ * @param ws - The checkout.
+ * @returns The checkout's editors the godot-mcp-toolkit registry lists, live, with their bridge
+ *   ports.
+ */
+export const registryEditors = (ws: Workspace): { pid: number; port: number }[] =>
+  registryBridges(ws).map(({ pid, port }) => ({ pid, port }))
