@@ -8,7 +8,7 @@ import { afterEach, describe, expect, vi } from 'vitest'
 
 import { holdAdmission, slotsEngine, type Held } from '../support/admissions.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { inIsolation, poll, useFixtures } from '../support/fixtures.ts'
+import { inIsolation, until, useFixtures } from '../support/fixtures.ts'
 import { execute } from '../support/in-process.ts'
 
 const fixture = useFixtures()
@@ -134,7 +134,7 @@ describe.each(queues)('queued for $queue', ({ notice, hold }) => {
     const said = vi.spyOn(console, 'error').mockImplementation(() => {})
     const other = await hold(f)
     const running = execute(command, input, f.ws.root)
-    await poll(() => said.mock.calls.some(([line]) => notice.test(String(line))), 20_000)
+    await until(() => said.mock.calls.some(([line]) => notice.test(String(line))))
     return { running, other }
   }
 
