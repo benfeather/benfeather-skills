@@ -59,6 +59,13 @@ it('a group prints its usage, and its help line names its subcommands', async ()
   expect(defined(groups['check']).meta.description).toContain('links, names')
 })
 
+it('no command prints the usage of the whole program, naming its groups', async () => {
+  const { calls, printed } = await route([])
+  expect(calls).toEqual([])
+  const [, usage] = printed.split('USAGE godot-cli ')
+  expect(defined(usage).split('COMMANDS')[0]).toMatch(/\bscene\b/u)
+})
+
 it("an operation's flags describe its fields; job start's input flag describes its file", () => {
   const tree = commandTree()
   const job = defined(
