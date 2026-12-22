@@ -1,7 +1,7 @@
+import { freshLoad } from '@benfeather-skills/vitest-setup/fresh-load'
 import { beforeEach, expect, it, vi } from 'vitest'
 
 import type { GpuCard } from '../src/gpu-card.ts'
-import { freshLoad } from './fresh-load.ts'
 
 // nvidia-smi is the boundary: the card this machine reports.
 const card = vi.hoisted(() => ({ reported: { memoryBytes: undefined } as GpuCard }))

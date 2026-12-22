@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/config.ts",
+    "./fresh-load": "./src/fresh-load.ts",
     "./waits": "./src/waits.ts"
   },
   "scripts": {

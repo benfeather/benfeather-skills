@@ -3,11 +3,11 @@ import { spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
 
 import { waitLimitMs } from '@benfeather-skills/vitest-setup/waits'
+import { freshLoad } from '@benfeather-skills/vitest-setup/fresh-load'
 import { expect, it, vi } from 'vitest'
 
 import { alive } from '../src/process-identity.ts'
 import { libSystem, macProcesses, macZombie, type LibSystem } from '../src/mac-processes.ts'
-import { freshLoad } from './fresh-load.ts'
 import { onPlatform } from './platform.ts'
 
 /**

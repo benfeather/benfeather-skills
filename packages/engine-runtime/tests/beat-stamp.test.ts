@@ -2,11 +2,11 @@ import type * as Fs from 'node:fs'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { freshLoad } from '@benfeather-skills/vitest-setup/fresh-load'
 import { expect, it, vi } from 'vitest'
 
 import { bootIdAt, parseStamp } from '../src/beat-stamp.ts'
 import { checkout } from './fixtures.ts'
-import { freshLoad } from './fresh-load.ts'
 
 it("reads the kernel's boot id, and none from a file that is missing or empty", () => {
   const { ws, close } = checkout()

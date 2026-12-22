@@ -1,7 +1,7 @@
+import { freshLoad } from '@benfeather-skills/vitest-setup/fresh-load'
 import { expect, it, vi } from 'vitest'
 
 import { libcClock } from '../src/libc.ts'
-import { freshLoad } from './fresh-load.ts'
 import { onPlatform } from './platform.ts'
 
 // This OS's libc, and its CLOCK_MONOTONIC's id.

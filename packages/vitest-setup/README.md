@@ -11,6 +11,8 @@ A child killed by a signal writes nothing, so code that only such a child runs s
 
 `tests/coverage-run.test.ts` runs the whole of it on `tests/fixtures/demo`, a package whose suite reaches 100% only through a child process's coverage. The preload and the provider's two files are left out of this package's own coverage: Bun loads a preload before any plugin, and Vitest loads a provider through its own module runner.
 
+Bun also drops the coverage of a module it has collected, so a test that needs a module loaded anew loads it with `freshLoad` (`@benfeather-skills/vitest-setup/fresh-load`), which keeps each load for the run. Lint refuses `vi.resetModules` anywhere else.
+
 ## Waits
 
 The gate gives the same result on a loaded machine as on a quiet one, so no test's verdict hangs on how fast it ran. `src/waits.ts` (`@benfeather-skills/vitest-setup/waits`) owns the limits, for every suite:

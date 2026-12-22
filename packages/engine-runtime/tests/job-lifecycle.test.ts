@@ -1,13 +1,13 @@
 import { mkdirSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { freshLoad } from '@benfeather-skills/vitest-setup/fresh-load'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { Job, readJson, type JobRecord } from '../src/index.ts'
 import { ShutdownError } from '../src/job-cancellation.ts'
 import { runningJob } from '../src/jobs.ts'
 import { checkout } from './fixtures.ts'
-import { freshLoad } from './fresh-load.ts'
 
 const closing: (() => void)[] = []
 afterEach(() => {
