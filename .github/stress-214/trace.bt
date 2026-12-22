@@ -1,0 +1,19 @@
+// Temporary (#214): who binds, unlinks and connects to X's sockets, and who signals an X server.
+#include <linux/sched.h>
+#include <linux/nsproxy.h>
+#include <net/net_namespace.h>
+tracepoint:syscalls:sys_enter_unlink /strncmp(str(args->pathname), "/tmp/.X", 7) == 0/ {
+  printf("%llu %s[%d] net=%u unlink %s\n", nsecs/1000, comm, pid, curtask->nsproxy->net_ns->ns.inum, str(args->pathname)); }
+tracepoint:syscalls:sys_enter_unlinkat /strncmp(str(args->pathname), "/tmp/.X", 7) == 0/ {
+  printf("%llu %s[%d] net=%u unlinkat %s\n", nsecs/1000, comm, pid, curtask->nsproxy->net_ns->ns.inum, str(args->pathname)); }
+tracepoint:syscalls:sys_enter_bind /strncmp(str(args->umyaddr + 2), "/tmp/.X", 7) == 0 || strncmp(str(args->umyaddr + 3), "/tmp/.X", 7) == 0/ {
+  @b[tid] = 1;
+  printf("%llu %s[%d] net=%u bind %s|@%s\n", nsecs/1000, comm, pid, curtask->nsproxy->net_ns->ns.inum, str(args->umyaddr + 2), str(args->umyaddr + 3)); }
+tracepoint:syscalls:sys_exit_bind /@b[tid]/ { delete(@b[tid]); printf("%llu %s[%d] bind = %d\n", nsecs/1000, comm, pid, args->ret); }
+tracepoint:syscalls:sys_enter_connect /strncmp(str(args->uservaddr + 2), "/tmp/.X", 7) == 0 || strncmp(str(args->uservaddr + 3), "/tmp/.X", 7) == 0/ {
+  @c[tid] = 1;
+  printf("%llu %s[%d] net=%u connect %s|@%s\n", nsecs/1000, comm, pid, curtask->nsproxy->net_ns->ns.inum, str(args->uservaddr + 2), str(args->uservaddr + 3)); }
+tracepoint:syscalls:sys_exit_connect /@c[tid]/ { delete(@c[tid]); printf("%llu %s[%d] connect = %d\n", nsecs/1000, comm, pid, args->ret); }
+tracepoint:signal:signal_generate /args->comm == "Xvfb" || args->comm == "sway"/ {
+  printf("%llu %s[%d] signal %d to %s[%d]\n", nsecs/1000, comm, pid, args->sig, args->comm, args->pid); }
+tracepoint:sched:sched_process_exit /(comm == "Xvfb" || comm == "sway") && pid == tid/ { printf("%llu %s[%d] exit\n", nsecs/1000, comm, pid); }
