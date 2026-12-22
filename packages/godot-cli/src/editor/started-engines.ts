@@ -21,6 +21,8 @@ export type StartedEngine = Readonly<{ process: ManagedProcess; env: AdmittedCom
 export type StartedRun = Readonly<{
   operation: ProcessName
   copies: number
+  /** `gpu` for one that draws on the GPU, holding a slot of its lease too. */
+  render?: ManagedProcess['render']
   env: Readonly<Record<string, string | undefined>>
   command: Omit<CommandOptions, 'env'>
 }>
@@ -39,9 +41,10 @@ export function admitStarted<T extends StartedProcess>(
   run: StartedRun,
   launch: (start: (command: readonly string[]) => StartedEngine) => Promise<T>,
 ): Promise<T> {
-  const { operation, env } = run
+  const { operation, env, render } = run
   const admission = {
     operation,
+    render,
     engines: engineClaims(ctx.ws, run.copies, { claim: 'drawn' }),
     holder: 'started',
     inside: engineCaller({ ...ctx, env }),
@@ -50,7 +53,7 @@ export function admitStarted<T extends StartedProcess>(
     launch((command) => {
       const admitted = admittedCommand(held, command, { ...run.command, env })
       return {
-        process: startProcess(ctx, operation, admitted.command, admitted.env),
+        process: startProcess(ctx, operation, admitted.command, { env: admitted.env, render }),
         env: admitted.env,
       }
     }),

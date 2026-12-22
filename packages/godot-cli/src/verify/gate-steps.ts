@@ -10,7 +10,7 @@ import { checkedFiles, skipsEngine } from './staged.ts'
 import type { StepRunner, stepRunner } from './steps.ts'
 
 /**
- * Runs the gate's steps in the context's checkout, keeping each result in the runner: format, then
+ * Runs the gate's steps in the context's checkout, keeping each result in the runner: format, with
  * lint and the policies, the project's steps and the engine's at once, then the scenarios named.
  * @param ctx - The operation's context.
  * @param runner - The runner.
@@ -25,10 +25,12 @@ export async function gateSteps(
   const noGodot = skipsEngine(ctx.ws, input)
   const gd = projectScripts(selectFiles(ctx.ws, input))
   const checked = checkedFiles(ctx.ws, input)
-  await step('format', () => formatPaths(ctx, checked, true))
-  // Lint, the policies and the project's steps read files Godot never
+  // The format check, lint, the policies and the project's steps read files Godot never
   // writes, so they run while Godot imports, type-checks and loads; the report lists them first.
   await together([
+    async (branch) => {
+      await branch('format', () => formatPaths(ctx, checked, true))
+    },
     (branch) => sourceSteps(ctx, branch, projectScripts(checked)),
     (branch) => projectSteps(ctx, branch, pickedSteps(ctx.ws, input)),
     ...(noGodot ? [] : [(branch: StepRunner) => engineSteps(ctx, branch, gd)]),

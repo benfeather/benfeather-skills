@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'
 import { Job } from '../../src/core/jobs.ts'
-import { refreshEditor } from '../../src/editor/editor.ts'
+import { refreshEditor } from '../../src/editor/refresh.ts'
 import { currentImportCache, refreshStaleImports } from '../../src/import/cache-refresh.ts'
 import { editorProject } from '../support/editor-project.ts'
 import { humanEditor, recordedCalls } from '../support/fakes.ts'

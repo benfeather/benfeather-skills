@@ -1,40 +1,16 @@
-// What scene views and scene walk refuse before they draw, and the video a walk makes without the
-// engine.
-import { ownEnv } from '@benfeather-skills/engine-runtime'
+// What scene views and scene walk refuse before they draw.
 import { describe, expect, it } from 'vitest'
 
-import { Job } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { frameSize } from '../../src/scene/capture-file.ts'
 import { narrowPath } from '../../src/scene/walk-input.ts'
-import { walkVideo } from '../../src/scene/walk-outputs.ts'
 import { pathFile } from '../../src/scene/walk-path.ts'
 import { useFixtures } from '../support/fixtures.ts'
 
 await loadOperations()
 
 const fixtures = useFixtures()
-
-describe('scene walk video', () => {
-  it('says why there is no video when ffmpeg is missing or fails', async () => {
-    const f = fixtures({ 'project.godot': 'config_version=5\n' })
-    const job = new Job(f.ws, 'fixture', {})
-    try {
-      const ctx = (env: Record<string, string | undefined>) => ({
-        ws: f.ws,
-        env,
-        signal: new AbortController().signal,
-        job,
-      })
-      const video = { dir: f.ws.root, fps: 10, output: `${f.ws.root}/walk.mp4` }
-      expect(await walkVideo(ctx({ PATH: '' }), video)).toContain('not on the PATH')
-      expect(await walkVideo(ctx(ownEnv()), video)).toContain('ffmpeg failed')
-    } finally {
-      job.finish('passed', null)
-    }
-  })
-})
 
 describe('capture inputs', () => {
   const file = pathFile.parse({

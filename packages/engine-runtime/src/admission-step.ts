@@ -31,9 +31,9 @@ const playerVariable = 'ENGINE_RUNTIME_PLAYER'
 
 /**
  * The admission of `run` in `scope`: its job (from the caller's environment), how long it waits
- * without its queue moving (the caller's, else ENGINE_RUNTIME_SLOT_WAIT, else however long in a job and
- * 90 s outside one), whether it is the player's (playerVariable), and what stops it (the caller's
- * signal and the job's cancellation).
+ * without its queue moving (the caller's, else ENGINE_RUNTIME_SLOT_WAIT, else however long in a job
+ * and 90 s outside one), whether it is the player's (playerVariable), and what stops it (the run's own
+ * signal, the caller's and the job's cancellation).
  * @param ws - The checkout the run belongs to.
  * @param run - The run.
  * @param scope - Its caller, and what encloses it.
@@ -57,7 +57,7 @@ export function admissionStep(ws: Workspace, run: Run, scope: Scope): AdmissionS
       waitMs: slotWaitMs(caller.waitMs, caller.env, job),
       job,
       log: () => waitLog(job, jobDirectory),
-      signal: stopSignal({ signal: caller.signal }, jobDirectory),
+      signal: stopSignal([run.signal, caller.signal], jobDirectory),
     },
   }
 }

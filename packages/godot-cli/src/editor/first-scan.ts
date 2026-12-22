@@ -1,7 +1,7 @@
 // The wait for a new editor's first filesystem scan. Godot writes no file as that scan ends: its
 // filesystem_cache10 comes before the script documentation is rebuilt, and its filesystem_update4
 // only once a known file changes. So the editor is asked, through the toolkit's bridge.
-import { ToolError, alive } from '@benfeather-skills/engine-runtime'
+import { ToolError, alive, nextLook } from '@benfeather-skills/engine-runtime'
 
 import { registryBridges } from '../core/editors.ts'
 import type { Context } from '../core/operations.ts'
@@ -10,6 +10,9 @@ import type { ManagedProcess } from './processes.ts'
 
 /** How long one ask waits: a scan holds up the editor's main thread, and its bridge with it. */
 const askMs = 10_000
+
+/** The longest between two asks, each a session of its own on the editor's main thread. */
+const slowestMs = 100
 
 /**
  * Why the editor's scan isn't known to be over, or undefined once the editor says it is.
@@ -45,6 +48,7 @@ export async function awaitFirstScan(
   pid: number,
   deadline: number,
 ): Promise<void> {
+  using looks = nextLook({ slowestMs, signal: ctx.signal })
   for (;;) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
     const pending = await scanPending(ctx, pid)
@@ -61,6 +65,6 @@ export async function awaitFirstScan(
         { log: launcher.log },
       )
     // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-    await Bun.sleep(250)
+    await looks.again(deadline - Date.now())
   }
 }

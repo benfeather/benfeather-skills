@@ -84,6 +84,18 @@ func apply_view(view: Dictionary) -> void:
 		await _hook.call(&"apply_view", view, camera)
 
 
+## Shows the run's window, as it is at the start, or stops showing it. A shown window holds frames to
+## its display's rate (120 a second on macOS), which gives work the scene does in real time, such as
+## streaming, time to land. Frames that wait for no such work draw faster unshown.
+func present(is_shown: bool) -> void:
+	var root := _tree.root
+	RenderingServer.viewport_attach_to_screen(
+		root.get_viewport_rid(),
+		Rect2(Vector2.ZERO, root.size) if is_shown else Rect2(),
+		DisplayServer.MAIN_WINDOW_ID if is_shown else DisplayServer.INVALID_WINDOW_ID
+	)
+
+
 ## Whether the scene is still there; sets `error` when it freed itself.
 func alive() -> bool:
 	if is_instance_valid(scene):

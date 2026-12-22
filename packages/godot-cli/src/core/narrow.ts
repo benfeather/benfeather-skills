@@ -21,4 +21,5 @@ export function present<T>(value: T | null | undefined, what: string): T {
  * @returns The entry.
  */
 export const valueAt = <T>(list: ArrayLike<T>, index: number): T =>
-  present(list[index], `entry ${index}`)
+  // Read for every pixel of a picture, so the message is built only for a failure.
+  list[index] ?? present(list[index], `entry ${index}`)

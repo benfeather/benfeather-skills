@@ -1,7 +1,8 @@
-import { requireSuccess, run } from '@benfeather-skills/engine-runtime'
+import { requireSuccess } from '@benfeather-skills/engine-runtime'
 
 import { config } from '../core/config.ts'
 import { type Context, jobOf } from '../core/operations.ts'
+import { checkInParts } from '../format/check-in-parts.ts'
 import { policySteps } from './policies.ts'
 import type { StepRunner } from './steps.ts'
 
@@ -14,12 +15,7 @@ export async function lintScripts(ctx: Context, gd: readonly string[]): Promise<
   const profile = config(ctx.ws)
   if (gd.length > 0)
     requireSuccess(
-      await run([...profile.format.lint, ...gd], {
-        cwd: ctx.ws.root,
-        env: ctx.env,
-        signal: ctx.signal,
-        log: jobOf(ctx).log('gdscript_lint'),
-      }),
+      await checkInParts(ctx, profile.format.lint, gd, jobOf(ctx).log('gdscript_lint')),
     )
 }
 

@@ -3,7 +3,7 @@
 // directories.
 
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 
 import {
   enclosingAdmission,
@@ -11,8 +11,10 @@ import {
   holderGone,
   holdRecord,
   isStale,
+  leaving,
   localMachine,
   newOwner,
+  nextLook,
   ownerOf,
   readOwner,
   reapRecord,
@@ -323,6 +325,9 @@ function takeTurn(
   return take()
 }
 
+/** How seldom a waiter looks at the lease when it is never let go: its holder may have died. */
+const slowestMs = 100
+
 /**
  * Takes the lease for `owner` once the ticket is first in line and the lease is free, within waitMs
  * (Infinity for a job queued to wait its turn).
@@ -345,6 +350,12 @@ async function waitInLine(
   const { command } = owner
   const deadline = Date.now() + waitMs
   let announced: string | undefined
+  // Its line needs no watch: the lease let go is what a waiter goes on at, and only the first may.
+  using looks = nextLook({
+    slowestMs,
+    watched: [leaving(dirname(directory), basename(directory))],
+    signal,
+  })
   for (;;) {
     signal?.throwIfAborted()
     if (takeTurn(directory, owner, ticket, onLost)) return
@@ -353,8 +364,6 @@ async function waitInLine(
     if (waitMs > 5000 && current && announced !== current.token)
       announced = announce(command, deadline, { owner: current, directory, meanwhile })
     // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-    await new Promise<void>((wake) => {
-      setTimeout(wake, 50)
-    })
+    await looks.again(deadline - Date.now())
   }
 }

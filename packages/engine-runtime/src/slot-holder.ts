@@ -42,6 +42,8 @@ export interface SlotHolder {
    * unsized): a record that took all of it holds the whole pool, whatever size another judges by.
    */
   readonly of?: number
+  /** Held by a process open until somebody closes it, which nothing queues behind (the GPU). */
+  readonly lasting?: true
 }
 
 /**

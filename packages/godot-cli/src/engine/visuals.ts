@@ -5,6 +5,7 @@ import { ToolError, run, requireSuccess } from '@benfeather-skills/engine-runtim
 import { z } from 'zod'
 
 import { define, jobOf, type Context } from '../core/operations.ts'
+import { sideBySide } from '../core/side-by-side.ts'
 import { sheetFont } from '../image/sheet-font.ts'
 import { sheetImages, type SheetImage } from '../image/sheet-images.ts'
 import { outputPath, overwriteField } from '../output/output-path.ts'
@@ -226,14 +227,12 @@ export async function contactSheet(
   const job = jobOf(ctx)
   const tiles = join(job.directory, 'tiles')
   mkdirSync(tiles, { recursive: true })
-  const paths: string[] = []
   const font = await sheetFont(ctx)
-  for (const [index, image] of images.entries()) {
+  const paths = await sideBySide(images, async (image, index) => {
     const target = join(tiles, `${String(index).padStart(4, '0')}.png`)
-    // oxlint-disable-next-line eslint/no-await-in-loop -- one image process at a time
     await writeTile(ctx, input, image, { target, font })
-    paths.push(target)
-  }
+    return target
+  })
   const options = { cwd: ctx.ws.root, env: ctx.env, signal: ctx.signal }
   const [only] = paths
   if (paths.length === 1 && only !== undefined) copyFileSync(only, output)

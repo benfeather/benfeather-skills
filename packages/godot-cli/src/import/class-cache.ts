@@ -8,7 +8,8 @@ import { firstParty } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
 
 /** Where Godot keeps the global `class_name` registry it builds on import. */
-const classCachePath = '.godot/global_script_class_cache.cfg'
+/** Where Godot keeps a project's class cache, from its root. */
+export const classCachePath = '.godot/global_script_class_cache.cfg'
 
 export interface ClassDrift {
   /** Declared in a script but absent from the cache, or cached under another path. */

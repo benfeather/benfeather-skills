@@ -12,7 +12,11 @@ const childTimeoutMs = 900_000
 export interface Checker {
   readonly root: string
   readonly record: (status: Status, name: string, detail?: string) => void
-  readonly expect: <D>(name: string, args: readonly string[], want: Expectation<D>) => Result | null
+  readonly expect: <D>(
+    name: string,
+    args: readonly string[],
+    want: Expectation<D>,
+  ) => Promise<Result | null>
 }
 
 export type Status = 'PASS' | 'FAIL' | 'SKIP'
@@ -34,7 +38,7 @@ export interface Output {
 }
 
 /** Runs godot-cli ARGS in the fixture at `root`. */
-export type Run = (root: string, args: readonly string[]) => Output
+export type Run = (root: string, args: readonly string[]) => Promise<Output>
 
 /**
  * Runs this godot-cli in the fixture, in an environment of its own.
@@ -44,14 +48,17 @@ export type Run = (root: string, args: readonly string[]) => Output
  */
 export const cliRunner =
   (env: Readonly<NodeJS.ProcessEnv>): Run =>
-  (root, args) => {
-    const child = Bun.spawnSync([process.execPath, cli, ...args], {
+  async (root, args) => {
+    const child = Bun.spawn([process.execPath, cli, ...args], {
       cwd: root,
       env: { ...env, GODOT_CLI_SELF: undefined },
       stdin: 'ignore',
+      stdout: 'pipe',
+      stderr: 'pipe',
       timeout: childTimeoutMs,
     })
-    return { stdout: child.stdout.toString(), stderr: child.stderr.toString() }
+    const [stdout, stderr] = await Promise.all([child.stdout.text(), child.stderr.text()])
+    return { stdout, stderr }
   }
 
 /**
@@ -87,13 +94,27 @@ export class Tally implements Checker {
    * @param want - The want.
    * @returns The result, or none.
    */
-  expect<D>(name: string, args: readonly string[], want: Expectation<D>): Result | null {
-    const output = this.#run(this.root, ['--json', ...args])
+  async expect<D>(
+    name: string,
+    args: readonly string[],
+    want: Expectation<D>,
+  ): Promise<Result | null> {
+    const output = await this.#run(this.root, ['--json', ...args])
     const result = lastJson(output.stdout)
     const wrong = problems(result, want)
     this.record(wrong.length > 0 ? 'FAIL' : 'PASS', name, wrong.join('; '))
     if (wrong.length > 0) this.lines.push(...failure(args, result, output))
     return result
+  }
+
+  /**
+   * Adds another tally's checks after this one's.
+   * @param other - The tally.
+   */
+  add(other: Readonly<Tally>): void {
+    this.lines.push(...other.lines)
+    this.cases.push(...other.cases)
+    this.skipped += other.skipped
   }
 
   /**

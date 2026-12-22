@@ -22,7 +22,8 @@
           # packageManager); uv, ruff and basedpyright check blender-cli's Python, and gdtoolkit
           # godot-cli's GDScript. The rest are what the tests run, so none skips for want of a
           # program: ffmpeg and ImageMagick encode and draw, fontconfig finds a sheet's font, git-lfs
-          # fills a worktree, Python unzips the editor add-on, and Node runs the MCP server
+          # fills a worktree, Python unzips the editor add-on and runs blendkit's tests, and Node runs
+          # the MCP server
           everywhere = with pkgs; [
             basedpyright
             bun
@@ -33,7 +34,7 @@
             git-lfs
             imagemagick
             nodejs
-            python3
+            (python3.withPackages (ps: [ ps.numpy ]))
             ruff
             uv
           ];
@@ -60,7 +61,8 @@
               }
             else
               pkgs.godot_4_7;
-          # For running blender-cli by hand: the gate's tests use a stand-in Blender, so CI needn't fetch it
+          # For running blender-cli by hand: the gate's tests use a stand-in Blender, and only CI's
+          # selftests job fetches one on Linux
           macOnly = [ pkgs.blender ];
           # unshare and ip give each engine test a network of its own, Xvfb a display to record and
           # sway a Wayland one

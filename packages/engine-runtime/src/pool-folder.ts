@@ -5,6 +5,7 @@ import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { holdRecord } from './hold-record.ts'
+import { leaving, nextLook, type LookOptions, type NextLook } from './next-look.ts'
 import { reap } from './reap.ts'
 import type { SlotHolder } from './slot-holder.ts'
 import type { Pool } from './slot-pool.ts'
@@ -22,6 +23,8 @@ export type PoolFolder = Readonly<{
   write: (side: RecordSide, record: SlotHolder) => void
   /** Removes the record `token` from `side`, if it is there. */
   remove: (side: RecordSide, token: string) => void
+  /** The looks of a launch in the queue, which a record that leaves either side brings forward. */
+  looks: (options: Omit<LookOptions, 'watched'>) => NextLook
 }>
 
 /**
@@ -41,5 +44,12 @@ export function poolFolder(pool: Pick<Pool, 'directory' | 'unsized'>): PoolFolde
     remove: (side, token) => {
       rmSync(path(side, token), { force: true })
     },
+    looks: (options) =>
+      nextLook({
+        ...options,
+        watched: (['holders', 'waiting'] as const).map((side) =>
+          leaving(join(pool.directory, side)),
+        ),
+      }),
   }
 }

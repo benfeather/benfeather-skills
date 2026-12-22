@@ -1,5 +1,5 @@
 // The fixture project godot-cli's selftest builds: its files, GUT's tests and the broken scripts.
-import { cpSync, mkdirSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import { git } from '@benfeather-skills/engine-runtime'
@@ -143,4 +143,19 @@ export function build(root: string, gut: string | null, version: string): void {
   }
   git(root, ['add', '.'])
   git(root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Fixture'])
+}
+
+/**
+ * A worktree of the fixture with its import cache, for checks that run beside others: godot-cli
+ * runs most commands one at a time in a checkout.
+ * @param root - The fixture, imported and committed.
+ * @param name - The worktree's name.
+ * @returns The worktree's folder, in the fixture's ignored .tmp/.
+ */
+export function worktree(root: string, name: string): string {
+  const path = join(root, '.tmp', 'checks', name)
+  git(root, ['-c', 'core.hooksPath=/dev/null', 'worktree', 'add', '--quiet', '--detach', path])
+  const cache = join(root, '.godot')
+  if (existsSync(cache)) cpSync(cache, join(path, '.godot'), { recursive: true })
+  return path
 }

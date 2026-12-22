@@ -160,12 +160,19 @@ export interface EditorBridge {
 }
 
 /**
+ * The folder the godot-mcp-toolkit registry keeps an entry in for each open editor.
+ * @returns The folder, which the first editor to register makes.
+ */
+export const registryFolder = (): string =>
+  join(godotDataRoot(ownEnv()), 'godot-mcp-toolkit/entries')
+
+/**
  * The bridges of the checkout's editors that the godot-mcp-toolkit registry lists, live.
  * @param ws - The checkout.
  * @returns The bridges.
  */
 export function registryBridges(ws: Workspace): EditorBridge[] {
-  const dir = join(godotDataRoot(ownEnv()), 'godot-mcp-toolkit/entries')
+  const dir = registryFolder()
   if (!existsSync(dir)) return []
   return readdirSync(dir).flatMap((name) => {
     try {
