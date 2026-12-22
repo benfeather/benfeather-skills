@@ -1,7 +1,4 @@
 // Temporary (#214): who binds, unlinks and connects to X's sockets, and who signals an X server.
-#include <linux/sched.h>
-#include <linux/nsproxy.h>
-#include <net/net_namespace.h>
 tracepoint:syscalls:sys_enter_unlink /strncmp(str(args->pathname), "/tmp/.X", 7) == 0/ {
   printf("%llu %s[%d] net=%u unlink %s\n", nsecs/1000, comm, pid, curtask->nsproxy->net_ns->ns.inum, str(args->pathname)); }
 tracepoint:syscalls:sys_enter_unlinkat /strncmp(str(args->pathname), "/tmp/.X", 7) == 0/ {

@@ -25,7 +25,7 @@ jobs:
   suite:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8] } }
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6] } }
     defaults: { run: { shell: 'nix develop --command bash -euo pipefail {0}' } }
     env: { GODOT_CLI_ENGINE_TESTS: required }
     steps:
