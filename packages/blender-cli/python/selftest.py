@@ -14,8 +14,8 @@ surface through itself, a black or a transparent texture patch, a lopsided box u
 --symmetric) must fail exactly their gate and report a location near the break. Then bakes a high
 sphere onto a low one and checks the images aren't black, exports and re-imports a GLB (and a
 rig crouched by its action, which must measure at rest; a standing and a hung box under each
-pivot), checks a rigged GLB's asset leaves out its bones' custom shape, checks repair keeps a fold's and an open dish's winding and turns an inside-out copy, unfolds a
-decimated thin plate's folds and crossings to a clean audit (and refuses a tube through the
+pivot), checks a rigged GLB's asset leaves out its bones' custom shape, checks repair keeps a
+fold's and an open dish's winding and turns an inside-out copy, unfolds a decimated thin plate's folds and crossings to a clean audit (and refuses a tube through the
 body), normalizes an import, checks an
 unmeasured coplanar_overlaps reads SKIP, reduces a mesh both ways (decimating a shuffled copy in a
 second Blender to the same element order), remeshes past QuadriFlow's
