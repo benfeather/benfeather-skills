@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import './core/quick-schemas.ts'
 import { readFileSync } from 'node:fs'
 
 import {
@@ -6,6 +7,7 @@ import {
   type Result,
   runCancellation,
   ToolError,
+  type Workspace,
 } from '@benfeather-skills/engine-runtime'
 
 import { helpText, parseArguments, runCommandLine, schemaText } from './core/command.ts'
@@ -15,7 +17,7 @@ import { loadExtensions } from './core/extensions.ts'
 import { present } from './core/narrow.ts'
 import { execute, type Operation } from './core/operations.ts'
 import { resultOutput } from './core/result-output.ts'
-import { loadOperations } from './registry.ts'
+import { loadNamedOperation, loadOperations, refuseTakenNames } from './registry.ts'
 
 /** The command line's global flags, and the arguments left once they are taken out. */
 export interface Globals {
@@ -58,9 +60,15 @@ function projectPath(path: string | undefined): string {
  * @param result - The result.
  * @param json - Whether to print it as JSON.
  * @param quiet - Whether to print the commit hook's short text.
+ * @param root - The checkout's root, which the text's paths are relative to.
  */
-export function printResult(result: Result, json: boolean, quiet: boolean): void {
-  const { text, stderr } = resultOutput(result, json, quiet)
+export function printResult(
+  result: Result,
+  json: boolean,
+  quiet: boolean,
+  root = workspace().root,
+): void {
+  const { text, stderr } = resultOutput(result, { json, quiet, root })
   if (stderr) console.error(text)
   else console.log(text)
 }
@@ -69,7 +77,7 @@ export async function runOperation(
   op: Operation,
   rest: readonly string[],
   usage: () => string,
-  { json, quiet }: Readonly<{ json: boolean; quiet: boolean }>,
+  { json, quiet, ws }: Readonly<{ json: boolean; quiet: boolean; ws?: Workspace | undefined }>,
 ): Promise<void> {
   const separator = rest.indexOf('--')
   const options = separator < 0 ? rest : rest.slice(0, separator)
@@ -84,10 +92,11 @@ export async function runOperation(
   const input = parseArguments(op, rest)
   // Under the commit hook, a killed commit ends the gate with it.
   const cancellation = runCancellation(inCommitHook())
-  const result = await execute(op.name, input, process.cwd(), {
+  const checkout = ws ?? workspace()
+  const result = await execute(op.name, input, checkout, {
     signal: cancellation.signal,
   }).finally(cancellation.stop)
-  printResult(result, json, quiet)
+  printResult(result, json, quiet, checkout.root)
   process.exitCode = result.ok ? 0 : 1
 }
 
@@ -108,15 +117,31 @@ export async function runHook(
   }
 }
 
-async function dispatch({ args, json, quiet }: Globals): Promise<void> {
+async function dispatch({ args, json, quiet }: Globals, ws?: Workspace): Promise<void> {
   if (args[0] === 'mcp' && args[1] === 'serve') {
     const { serve } = await import('./mcp/serve.ts')
     await serve(args[2])
     return
   }
   await runCommandLine(args, async (op, rest, usage) => {
-    await runOperation(op, rest, usage, { json, quiet })
+    await runOperation(op, rest, usage, { json, quiet, ws })
   })
+}
+
+/**
+ * Loads the operation the command line names, or every one when it names none of the tool's own (a
+ * project's, a group, help), and the project's extensions.
+ * @param args - The command line's words.
+ * @returns The checkout the extensions came from; none for verify, whose gate picks its tree.
+ */
+async function loadFor(args: readonly string[]): Promise<Workspace | undefined> {
+  if (!(await loadNamedOperation(args))) await loadOperations()
+  // Verify has a built-in schema and execute selects the tree its extensions come from.
+  if (args[0] === 'verify') return undefined
+  const ws = workspace()
+  await loadExtensions(ws)
+  await refuseTakenNames()
+  return ws
 }
 
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<void> {
@@ -134,12 +159,10 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     process.exitCode = selftest(flags.args.slice(1), flags.json, ownMachine())
     return
   }
-  await loadOperations()
-  // Verify has a built-in schema and execute selects the tree its extensions come from.
-  if (first !== 'verify') await loadExtensions(workspace())
+  const ws = await loadFor(flags.args)
   if (first === undefined || first === 'help' || first === '--help')
     console.log(helpText(flags.json))
-  else await dispatch(flags)
+  else await dispatch(flags, ws)
 }
 
 /**

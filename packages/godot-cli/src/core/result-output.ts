@@ -3,7 +3,6 @@
 import { inCommitHook, type Result } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
-import { workspace } from './context.ts'
 import { present } from './narrow.ts'
 import { failedCases, isSteps, jobLine, passedJob, renderResult, stepNotes } from './render.ts'
 
@@ -39,10 +38,8 @@ function quietText(result: Result, root: string): string {
  */
 export function resultOutput(
   result: Result,
-  json: boolean,
-  quiet: boolean,
+  { json, quiet, root }: Readonly<{ json: boolean; quiet: boolean; root: string }>,
 ): Readonly<{ text: string; stderr: boolean }> {
-  const root = workspace().root
   if (json) return { text: JSON.stringify(result), stderr: false }
   if (quiet) return { text: quietText(result, root), stderr: false }
   return { text: renderResult(result, root), stderr: !result.ok }

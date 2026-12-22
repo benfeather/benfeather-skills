@@ -18,11 +18,11 @@ import { z } from 'zod'
 
 import {
   emptyTree,
-  gitOut,
   gitRun,
   headOf,
+  type IndexLinks,
+  indexLinks,
   inRepository,
-  unpopulatedGitlinks,
   untrackedChanges,
   worktreeChanges,
 } from './change-git.ts'
@@ -149,20 +149,17 @@ function pathDigest(ws: Workspace, path: string, unpopulated: ReadonlyMap<string
  * The paths a mark digests in a checkout: those differing from HEAD, untracked ones, and links.
  * @param ws - The checkout.
  * @param head - The head.
- * @param unpopulated - The unpopulated.
+ * @param links - The index's links, and the submodules with no checkout.
  * @returns The paths a mark digests in a checkout.
  */
 function markedPaths(
   ws: Workspace,
   head: string | null,
-  unpopulated: ReadonlyMap<string, string>,
+  { symlinks, unpopulated }: IndexLinks,
 ): string[] {
-  const links = gitOut(ws, ['ls-files', '-s', '-z'])
-    .split('\0')
-    .flatMap((line) => (line.startsWith('120000 ') ? [line.slice(line.indexOf('\t') + 1)] : []))
   return [...worktreeChanges(ws, head ?? emptyTree, unpopulated), ...untrackedChanges(ws)]
     .flatMap((change) => (change.from === undefined ? [change.path] : [change.path, change.from]))
-    .concat(links)
+    .concat(symlinks)
 }
 
 /**
@@ -175,13 +172,13 @@ function markedPaths(
 export function mark(ws: Workspace): Mark {
   const tracked = inRepository(ws)
   const head = tracked ? headOf(ws) : null
-  const unpopulated = tracked ? unpopulatedGitlinks(ws) : new Map<string, string>()
-  const paths = tracked ? markedPaths(ws, head, unpopulated) : files(ws)
+  const links = tracked ? indexLinks(ws) : { symlinks: [], unpopulated: new Map<string, string>() }
+  const paths = tracked ? markedPaths(ws, head, links) : files(ws)
   const kept = [...new Set(paths)].filter((path) => !privatePath(path)).toSorted()
   return {
     kind: 'mark',
     head,
-    digests: Object.fromEntries(kept.map((path) => [path, pathDigest(ws, path, unpopulated)])),
+    digests: Object.fromEntries(kept.map((path) => [path, pathDigest(ws, path, links.unpopulated)])),
   }
 }
 

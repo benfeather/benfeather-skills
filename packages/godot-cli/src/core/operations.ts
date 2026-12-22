@@ -284,10 +284,18 @@ function failureOf(error: unknown, checkout: HeldLease | undefined): unknown {
   )
 }
 
+/**
+ * Runs the operation `name` on `input` and gives its result; a failure is a result too.
+ * @param name - The operation's name.
+ * @param input - Its input, before its schema parses it.
+ * @param at - The checkout it runs in, or a folder of it.
+ * @param options - What cancels it, and whether it waits its turn however long (a queued job).
+ * @returns The result.
+ */
 export async function execute(
   name: string,
   input: unknown,
-  cwd: string,
+  at: string | Workspace,
   options: Readonly<{ signal?: AbortSignal; inLine?: boolean }> = {},
 ): Promise<Result> {
   const signal = options.signal ?? new AbortController().signal
@@ -295,7 +303,7 @@ export async function execute(
   let job: Job | undefined
   let checkout: HeldLease | undefined
   try {
-    const { ws, staged } = await operationWorkspace(cwd, name, input)
+    const { ws, staged } = await operationWorkspace(at, name, input)
     const resolved = resolveOperation(name, input)
     const { operation, data, inspectOnly } = resolved
     job = prepareJob(ws, resolved, staged)

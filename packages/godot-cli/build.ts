@@ -13,7 +13,7 @@ import { entryPoints, type EntryPoint } from './src/entry-point.ts'
 /** The entry points the godot-cli link in a project re-exports, plain or staged. */
 const typedEntryPoints = ['extension', 'core/staged-definitions'] as const satisfies EntryPoint[]
 
-/** What the bundle leaves to the installed package: zod, which the declarations name too. */
+/** What the declarations leave to the installed package; the code has its own copy bundled in. */
 const external = ['zod']
 
 const src = join(import.meta.dirname, 'src')
@@ -61,6 +61,5 @@ await Bun.build({
   outdir: dist,
   target: 'bun',
   splitting: true,
-  external,
 })
 await bundleDeclarations()

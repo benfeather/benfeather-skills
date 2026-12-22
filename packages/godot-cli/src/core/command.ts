@@ -130,18 +130,20 @@ export function helpText(json: boolean): string {
  */
 export async function runCommandLine(argv: readonly string[], run: RunOperation): Promise<void> {
   let node = operationTree()
-  let cmd = commandTree()
+  let word: string | undefined
   let depth = 0
-  for (const word of argv) {
-    const child = node.children.get(word)
+  for (const next of argv) {
+    const child = node.children.get(next)
     if (child === undefined) break
     node = child
-    cmd = childCommand(word, child)
+    word = next
     depth++
   }
+  // Rendered only when asked for: it reads every field of every operation under the command.
+  const usage = () => renderUsage(word === undefined ? commandTree() : childCommand(word, node))
   const [next] = argv.slice(depth)
   const { op } = node
-  if (op) await run(op, argv.slice(depth), () => renderUsage(cmd))
+  if (op) await run(op, argv.slice(depth), usage)
   else if (next !== undefined && !next.startsWith('-')) {
     const name = [...argv.slice(0, depth), next].join(' ')
     throw withOperationHint(
@@ -150,7 +152,7 @@ export async function runCommandLine(argv: readonly string[], run: RunOperation)
     )
   } else {
     // oxlint-disable-next-line eslint/no-console -- usage is the command line's output
-    console.log(renderUsage(cmd))
+    console.log(usage())
   }
 }
 

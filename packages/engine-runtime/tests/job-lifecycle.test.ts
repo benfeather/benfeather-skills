@@ -26,12 +26,12 @@ it('a queued job runs from begin(), on the sources as they are then, and begins 
   const ws = scratch()
   let reads = 0
   const job = new Job(ws, 'render', {}, { queued: true, provenance: () => ++reads })
-  expect(saved(job)).toMatchObject({ state: 'queued', provenance: 1 })
+  expect(saved(job)).toMatchObject({ state: 'queued', provenance: null })
   expect(saved(job).queuedAt).toEqual(expect.any(String))
   job.begin()
-  expect(saved(job)).toMatchObject({ state: 'running', provenance: 2 })
+  expect(saved(job)).toMatchObject({ state: 'running', provenance: 1 })
   job.begin()
-  expect(saved(job).provenance).toBe(2)
+  expect(saved(job).provenance).toBe(1)
   job.finish('passed', null)
 
   const unhooked = new Job(ws, 'render', {}, { queued: true })

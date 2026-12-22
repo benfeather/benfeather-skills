@@ -35,6 +35,19 @@ export function checkoutPaths(root: string): string[] {
 }
 
 /**
+ * The root of the git checkout `cwd` is in; none outside git, which a Godot project can do without.
+ * @param cwd - The folder.
+ * @returns The checkout's root.
+ */
+function gitTop(cwd: string): string | undefined {
+  try {
+    return realpathSync(git(cwd, ['rev-parse', '--show-toplevel']))
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * The checkout `cwd` is in: the nearest folder up from it holding project.godot, else the git
  * checkout's root, with its git facts; a project may lie in a subfolder of its repository.
  *
@@ -50,13 +63,7 @@ export function workspace(cwd = process.cwd()): Workspace {
     project !== dirname(project)
   )
     project = dirname(project)
-  let gitTop: string | undefined
-  try {
-    gitTop = realpathSync(git(cwd, ['rev-parse', '--show-toplevel']))
-  } catch {
-    /* Git is optional for a Godot project. */
-  }
-  const root = existsSync(join(project, 'project.godot')) ? realpathSync(project) : gitTop
+  const root = existsSync(join(project, 'project.godot')) ? realpathSync(project) : gitTop(cwd)
   if (root === undefined || root === '')
     throw new ToolError(
       'WORKSPACE_NOT_FOUND',

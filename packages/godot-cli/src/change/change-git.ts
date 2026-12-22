@@ -244,22 +244,30 @@ function rawChanges(output: string): PathChange[] {
   })
 }
 
+/** The index's entries that aren't plain files, which git's listings of changes leave short. */
+export interface IndexLinks {
+  /** The symbolic links' paths. */
+  readonly symlinks: readonly string[]
+  /** The gitlinks whose folder holds no checkout, each with the commit it pins. */
+  readonly unpopulated: ReadonlyMap<string, string>
+}
+
 /**
- * The gitlinks the index holds whose folder holds no checkout, each with the commit it pins.
+ * The index's symbolic links and unpopulated gitlinks, in one listing.
  * @param ws - The checkout.
- * @returns The gitlinks the index holds whose folder holds no checkout, each with the commit it
- *   pins.
+ * @returns The index's links.
  */
-export function unpopulatedGitlinks(ws: Workspace): ReadonlyMap<string, string> {
-  const pinned = new Map<string, string>()
+export function indexLinks(ws: Workspace): IndexLinks {
+  const symlinks: string[] = []
+  const unpopulated = new Map<string, string>()
   for (const line of gitOut(ws, ['ls-files', '-s', '-z']).split('\0')) {
-    if (!line.startsWith('160000 ')) continue
     const path = line.slice(line.indexOf('\t') + 1)
+    if (line.startsWith('120000 ')) symlinks.push(path)
     // The line is `160000 <commit> <stage>\t<path>`.
-    if (!existsSync(join(ws.root, path, '.git')))
-      pinned.set(path, line.slice(7, line.indexOf(' ', 7)))
+    else if (line.startsWith('160000 ') && !existsSync(join(ws.root, path, '.git')))
+      unpopulated.set(path, line.slice(7, line.indexOf(' ', 7)))
   }
-  return pinned
+  return { symlinks, unpopulated }
 }
 
 /**
@@ -274,7 +282,7 @@ export function unpopulatedGitlinks(ws: Workspace): ReadonlyMap<string, string> 
 export function worktreeChanges(
   ws: Workspace,
   base: string,
-  unpopulated: ReadonlyMap<string, string> = unpopulatedGitlinks(ws),
+  unpopulated: ReadonlyMap<string, string> = indexLinks(ws).unpopulated,
 ): PathChange[] {
   const listed = diffChanges(ws, ['-M', base])
   if (unpopulated.size === 0) return listed
