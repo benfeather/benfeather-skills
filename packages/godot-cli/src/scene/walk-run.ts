@@ -87,8 +87,8 @@ export type Drawn = Readonly<{
  * of the second that differ from the first's by `floor`, and the streams.
  * @param ctx - The operation's context.
  * @param input - The walk's input.
- * @param walk - The plan, the folder to draw into, the least change (0-255) that is flicker, and how
- *   near, in metres, geometry must be to cover each frame's near mask (nearGeometry).
+ * @param walk - The plan, the folder to draw into, the least change (0-255) that is flicker, and
+ *   how near, in metres, geometry must be to cover each frame's near mask (nearGeometry).
  * @returns What was drawn.
  */
 export async function drawWalks(
