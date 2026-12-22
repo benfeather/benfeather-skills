@@ -56,14 +56,16 @@ define({
 define({
   name: 'editor start',
   description:
-    "Open this checkout's editor in the background with its MCP bridge enabled, and return once it has registered and answered a call (a call made while it loads fails AUTH_FAILED); does nothing when one is already open. It refuses, with SETUP_REQUIRED, a checkout whose LFS files are still pointers (run setup), which the editor's import would mark broken. The main checkout's opens on the desktop; a worktree's opens on a private Xvfb display (on macOS, headless) with debugger, debug adapter and language server ports of its own, so several worktrees' editors run at once beside the main one, and mcp call from each reaches only its own. Close a worktree's with editor stop. The editor takes a slot of the machine's Godot pool and a drawn engine's claim of its engine memory (its whole engine.memoryGB), waiting its turn for them as an agent's run does and failing RESOURCE_BUSY, naming their holders, should they stay taken; it holds them until it closes, listed as their holder, so agents' runs make room for it. It runs under no memory cap, since a cap's kill would lose unsaved work. The editor saves project.godot as it opens and quits; when that save changed only the file's form (comments, spacing, 4096 as 4096.0) and no setting, start, restart and stop put back the file as start found it, recorded under .tmp/godot-cli/, and report projectGodotRestored; an edit made before start, staged or not, stays.",
+    "Open this checkout's editor in the background with its MCP bridge enabled, and return once it has registered, ended its first filesystem scan and answered a call (a call made while it loads fails AUTH_FAILED, and one made during that scan can crash it); does nothing when one is already open. It refuses, with SETUP_REQUIRED, a checkout whose LFS files are still pointers (run setup), which the editor's import would mark broken. The main checkout's opens on the desktop; a worktree's opens on a private Xvfb display (on macOS, headless) with debugger, debug adapter and language server ports of its own, so several worktrees' editors run at once beside the main one, and mcp call from each reaches only its own. Close a worktree's with editor stop. The editor takes a slot of the machine's Godot pool and a drawn engine's claim of its engine memory (its whole engine.memoryGB), waiting its turn for them as an agent's run does and failing RESOURCE_BUSY, naming their holders, should they stay taken; it holds them until it closes, listed as their holder, so agents' runs make room for it. It runs under no memory cap, since a cap's kill would lose unsaved work. The editor saves project.godot as it opens and quits; when that save changed only the file's form (comments, spacing, 4096 as 4096.0) and no setting, start, restart and stop put back the file as start found it, recorded under .tmp/godot-cli/, and report projectGodotRestored; an edit made before start, staged or not, stays.",
   schema: z
     .object({
       timeout: z.coerce
         .number()
         .positive()
         .default(180)
-        .describe('Seconds to wait for the editor to register and answer; default 180.'),
+        .describe(
+          'Seconds to wait for the editor to register, end its first scan and answer; default 180.',
+        ),
       headless: z
         .boolean()
         .default(false)
@@ -97,7 +99,7 @@ define({
 define({
   name: 'editor restart',
   description:
-    "Close this checkout's windowed editor however it was started, reopen it on the same display (a worktree's on its private one), admitted as editor start's is, and wait for its new MCP registry entry and its first answered call. Use it when the editor hangs, holds stale classes or answers AUTH_FAILED; its unsaved changes are lost.",
+    "Close this checkout's windowed editor however it was started, reopen it on the same display (a worktree's on its private one), admitted as editor start's is, and wait for its new MCP registry entry, the end of its first scan and its first answered call. Use it when the editor hangs, holds stale classes or answers AUTH_FAILED; its unsaved changes are lost.",
   schema: z
     .object({
       timeout: z.coerce
@@ -105,7 +107,7 @@ define({
         .positive()
         .default(180)
         .describe(
-          'Seconds to wait, once the old editor has closed, for the new one to register and answer; default 180.',
+          'Seconds to wait, once the old editor has closed, for the new one to register, end its first scan and answer; default 180.',
         ),
       grace: z.coerce
         .number()
