@@ -257,7 +257,7 @@ describe('the packed tarball, installed in a project outside this repo', () => {
     const started = await godotCli('job', 'start', 'fixture sweep')
     expect(started).toMatchObject({ exitCode: 0, result: { data: { jobId: expect.any(String) } } })
     const { data } = jobStarted.parse(started.result)
-    const settled = await godotCli('job', 'wait', data.jobId, '--timeout', '20')
+    const settled = await godotCli('job', 'wait', data.jobId)
     expect(settled.result).toMatchObject({
       ok: true,
       data: { state: 'passed', result: { data: 'swept' } },
