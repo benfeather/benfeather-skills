@@ -52,7 +52,7 @@ it('a failed copy leaves the others time to report their own tallies', async () 
 
 it('a late marker the host never logs says the host may be waiting for its Crew', async () => {
   // The host waits for a peer, as --auto-start with the runner's --peers 1 does, and never marks.
-  const w = work('echo Hosting\nsleep 30', { late: 'Scenario: ready', lateWait: 1 }, [
+  const w = work('echo Hosting\nsleep 600', { late: 'Scenario: ready', lateWait: 1 }, [
     '--auto-start',
   ])
   const result = await scenarioWorker(w, ownEnv(), new AbortController().signal)
@@ -61,13 +61,13 @@ it('a late marker the host never logs says the host may be waiting for its Crew'
 })
 
 it("a check's budget counts from the host's ready line, not from its launch", async () => {
-  // The host is 3 s starting under load, past the run's 2 s; then both copies play well inside it.
+  // The host starts later than the run's whole 5 s; then both copies play well inside it.
   const w = {
     ...work(
-      'if [ "$ROLE" = host ]; then sleep 3; fi\necho Hosting\nsleep 0.5\necho "Scenario: 1 checks, 0 failures"',
+      'if [ "$ROLE" = host ]; then sleep 5.5; fi\necho Hosting\nsleep 0.5\necho "Scenario: 1 checks, 0 failures"',
       {},
     ),
-    timeout: 2,
+    timeout: 5,
   }
   const result = await scenarioWorker(w, ownEnv(), new AbortController().signal)
   expect(result.error).toBeUndefined()
@@ -78,7 +78,7 @@ it("a check's budget counts from the host's ready line, not from its launch", as
 })
 
 it("a check's copies are still stopped at its budget once the host is ready", async () => {
-  const w = { ...work('echo Hosting\nsleep 30', {}), timeout: 1 }
+  const w = { ...work('echo Hosting\nsleep 600', {}), timeout: 1 }
   const result = await scenarioWorker(w, ownEnv(), new AbortController().signal)
   expect(result.copies.map((c) => [c.role, c.timedOut])).toEqual([
     ['host', true],
@@ -87,7 +87,7 @@ it("a check's copies are still stopped at its budget once the host is ready", as
 })
 
 it('a host that never logs its ready line fails as not started, not at the budget', async () => {
-  const w = { ...work('sleep 30', {}), startup: 1 }
+  const w = { ...work('sleep 600', {}), startup: 1 }
   const result = await scenarioWorker(w, ownEnv(), new AbortController().signal)
   expect(result.error).toContain("host didn't start within 1 s")
   expect(result.copies).toEqual([expect.objectContaining({ role: 'host', ok: false })])
@@ -96,9 +96,9 @@ it('a host that never logs its ready line fails as not started, not at the budge
 })
 
 it('copies stopped because another failed say so, not that they were aborted', async () => {
-  // The host fails to compile once it is up; the client would run on for a minute.
+  // The host fails to compile once the client plays, which would run on for minutes.
   const w = work(
-    'echo Hosting\nif [ "$ROLE" = host ]; then sleep 0.5; echo "SCRIPT ERROR: Parse Error: x"; exit 1; fi\nsleep 60',
+    'echo Hosting\nif [ "$ROLE" = host ]; then until [ -s client.log ]; do sleep 0.05; done; echo "SCRIPT ERROR: Parse Error: x"; exit 1; fi\nsleep 600',
     {},
   )
   const result = await scenarioWorker(w, ownEnv(), new AbortController().signal)
@@ -208,7 +208,7 @@ withXvfb(
     mkdirSync(bin)
     writeFileSync(
       join(bin, 'Xvfb'),
-      `#!/bin/sh\necho x >> ${bin}/started\necho $$\nexec sleep 30\n`,
+      `#!/bin/sh\necho x >> ${bin}/started\necho $$\nexec sleep 600\n`,
     )
     chmodSync(join(bin, 'Xvfb'), 0o755)
     writeFileSync(join(bin, 'lvp.json'), '{}')

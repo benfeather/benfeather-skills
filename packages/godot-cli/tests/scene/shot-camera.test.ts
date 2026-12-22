@@ -6,7 +6,7 @@ import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
-import { defined, packageRoot, useFixtures, withGodot } from '../support/fixtures.ts'
+import { defined, packageRoot, useFixtures, withGodot, testLimitMs } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -93,5 +93,5 @@ withGodot(
     expect(distance(camera(shots, 'straight up').y, north)).toBeLessThan(1e-6)
     expect(camera(shots, 'straight down').x[0]).toBeCloseTo(1)
   },
-  120_000,
+  testLimitMs,
 )

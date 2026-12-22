@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { engineCaller } from '../../src/core/engine-admission.ts'
 import { godotPool } from '../../src/core/engine-limits.ts'
 import { holdSlots, rootContext, slotsEngine } from '../support/admissions.ts'
-import { defined, fixture, poll, restoreEnv } from '../support/fixtures.ts'
+import { defined, fixture, until, restoreEnv } from '../support/fixtures.ts'
 import { execute } from '../support/in-process.ts'
 
 /**
@@ -93,7 +93,7 @@ it('a waiting job says so in job list, job wait and doctor, and gets the slots o
   const holder = await take(3, 'verify')
   const job = new Job(project.ws, 'test', {})
   const queued = take(2, 'test', { ...ownEnv(), ENGINE_RUNTIME_JOB_DIR: job.directory })
-  await poll(() => job.record.waiting !== undefined)
+  await until(() => job.record.waiting !== undefined)
   expect(job.record.waiting?.slots).toBe(2)
 
   const list = await execute('job list', {}, project.ws.root)
@@ -132,7 +132,7 @@ it('a waiting job says so in job list, job wait and doctor, and gets the slots o
 it('the queue is first come, first served: a later single slot waits behind three', async () => {
   const holder = await take(1)
   const big = take(3, 'scenario run')
-  await poll(() => poolStatus(godotPool(project.ws)).waiting.length === 1)
+  await until(() => poolStatus(godotPool(project.ws)).waiting.length === 1)
   // Two slots are free, but the earlier waiter needs three.
   let small = false
   const later = (async () => {
@@ -140,7 +140,7 @@ it('the queue is first come, first served: a later single slot waits behind thre
     small = true
     return grant
   })()
-  await poll(() => poolStatus(godotPool(project.ws)).waiting.length === 2)
+  await until(() => poolStatus(godotPool(project.ws)).waiting.length === 2)
   expect(small).toBe(false)
   await holder.release()
   const first = await big
@@ -153,10 +153,10 @@ it('cancelling a waiting job ends its wait and leaves the queue', async () => {
   const holder = await take(3)
   const job = new Job(project.ws, 'scenario run', {})
   const queued = take(1, 'scenario run', { ...ownEnv(), ENGINE_RUNTIME_JOB_DIR: job.directory })
-  await poll(() => job.record.waiting !== undefined)
+  await until(() => job.record.waiting !== undefined)
   job.cancel()
   await expect(queued).rejects.toThrow('was cancelled')
-  await poll(() => poolStatus(godotPool(project.ws)).waiting.length === 0)
+  await until(() => poolStatus(godotPool(project.ws)).waiting.length === 0)
   expect(job.record.waiting).toBeUndefined()
   await holder.release()
   job.finish('cancelled', null)

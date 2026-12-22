@@ -137,7 +137,7 @@ it("the relay's first call to an extension tool passes once the server's discove
   await relay(['bun', 'mcp.ts', join(dir, 'request.json'), join(dir, 'result.json')])
   const report = readJson<Report>(join(dir, 'result.json'))
   expect(report).toMatchObject({ ok: true, results: [{ name: call.name, result: passed }] })
-}, 20_000)
+})
 
 it('an error result whose blocks hold no "not found" text is returned as it is', async () => {
   const odd: ToolResult = {

@@ -4,10 +4,10 @@ import { EvalsError } from '../src/evals-error.ts'
 import { judge } from '../src/judge.ts'
 import { fakeGrader, fakeGradingContext, USAGE_LIMIT } from './fake-grader.ts'
 
-/** A grader timeout short enough for a test, long enough for a shell to start. */
+/** A grader timeout short enough for a test: only a hanging grader gets it. */
 const SHORT_TIMEOUT_MS = 200
 
-const context = fakeGradingContext(undefined, SHORT_TIMEOUT_MS)
+const context = fakeGradingContext()
 
 describe('judge', () => {
   it('reads a grader’s verdict', async () => {
@@ -45,7 +45,7 @@ describe('judge', () => {
     const verdict = await judge(
       'input',
       fakeGrader(() => ({ hangs: true })),
-      context,
+      fakeGradingContext(undefined, SHORT_TIMEOUT_MS),
     )
     expect(verdict).toMatchObject({ better: null, unreadable: 'failed' })
     expect(verdict.reason).toMatch(/exited [1-9]/u)

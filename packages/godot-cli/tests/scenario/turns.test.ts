@@ -6,8 +6,8 @@ import { expect } from 'vitest'
 import { z } from 'zod'
 
 import { loadOperations } from '../../src/registry.ts'
-import { withDrawing } from '../support/fixtures.ts'
-import { gpuQueued, holdGpu, soloCheckout, until } from '../support/gpu-runs.ts'
+import { withDrawing, until } from '../support/fixtures.ts'
+import { gpuQueued, holdGpu, soloCheckout } from '../support/gpu-runs.ts'
 import { heldGrant } from '../support/held-grant.ts'
 
 await loadOperations()

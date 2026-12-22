@@ -77,7 +77,7 @@ it('the gate restarts an open editor whose rescan keeps deleted classes, as a re
   })
   expect(readFileSync(f.godotLog, 'utf8').match(/^editor /gmu)).toHaveLength(2)
   expect(await refreshStaleImports(ctx, 3000)).toBeNull()
-}, 60_000)
+})
 
 it('a refresh that leaves a deleted class says the cache still lists it, and to restart', async () => {
   const { root, f } = project({ 'game/a.gd': 'class_name LootNumbers\nextends Resource\n' })

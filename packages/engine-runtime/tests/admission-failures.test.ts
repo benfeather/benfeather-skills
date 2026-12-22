@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { until, waitLimitMs } from '@benfeather-skills/vitest-setup/waits'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import type { Caller, CheckoutLease } from '../src/admission-types.ts'
@@ -79,15 +80,16 @@ it('a process started inside an admission that covers it whole keeps only the ad
 
 it('a run that waited for its slot, or holds less than it claimed, says so in its result', async () => {
   const ws = scratch()
-  const root = caller({ env: { ENGINE_RUNTIME_SLOTS: '1' }, rest: { waitMs: 10_000 } })
+  const root = caller({ env: { ENGINE_RUNTIME_SLOTS: '1' }, rest: { waitMs: waitLimitMs } })
   const first = hold(ws, rootRun('first', [headless()], root))
   await first.ready
-  setTimeout(() => {
-    void first.release()
-  }, 100)
-  const waited = await admit(ws, rootRun('second', [headless()], root), (adm) =>
+  const second = admit(ws, rootRun('second', [headless()], root), (adm) =>
     runAdmitted(adm, ['true'], { cwd: ws.root }),
   )
+  const pool = repositoryPool(ws, { root: pools(), limits: machineLimits(root.env) })
+  await until(() => poolStatus(pool).waiting.length === 1)
+  await first.release()
+  const waited = await second
   expect(waited.slotWaitMs).toBeGreaterThan(0)
   const over = await admit(ws, rootRun('hog', [headless(10)], root), (adm) =>
     runAdmitted(adm, ['true'], { cwd: ws.root }),
@@ -97,16 +99,14 @@ it('a run that waited for its slot, or holds less than it claimed, says so in it
 
 it('a waiter whose deadline has passed by the time it fits gives up rather than take', async () => {
   const ws = scratch()
-  const root = caller({ env: { ENGINE_RUNTIME_SLOTS: '1' }, rest: { waitMs: 1000 } })
+  const root = caller({ env: { ENGINE_RUNTIME_SLOTS: '1' }, rest: { waitMs: waitLimitMs } })
   const first = hold(ws, rootRun('first', [headless()], root))
   await first.ready
   const late = admit(ws, rootRun('late', [headless()], root), () => Promise.resolve())
   const pool = repositoryPool(ws, { root: pools(), limits: machineLimits(root.env) })
-  await vi.waitFor(() => {
-    expect(poolStatus(pool).waiting).toHaveLength(1)
-  })
+  await until(() => poolStatus(pool).waiting.length === 1)
   const now = performance.now()
-  vi.spyOn(performance, 'now').mockReturnValue(now + 10 * 60_000)
+  vi.spyOn(performance, 'now').mockReturnValue(now + 2 * waitLimitMs)
   await first.release()
   await expect(late).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
 })

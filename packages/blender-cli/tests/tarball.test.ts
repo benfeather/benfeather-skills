@@ -107,7 +107,7 @@ beforeAll(async () => {
   await writeFile(join(project, 'package.json'), JSON.stringify(manifest))
   await mustRun(['bun', 'install', '--silent'], project)
   installed = await realpath(join(project, 'node_modules', NAME))
-}, 30_000)
+})
 
 afterAll(async () => {
   if (guiPort !== 0) await blenderCli('gui', 'stop', '--port', String(guiPort))

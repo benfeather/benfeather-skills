@@ -1,18 +1,11 @@
-import { statSync } from 'node:fs'
-import { join } from 'node:path'
-
-import {
-  ToolError,
-  type Workspace,
-  alive,
-  processIdentity,
-} from '@benfeather-skills/engine-runtime'
+import { ToolError, alive, processIdentity } from '@benfeather-skills/engine-runtime'
 
 import { registryEditors } from '../core/editors.ts'
 import type { Context } from '../core/operations.ts'
 import { godotCall } from '../mcp/mcp.ts'
-import type { ManagedProcess } from './processes.ts'
 import { errorMessage } from '../core/error-message.ts'
+import { awaitFirstScan } from './first-scan.ts'
+import type { ManagedProcess } from './processes.ts'
 
 function signalPid(pid: number, signal: NodeJS.Signals): void {
   try {
@@ -109,55 +102,6 @@ export async function awaitRegistration(
   })
 }
 
-/**
- * The file the editor rewrites when a filesystem scan ends.
- * @param ws - The checkout.
- * @returns The file the editor rewrites when a filesystem scan ends.
- */
-const scanFile = (ws: Workspace) => join(ws.root, '.godot/editor/filesystem_update4')
-
-/**
- * When the editor last finished a filesystem scan of the checkout, or 0.
- * @param ws - The checkout.
- * @returns When the editor last finished a filesystem scan of the checkout, or 0.
- */
-export function scanMark(ws: Workspace): number {
-  try {
-    return statSync(scanFile(ws)).mtimeMs
-  } catch {
-    return 0
-  }
-}
-
-/**
- * Waits until the new editor has finished its first filesystem scan (it rewrites
- * filesystem_update4), or for at most a minute; awaitAnswer then reports any failure. Every MCP
- * server's first act on connecting is extensions_refresh, a rescan; on an editor still on its first
- * scan of a fresh checkout, Godot crashes regenerating script documentation.
- * @param ctx - The operation's context.
- * @param launcher - The launcher.
- * @param before - The state before.
- * @param deadline - The deadline.
- */
-export async function awaitFirstScan(
-  ctx: Context,
-  launcher: ManagedProcess,
-  before: number,
-  deadline: number,
-): Promise<void> {
-  // A Godot that never writes the file costs at most a minute.
-  const end = Math.min(deadline, Date.now() + 60_000)
-  while (scanMark(ctx.ws) === before && Date.now() < end) {
-    if (!alive(launcher.pid, launcher.identity))
-      throw new ToolError('EDITOR_EXITED', 'The new editor exited during its first scan.', {
-        log: launcher.log,
-      })
-    ctx.signal.throwIfAborted()
-    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-    await Bun.sleep(250)
-  }
-}
-
 function lastFailure(error: unknown): string {
   return errorMessage(error)
 }
@@ -213,4 +157,24 @@ export async function awaitAnswer(
       await Bun.sleep(1000)
     }
   }
+}
+
+/**
+ * Waits until the editor a launcher opened is ready for calls: registered, its first scan over, and
+ * answering through the MCP server.
+ * @param ctx - The operation's context.
+ * @param closed - The editors just closed, whose registry entries may outlast them.
+ * @param launcher - The launcher.
+ * @param deadline - The deadline.
+ * @returns Its registry entry, and how many calls it took to get an answer.
+ */
+export async function awaitReady(
+  ctx: Context,
+  closed: readonly number[],
+  launcher: ManagedProcess,
+  deadline: number,
+): Promise<{ registry: { pid: number; port: number }; answered: number }> {
+  const registry = await awaitRegistration(ctx, closed, launcher, deadline)
+  await awaitFirstScan(ctx, launcher, registry.pid, deadline)
+  return { registry, answered: await awaitAnswer(ctx, launcher, deadline) }
 }

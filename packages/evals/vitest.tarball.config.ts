@@ -1,3 +1,4 @@
+import { testLimitMs } from '@benfeather-skills/vitest-setup/waits'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
@@ -5,6 +6,7 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/tarball.test.ts'],
     slowTestThreshold: 1000,
-    testTimeout: 10_000,
+    testTimeout: testLimitMs,
+    hookTimeout: testLimitMs,
   },
 })

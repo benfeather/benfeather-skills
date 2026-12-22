@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import { appendFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { waitLimitMs } from '@benfeather-skills/vitest-setup/waits'
 import { afterEach, expect, it } from 'vitest'
 
 import {
@@ -71,11 +72,11 @@ it('waits for a line of a log as it grows, from a given line on', async () => {
   setTimeout(() => {
     writeFileSync(log, 'starting\nready on 1\n')
   }, 50)
-  expect(await waitForLog(log, /ready/u, { timeoutMs: 2000 })).toBe('ready on 1')
+  expect(await waitForLog(log, /ready/u, { timeoutMs: waitLimitMs })).toBe('ready on 1')
   setTimeout(() => {
     appendFileSync(log, 'ready on 2\n')
   }, 150)
-  expect(await waitForLog(log, /ready/u, { after: 2, timeoutMs: 2000 })).toBe('ready on 2')
+  expect(await waitForLog(log, /ready/u, { after: 2, timeoutMs: waitLimitMs })).toBe('ready on 2')
 })
 
 it('reads a log rewritten shorter, or shorter than the line it starts from, from its start', async () => {
@@ -86,7 +87,7 @@ it('reads a log rewritten shorter, or shorter than the line it starts from, from
   setTimeout(() => {
     writeFileSync(log, 'ready\n')
   }, 150)
-  expect(await waitForLog(log, /ready/u, { after: 1, timeoutMs: 2000 })).toBe('ready')
+  expect(await waitForLog(log, /ready/u, { after: 1, timeoutMs: waitLimitMs })).toBe('ready')
 })
 
 it('gives up on a log once its writer ends, at its deadline, or when aborted', async () => {

@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { loadOperations } from '../../src/registry.ts'
 import { renderChoice, runRender } from '../../src/scenario/plan.ts'
 import { scenarioEngines } from '../../src/workers/scenario-engines.ts'
-import { defined, inIsolation, poll } from '../support/fixtures.ts'
+import { defined, inIsolation, until } from '../support/fixtures.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
 
 await loadOperations()
@@ -300,7 +300,7 @@ inIsolation(
       const running = execute('scenario run', { names: ['.tmp/draft.gd'], early: 1 }, f.ws.root)
       const heldSlots = () =>
         poolStatus(godotPool(f.ws)).holders.reduce((total, h) => total + h.slots, 0)
-      await poll(() => heldSlots() > 0)
+      await until(() => heldSlots() > 0)
       const held = heldSlots()
       const result = await running
       expect(held).toBe(2)

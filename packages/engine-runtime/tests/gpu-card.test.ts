@@ -4,12 +4,11 @@ import { parseCardMemory, probeCard, probeCardSync } from '../src/gpu-card.ts'
 
 const mib = 2 ** 20
 
-/** A probe that traps SIGTERM and outlives any bound a test sets. */
-const stubborn = ['sh', '-c', "trap '' TERM; exec sleep 3"] as const
+/** A probe that traps SIGTERM and outlives the test: one that settles was killed. */
+const stubborn = ['sh', '-c', "trap '' TERM; exec sleep 600"] as const
 
-/** The bound the probes are held to, and the time past it that proves they were killed. */
+/** The bound the probes are held to. */
 const boundMs = 50
-const killedWithinMs = 2000
 
 it("nvidia-smi's total memory reads as bytes of the first card", () => {
   expect(parseCardMemory('16376\n')).toBe(16376 * mib)
@@ -25,16 +24,12 @@ it('a probe reads the card its command reports', async () => {
 })
 
 it('a card probe that traps SIGTERM is killed at its bound (#237)', async () => {
-  const started = performance.now()
   const card = await probeCard(stubborn, boundMs)
   expect(card.memoryBytes).toBeUndefined()
-  expect(performance.now() - started).toBeLessThan(killedWithinMs)
 })
 
 it('a synchronous card probe that traps SIGTERM is killed at its bound too (#237)', () => {
-  const started = performance.now()
   expect(probeCardSync(stubborn, boundMs).memoryBytes).toBeUndefined()
-  expect(performance.now() - started).toBeLessThan(killedWithinMs)
 })
 
 it('the probe preserves NVML mismatch evidence on standard error', async () => {

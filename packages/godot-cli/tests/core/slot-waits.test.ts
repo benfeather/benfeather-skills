@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect } from 'vitest'
 import { godotPool } from '../../src/core/engine-limits.ts'
 import { engine } from '../../src/core/environment.ts'
 import { holdSlots, rootContext } from '../support/admissions.ts'
-import { fixture, inIsolation, poll } from '../support/fixtures.ts'
+import { fixture, inIsolation, until } from '../support/fixtures.ts'
 
 let project: ReturnType<typeof fixture>
 beforeEach(() => {
@@ -44,17 +44,19 @@ inIsolation('an engine run queues for a slot, and its timeout starts once it has
   chmodSync(godot, 0o755)
   writeFileSync(join(project.ws.root, '.tmp/.keep'), '')
   ownEnv()['ENGINE_RUNTIME_SLOTS'] = '1'
+  // Its limit: far above the engine's half second, so load can't use it up
+  const queuedMs = 5000
   const holder = await take(1, 'verify')
   const run = engine(rootContext(project.ws), ['--headless'], {
     env: { ...ownEnv(), GODOT: godot },
-    timeoutMs: 1500,
+    timeoutMs: queuedMs,
   })
-  await poll(() => poolStatus(godotPool(project.ws)).waiting.length === 1)
-  await Bun.sleep(1200)
+  await until(() => poolStatus(godotPool(project.ws)).waiting.length === 1)
+  await Bun.sleep(1.2 * queuedMs)
   await holder.release()
   const result = await run
   // It queued for longer than its limit, yet ran to its end.
   expect(result).toMatchObject({ exitCode: 0, timedOut: false })
-  expect(result.slotWaitMs).toBeGreaterThan(1000)
+  expect(result.slotWaitMs).toBeGreaterThan(queuedMs)
   expect(poolStatus(godotPool(project.ws)).held).toBe(0)
 })

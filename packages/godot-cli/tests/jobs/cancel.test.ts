@@ -15,7 +15,7 @@ import { afterEach, expect, vi } from 'vitest'
 import { z } from 'zod'
 
 import { Job } from '../../src/core/jobs.ts'
-import { defined, inPidNamespaces, useFixtures } from '../support/fixtures.ts'
+import { defined, inPidNamespaces, useFixtures, until } from '../support/fixtures.ts'
 import { execute } from '../support/in-process.ts'
 
 const setup = useFixtures()
@@ -138,6 +138,6 @@ inPidNamespaces(
     expect(retried.unverified).toBeUndefined()
     expect(retried.state).toBe('interrupted')
     expect(jobChildren(f.ws, id)).toMatchObject([{ pid, active: false }])
-    expect(await exitsSoon(godot)).toBe(true)
+    await until(() => godot.exitCode !== null || godot.signalCode !== null)
   },
 )
