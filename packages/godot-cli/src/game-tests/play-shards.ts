@@ -102,6 +102,13 @@ function unplayed(tests: readonly string[], log: string, problem?: string): GutR
   }
 }
 
+/**
+ * Where a run's first shard plays when the run took an engine before it read its tests: the context
+ * holding that engine, and what to call once the shard has ended, so the engine is given back while
+ * the others still play.
+ */
+export type FirstShard = Readonly<{ ctx: Context; ended: () => void }>
+
 /** A shard's test files, and the log its GUT run writes. */
 export type ShardFiles = Readonly<{ tests: readonly string[]; log: string }>
 
@@ -123,56 +130,48 @@ export function shardRuns(
 }
 
 /**
- * The shards played at once, each its own GUT process taking its own engine slot and memory claim,
- * then merged: gut.log holds each shard's log (logs/gut-<n>.log) under its name, gut.junit.xml
- * their reports, and the run's seconds are its longest shard's. A shard that fails as a whole (its
- * launch rejected, a crash, a cap) stops the others (settleShards), and the run reports the
- * verdicts the shards gave, a stopped one's as GUT printed them, failing with that shard's failure:
- * a rejected launch is the run's `launch`, and thrown as it is when no shard started.
+ * A shard's run (playShard), in `first`'s engine when it is the run's first and has one, which is
+ * told when it ends.
+ * @param ctx - The operation's context, with the shards' signal.
+ * @param first - Where it plays, given one.
+ * @param tests - The tests.
+ * @param site - The shard's site.
+ * @returns As playShard does.
+ */
+async function playFirst(
+  ctx: Context,
+  first: FirstShard | undefined,
+  tests: readonly string[],
+  site: ShardSite,
+): ReturnType<typeof playShard> {
+  if (first === undefined) return playShard(ctx, tests, site)
+  try {
+    return await playShard({ ...first.ctx, signal: ctx.signal }, tests, site)
+  } finally {
+    first.ended()
+  }
+}
+
+/**
+ * The shards' runs merged into one, its log and report written beside theirs.
  * @param ctx - The operation's context.
  * @param tests - The tests.
- * @param shards - The shards.
- * @param gutPick - The gut pick.
- * @param gutPick.grep - The grep.
- * @param gutPick.testFunction - The test function.
- * @returns The shards played at once, each its own GUT process taking its own engine slot and
- *   memory claim, then merged.
+ * @param ends - How each shard ended.
+ * @param grep - Picks the log lines the run returns.
+ * @returns The merged run.
  */
-export async function playShards(
+function mergedRun(
   ctx: Context,
   tests: readonly string[],
-  shards: readonly (readonly string[])[],
-  { grep, testFunction }: GutPick,
-): Promise<Played> {
-  const job = jobOf(ctx)
-  if (shards.length === 1) {
-    const { run, scratch } = await playShard(ctx, tests, {
-      project: 'tests_project',
-      log: job.log('gut'),
-      pick: { grep, testFunction },
-    })
-    return { gut: run, scratch }
-  }
-  const sites = shards.map((files, i) => ({ tests: files, log: job.log(`gut-${i + 1}`) }))
-  const ends = await settleShards(sites, ctx.signal, (site, i, signal) =>
-    playShard({ ...ctx, signal }, site.tests, {
-      project: `tests_project_${i + 1}`,
-      log: site.log,
-      // The merged log is grepped once, below.
-      pick: { testFunction },
-      shard: i + 1,
-    }),
-  )
-  const failure = ends.find((end) => end.kind === 'failed')
-  const started =
-    ends.some((end) => end.kind === 'played') || sites.some(({ log }) => existsSync(log))
-  if (failure !== undefined && !started) throw failure.error
+  ends: readonly ShardEnd<ShardFiles, Readonly<{ run: GutRun }>>[],
+  grep: RegExp | undefined,
+): GutRun {
   const runs = shardRuns(ends)
-  const log = job.log('gut')
-  const text = sites
-    .map(({ tests: files, log: own }, i) => {
+  const log = jobOf(ctx).log('gut')
+  const text = ends
+    .map(({ shard: { tests: files, log: own } }, i) => {
       const lines = existsSync(own) ? readFileSync(own, 'utf8') : ''
-      return `==== ${shardName(i, sites.length, files.length)}: ${own} ====\n${lines}`
+      return `==== ${shardName(i, ends.length, files.length)}: ${own} ====\n${lines}`
     })
     .join('\n')
   writeFileSync(log, text)
@@ -184,12 +183,62 @@ export async function playShards(
     ),
   )
   const seconds = Math.max(...runs.map(({ run }) => run.seconds))
-  const gut = mergeRuns(tests, runs, {
+  return mergeRuns(tests, runs, {
     log,
     junit,
     seconds,
     ...(grep === undefined ? {} : { lines: runLines(text, grep) }),
   })
+}
+
+/**
+ * The shards played at once, each its own GUT process taking its own engine slot and memory claim
+ * (the first plays in `first`'s, given one), then merged: gut.log holds each shard's log
+ * (logs/gut-<n>.log) under its name, gut.junit.xml their reports, and the run's seconds are its
+ * longest shard's. A shard that fails as a whole (its launch rejected, a crash, a cap) stops the
+ * others (settleShards), and the run reports the verdicts the shards gave, a stopped one's as GUT
+ * printed them, failing with that shard's failure:
+ * a rejected launch is the run's `launch`, and thrown as it is when no shard started.
+ * @param ctx - The operation's context.
+ * @param tests - The tests.
+ * @param shards - The shards.
+ * @param gutPick - The gut pick.
+ * @param gutPick.grep - The grep.
+ * @param gutPick.testFunction - The test function.
+ * @param gutPick.first - Where the first shard plays, when not beside the others.
+ * @returns The shards played at once, each its own GUT process taking its own engine slot and
+ *   memory claim, then merged.
+ */
+export async function playShards(
+  ctx: Context,
+  tests: readonly string[],
+  shards: readonly (readonly string[])[],
+  { grep, testFunction, first }: GutPick & Readonly<{ first?: FirstShard | undefined }>,
+): Promise<Played> {
+  const job = jobOf(ctx)
+  if (shards.length === 1) {
+    const { run, scratch } = await playFirst(ctx, first, tests, {
+      project: 'tests_project',
+      log: job.log('gut'),
+      pick: { grep, testFunction },
+    })
+    return { gut: run, scratch }
+  }
+  const sites = shards.map((files, i) => ({ tests: files, log: job.log(`gut-${i + 1}`) }))
+  const ends = await settleShards(sites, ctx.signal, (site, i, signal) =>
+    playFirst({ ...ctx, signal }, i === 0 ? first : undefined, site.tests, {
+      project: `tests_project_${i + 1}`,
+      log: site.log,
+      // The merged log is grepped once, below.
+      pick: { testFunction },
+      shard: i + 1,
+    }),
+  )
+  const failure = ends.find((end) => end.kind === 'failed')
+  const started =
+    ends.some((end) => end.kind === 'played') || sites.some(({ log }) => existsSync(log))
+  if (failure !== undefined && !started) throw failure.error
+  const gut = mergedRun(ctx, tests, ends, grep)
   return {
     gut,
     scratch: scratchFolder(ctx),

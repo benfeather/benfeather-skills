@@ -6,6 +6,9 @@ import { assertEngine } from '../core/engine-errors.ts'
 import { engineClaims } from '../core/engine-limits.ts'
 import { privateCommand } from '../core/environment.ts'
 import { type Context, jobOf } from '../core/operations.ts'
+import { ensureImportCache, inEngineProject } from '../engine/godot.ts'
+import { requireVerdict, verdictData } from '../verdict/verdict.ts'
+import { scratchWritten, testScratch } from './scratch.ts'
 
 /**
  * Runs the configured tests.command on the private project in place of GUT, as one engine: its log,
@@ -16,7 +19,7 @@ import { type Context, jobOf } from '../core/operations.ts'
  * @param names - The names.
  * @returns What it gives.
  */
-export async function runConfiguredTests(
+async function launchCommand(
   ctx: Context,
   project: string,
   command: readonly string[],
@@ -44,4 +47,32 @@ export async function runConfiguredTests(
   )
   assertEngine(result, 'Configured test runner', config(ctx.ws).engine.knownErrors)
   return { log: result.log, ...(result.note === undefined ? {} : { note: result.note }) }
+}
+
+/**
+ * The configured tests.command's run on a private project: it reads the names itself, and its exit
+ * is its one verdict.
+ * @param ctx - The operation's context.
+ * @param command - The command.
+ * @param names - The names.
+ * @returns What it gives.
+ */
+export async function runConfiguredTests(
+  ctx: Context,
+  command: readonly string[],
+  names: readonly string[],
+): Promise<Record<string, unknown>> {
+  const importCache = await ensureImportCache(ctx)
+  return inEngineProject(ctx, 'tests_project', async (project) => {
+    const scratch = testScratch(ctx, project)
+    const { log, note } = await launchCommand(ctx, project, command, names)
+    const cases = [{ name: 'tests.command', ok: true }]
+    return {
+      ...verdictData(requireVerdict({ noun: 'test', cases }, 'TESTS_FAILED'), cases),
+      log,
+      ...(note === undefined ? {} : { note }),
+      ...scratchWritten(scratch),
+      ...(importCache ? { importCache } : {}),
+    }
+  })
 }
