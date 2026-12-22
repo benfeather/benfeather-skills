@@ -14,6 +14,7 @@ import type { Pool } from './slot-pool.ts'
 import {
   giveUpIfLate,
   lookAtQueue,
+  refuseEndlessWait,
   startWait,
   waitReporter,
   type WaitClock,
@@ -40,6 +41,8 @@ export type GrantRequest = Readonly<{
    * once, whatever the pool holds and whoever queues, its record counted against the pool.
    */
   player?: boolean | undefined
+  /** Its process stays open until somebody closes it, so nothing queues behind it. */
+  lasting?: boolean | undefined
   /**
    * How long it waits in the queue without the queue ahead moving before RESOURCE_BUSY (Infinity
    * for however long); while it moves, up to a cap (slot-wait.ts).
@@ -226,6 +229,7 @@ async function tryOnce(
     const now = performance.now()
     const clock = lookAtQueue(state.clock, { holders, ahead }, now, given.waitMs)
     const at = { ...state, me: claim.me, clock }
+    if (!entry.player) refuseEndlessWait(waiter(entry, at), holders)
     if (fits(entry, at, { holders, ahead, capped: claim.capped !== undefined })) {
       if (state.waiting && now >= clock.deadline)
         giveUpIfLate(waiter(entry, at), holders, ahead, { now, ms: now - state.started })
@@ -310,6 +314,7 @@ export async function takeGrant(ws: Workspace, request: GrantRequest): Promise<P
   const me = {
     ...holderRecord(ws, request.operation, { extra: need - covered, need, job, parent }),
     ...(pool.limit === undefined ? {} : { limit: pool.limit }),
+    ...(request.lasting === true ? { lasting: true as const } : {}),
   }
   const { inClaim } = request
   const folder = poolFolder(pool)

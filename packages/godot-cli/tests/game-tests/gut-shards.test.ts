@@ -249,19 +249,27 @@ inIsolation(
 )
 
 inIsolation(
-  'a wide run whose every shard is refused its launch fails as the launch did',
+  'a wide run none of whose shards can launch fails as the launch did',
+  async () => {
+    const f = wideRun(24, 2)
+    f.write('.tmp/godot', '#!/bin/sh\necho 3.0.0.stable\n')
+    const wide = await execute('test', {}, f.ws.root)
+    expect(wide.error?.code).toBe('ENGINE_VERSION_UNSUPPORTED')
+    expect(wide.error?.message).not.toContain('shard')
+  },
+  60_000,
+)
+
+inIsolation(
+  'a wide run gives the engine it queued for back with its first shard, so the next plays in it',
   async () => {
     const f = wideRun(24, 2)
     ownEnv()['ENGINE_RUNTIME_SLOTS'] = '2'
-    admission.refused = {
-      refuses: (log) => /gut-\d+\.log$/u.test(log),
-      ready: () => Promise.resolve(),
-    }
-    const holder = await holdSlots(f.ws, 2, 'verify')
+    // Held until the run ends: only the first shard's slot can ever serve the second.
+    const holder = await holdSlots(f.ws, 1, 'verify')
     try {
       const wide = await execute('test', {}, f.ws.root)
-      expect(wide.error).toMatchObject({ code: 'RESOURCE_BUSY', retryable: true })
-      expect(wide.error?.message).not.toContain('shard')
+      expect(wide.data).toMatchObject({ ...passedTests(24), shards: 2 })
     } finally {
       await holder.release()
     }
