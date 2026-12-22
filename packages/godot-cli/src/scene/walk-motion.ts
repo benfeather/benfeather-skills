@@ -18,10 +18,13 @@ export type Moment = Readonly<{
 }>
 
 /**
- * How much a block differs between two pictures once what they show may have swayed: the mean of
- * how far each pixel is from anything the other picture shows within `reach` pixels of it. It is
- * taken from each picture to the other and the larger given, so a thing only one of them shows
- * still differs, however plain the background it hides.
+ * How much a block differs between two pictures once what they show may have swayed: how far its
+ * pixels are from anything the other picture shows within `reach` pixels of them, or its mean from
+ * the other's wherever the block may have moved, whichever is more. The means tell faces that fight
+ * in a fine grain, both of them near every pixel, from leaves: a run shows more of one face than
+ * the other run does, while leaves that sway only move. It is taken from each picture to the other
+ * and the larger given, so a thing only one of them shows still differs, however plain the
+ * background it hides.
  * @param pictures - The two pictures.
  * @param block - The block's side in pixels.
  * @param cell - The block.
@@ -35,15 +38,64 @@ export function swayedApart(
   reach: number,
 ): number {
   const [first, second] = pictures
-  const apart = (from: Plane, into: Plane) =>
-    cellMean(from, block, cell, (x, y) =>
-      outOfRange(into, valueAt(from.values, y * from.width + x), {
-        x: [x - reach, x + reach],
-        y: [y - reach, y + reach],
-      }),
-    )
-  return Math.max(apart(first, second), apart(second, first))
+  const at = { block, cell, reach }
+  return Math.max(
+    pixelsApart(first, second, at),
+    pixelsApart(second, first, at),
+    meansApart(first, second, at),
+    meansApart(second, first, at),
+  )
 }
+
+/** A block, and the most pixels along each axis that it may have moved. */
+type Swaying = Readonly<{ block: number; cell: number; reach: number }>
+
+/**
+ * The mean, over a block, of how far each pixel is from what another picture shows around it.
+ * @param from - The block's picture.
+ * @param into - The other.
+ * @param at - The block.
+ * @param at.block - Its side in pixels.
+ * @param at.cell - Its place in the grid.
+ * @param at.reach - The most pixels it may have moved.
+ * @returns The mean distance.
+ */
+const pixelsApart = (from: Plane, into: Plane, { block, cell, reach }: Swaying): number =>
+  cellMean(from, block, cell, (x, y) =>
+    outOfRange(into, valueAt(from.values, y * from.width + x), {
+      x: [x - reach, x + reach],
+      y: [y - reach, y + reach],
+    }),
+  )
+
+/**
+ * How far a block's mean is outside the range of the means it has in another picture, moved each
+ * way there.
+ * @param from - The block's picture.
+ * @param into - The other.
+ * @param at - The block.
+ * @param at.block - Its side in pixels.
+ * @param at.cell - Its place in the grid.
+ * @param at.reach - The most pixels it may have moved.
+ * @returns The distance, 0 within the range.
+ */
+function meansApart(from: Plane, into: Plane, { block, cell, reach }: Swaying): number {
+  const side = 2 * reach + 1
+  const means = Float32Array.from({ length: side * side }, (_, offset) => {
+    const [right, down] = [(offset % side) - reach, Math.floor(offset / side) - reach]
+    return cellMean(into, block, cell, (x, y) => {
+      const [toX, toY] = [within(x + right, into.width), within(y + down, into.height)]
+      return valueAt(into.values, toY * into.width + toX)
+    })
+  })
+  const mean = cellMean(from, block, cell, (x, y) => valueAt(from.values, y * from.width + x))
+  return outOfRange({ width: side, height: side, values: means }, mean, {
+    x: [0, side],
+    y: [0, side],
+  })
+}
+
+const within = (place: number, size: number): number => Math.min(size - 1, Math.max(0, place))
 
 /** A span of a plane's columns and of its rows, both ends in it. */
 type Window = Readonly<Record<'x' | 'y', readonly [number, number]>>

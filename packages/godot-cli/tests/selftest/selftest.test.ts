@@ -26,7 +26,7 @@ function gutFolder(): string {
  * A godot-cli that fails every command it is given, as one whose engine is missing would.
  * @returns A godot-cli that fails every command it is given, as one whose engine is missing would.
  */
-const failing: Run = () => ({
+const failing: Run = async () => ({
   stdout: `${JSON.stringify({
     version: 1,
     ok: false,
@@ -39,13 +39,14 @@ const failing: Run = () => ({
 })
 
 /**
- * The machine the selftest runs on: a stand-in Godot and the given godot-cli.
+ * The machine the selftest runs on: a stand-in Godot, the given godot-cli, and a GPU as on macOS or
+ * software drawing as on Linux.
  * @param run - The run.
  * @param gpu - Whether it uses the GPU.
  * @returns The machine the selftest runs on.
  */
 function machine(run: Run, gpu: boolean): SelftestMachine {
-  return { env: { GODOT: fakeEngine(folder()) }, run, gpu }
+  return { env: { GODOT: fakeEngine(folder()) }, run, software: !gpu, gpu }
 }
 
 /**
@@ -55,35 +56,38 @@ function machine(run: Run, gpu: boolean): SelftestMachine {
  * @param on - The machine it runs on.
  * @returns The selftest's printed report, as it ran with `args` on `on`, and its exit status.
  */
-function report(args: readonly string[], json: boolean, on: SelftestMachine) {
+async function report(args: readonly string[], json: boolean, on: SelftestMachine) {
   const log = vi.spyOn(console, 'log').mockImplementation(() => {})
-  const status = selftest(args, json, on)
+  const status = await selftest(args, json, on)
   const printed = log.mock.calls.join('\n')
   log.mockRestore()
   return { status, printed }
 }
 
-it('prints its usage for --help and runs nothing', () => {
-  const { status, printed } = report(['--help'], false, machine(failing, false))
+it('prints its usage for --help and runs nothing', async () => {
+  const { status, printed } = await report(['--help'], false, machine(failing, false))
   expect(status).toBe(0)
   expect(printed).toContain('--keep DIR')
 })
 
-it("runs each check through godot-cli in the fixture it builds, failing each command's failure", () => {
+it("runs each check through godot-cli in the fixture or a worktree of it, failing each command's failure", async () => {
   const roots = new Set<string>()
   const run: Run = (root, args) => {
     roots.add(root)
     return failing(root, args)
   }
   const kept = join(folder(), 'kept')
-  const { status, printed } = report(
+  const { status, printed } = await report(
     ['--keep', kept, '--gut', gutFolder()],
     true,
     machine(run, true),
   )
   expect(status).toBe(1)
-  expect(roots).toEqual(new Set([kept]))
-  expect(existsSync(join(kept, 'project.godot'))).toBe(true)
+  expect(roots.has(kept)).toBe(true)
+  for (const root of roots) {
+    expect(root.startsWith(kept)).toBe(true)
+    expect(existsSync(join(root, 'project.godot'))).toBe(true)
+  }
   expect(JSON.parse(printed)).toMatchObject({
     ok: false,
     skipped: 0,
@@ -95,12 +99,24 @@ it("runs each check through godot-cli in the fixture it builds, failing each com
   })
 })
 
-it('skips the GUT and GPU checks without them, and reports the files a command left', () => {
+it('gives the checks that run side by side the import cache the first one built', async () => {
+  const uncached: string[] = []
+  const run: Run = (root, args) => {
+    const cache = join(root, '.godot')
+    if (args.includes('import')) mkdirSync(cache)
+    else if (!existsSync(cache)) uncached.push(root)
+    return failing(root, args)
+  }
+  await report([], false, machine(run, false))
+  expect(uncached).toEqual([])
+})
+
+it('skips the GUT and GPU checks without them, and reports the files a command left', async () => {
   const run: Run = (root, args) => {
     appendFileSync(join(root, 'stray.txt'), 'left behind\n')
     return failing(root, args)
   }
-  const { status, printed } = report([], false, machine(run, false))
+  const { status, printed } = await report([], false, machine(run, false))
   expect(status).toBe(1)
   expect(printed).toMatch(/^FAIL selftest: /u)
   expect(printed).toContain('SKIP test (GUT)')

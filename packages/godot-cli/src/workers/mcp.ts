@@ -4,10 +4,14 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-import { ownEnv } from '@benfeather-skills/engine-runtime'
+import { nextLook, ownEnv } from '@benfeather-skills/engine-runtime'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
-import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
+import {
+  ErrorCode,
+  McpError,
+  ToolListChangedNotificationSchema,
+} from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 
 import { present } from '../core/narrow.ts'
@@ -109,13 +113,20 @@ async function discover(callTool: CallTool, groups: readonly string[]): Promise<
     throw new Error(`Discovery failed: ${JSON.stringify(discovered)}`)
 }
 
+/**
+ * The waits between a dropped session's tries, short at first: an editor drops it only while it is
+ * too busy to read its auth, which may end at any moment.
+ */
+const retryAfterMs = [250, 500, 1000, 2000, 3000, 3000, 3000]
+
 // The editor drops some sessions during its auth handshake ("auth timeout"); such a call never
 // reached the editor, so sending it again is safe.
 async function callWithRetry(callTool: CallTool, call: Call): Promise<ToolResult> {
   let result = await callTool(call)
-  for (let retry = 0; retry < 4 && authFailed(result); retry++) {
+  for (const waitMs of retryAfterMs) {
+    if (!authFailed(result)) break
     // oxlint-disable-next-line eslint/no-await-in-loop -- a retry follows the failed try
-    await sleep(3_000)
+    await sleep(waitMs)
     // oxlint-disable-next-line eslint/no-await-in-loop -- a retry follows the failed try
     result = await callTool(call)
   }
@@ -224,7 +235,10 @@ export async function relay(argv: readonly string[]): Promise<void> {
       (tool) => tool.name,
     )
   // Until the server pin has NPGameDev/godot-mcp-server#82; wait-for-discovery.ts says why.
-  const callTool = waitForDiscovery(send, listNames)
+  // The server says when it registers a tool, so the wait lists them then.
+  using looks = nextLook({ slowestMs: 250, signal })
+  client.setNotificationHandler(ToolListChangedNotificationSchema, looks.wake)
+  const callTool = waitForDiscovery(send, listNames, { sleep: looks.again })
   const results: { name: string; result: unknown }[] = []
   try {
     await client.connect(transport)

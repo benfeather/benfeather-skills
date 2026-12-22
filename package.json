@@ -22,6 +22,7 @@
     "prepare": "scripts/install-hooks.sh",
     "python": "bun run --filter @benfeather/blender-cli python",
     "release": "bash scripts/release_test.sh",
+    "selftests": "scripts/selftests.sh",
     "skills": "bun packages/skill-lint/src/cli.ts",
     "tarball": "scripts/pack-release.sh 0.0.0 .tmp/release",
     "test": "bun run --sequential --filter '*' test",

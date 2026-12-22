@@ -5,19 +5,15 @@
 export { cancelJob } from './job-cancel.ts'
 export { dedicateToJob, Job, jobVariable } from './jobs.ts'
 export type { JobOptions } from './jobs.ts'
-export {
-  inspectJob,
-  JOB_POLL_MS,
-  jobChildren,
-  jobDirectory,
-  listJobs,
-  settledJob,
-  unsettled,
-} from './job-store.ts'
+export { inspectJob, jobChildren, jobDirectory, listJobs, unsettled } from './job-store.ts'
 export type { ChildRecord } from './job-children.ts'
 export type { JobRecord } from './job-store.ts'
-export { announceJob, launchWorker, markerVariable, startedJob } from './job-worker.ts'
+export { JOB_POLL_MS, settledJob } from './job-wait.ts'
+export { announceJob, markerVariable, startedJob } from './job-marker.ts'
+export { launchWorker } from './job-worker.ts'
 export type { Result } from './result.ts'
+export { awaitEnd } from './await-end.ts'
+export { changeOf, leaving, nextLook } from './next-look.ts'
 
 export { memoryPool } from './memory-pool.ts'
 export { poolDirectory, poolsRoot, poolSize, repositoryPool } from './slot-pool.ts'

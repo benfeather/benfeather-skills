@@ -60,7 +60,8 @@
               }
             else
               pkgs.godot_4_7;
-          # For running blender-cli by hand: the gate's tests use a stand-in Blender, so CI needn't fetch it
+          # For running blender-cli by hand: the gate's tests use a stand-in Blender, and only CI's
+          # selftests job fetches one on Linux
           macOnly = [ pkgs.blender ];
           # unshare and ip give each engine test a network of its own, Xvfb a display to record and
           # sway a Wayland one

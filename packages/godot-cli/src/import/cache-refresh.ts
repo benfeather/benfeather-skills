@@ -2,7 +2,7 @@ import { ToolError } from '@benfeather-skills/engine-runtime'
 
 import { editorPids } from '../core/editors.ts'
 import type { Context } from '../core/operations.ts'
-import { refreshOrRestartEditor } from '../editor/editor.ts'
+import { refreshOrRestartEditor } from '../editor/refresh.ts'
 import { ensureImportCache, type ImportCacheReport } from '../engine/godot.ts'
 import { describeDrift, driftNames } from './class-cache.ts'
 import { firstNames, refuseStalePostImportScripts } from './editor-owned.ts'

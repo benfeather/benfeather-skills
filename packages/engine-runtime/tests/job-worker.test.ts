@@ -13,6 +13,13 @@ afterEach(() => {
   for (const close of closing.splice(0)) close()
 })
 
+// What a worker's script answers with, its marker written whole, as announceJob writes it: the wait
+// looks the moment the marker is there.
+const answer = `const answer = async (text) => {
+  await Bun.write(marker + '.tmp', text)
+  ;(await import('node:fs')).renameSync(marker + '.tmp', marker)
+}`
+
 /**
  * Starts a worker whose script is `body`, run with its request and marker paths in argv.
  * @param body - The script's body.
@@ -22,14 +29,14 @@ function launch(body: string) {
   const { ws, close } = checkout()
   closing.push(close)
   const script = join(ws.root, 'worker.ts')
-  writeFileSync(script, `const [request, marker] = process.argv.slice(2)\n${body}\n`)
+  writeFileSync(script, `const [request, marker] = process.argv.slice(2)\n${answer}\n${body}\n`)
   return launchWorker({ ws, script, request: { operation: 'sheet' }, env: ownEnv() })
 }
 
 it("a worker that starts its job answers with the job's ID", async () => {
   const launched = await launch(
     `const input = JSON.parse(await Bun.file(request).text())
-await Bun.write(marker, JSON.stringify({ version: 1, jobId: input.operation + '-1', state: 'running' }))`,
+await answer(JSON.stringify({ version: 1, jobId: input.operation + '-1', state: 'running' }))`,
   )
   expect(launched.started?.jobId).toBe('sheet-1')
 })
@@ -83,7 +90,7 @@ it('a worker that exits without answering says nothing', async () => {
 
 it('a worker whose job failed to start answers with its error', async () => {
   const launching = launch(
-    `await Bun.write(marker, JSON.stringify({ ok: false, jobId: null, error: { code: 'LOW_MEMORY', message: 'Too little memory.', details: null } }))`,
+    `await answer(JSON.stringify({ ok: false, jobId: null, error: { code: 'LOW_MEMORY', message: 'Too little memory.', details: null } }))`,
   )
   await expect(launching).rejects.toMatchObject({ code: 'LOW_MEMORY' })
 })
@@ -96,8 +103,9 @@ it('a worker started inside a job runs apart from it and holds none of its grant
   writeFileSync(
     script,
     `const [, marker] = process.argv.slice(2)
+${answer}
 const seen = ${JSON.stringify(inherited)}.filter((name) => process.env[name] !== undefined)
-await Bun.write(marker, JSON.stringify({ version: 1, jobId: seen.join(',') || 'apart', state: 'running' }))\n`,
+await answer(JSON.stringify({ version: 1, jobId: seen.join(',') || 'apart', state: 'running' }))\n`,
   )
   const env = { ...ownEnv(), ...Object.fromEntries(inherited.map((name) => [name, 'wrapper'])) }
   const launched = await launchWorker({ ws, script, request: {}, env })

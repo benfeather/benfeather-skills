@@ -124,6 +124,8 @@ describe('temporal detectors', () => {
     const fight = (share: number) =>
       plane((x, y) => ((x * 7919 + y * 104_729) % 101 < share ? 40 : 200))
     expect(runFlicker(fight(3), fight(60), defaultTuning)).not.toBeNull()
+    // Both shades within a few pixels everywhere, in both runs, but not as much of each.
+    expect(runFlicker(fight(25), fight(75), defaultTuning)).not.toBeNull()
   })
 
   it("blink lets a lamp pass that a turn carries over the frame's edge, entering or leaving", () => {
