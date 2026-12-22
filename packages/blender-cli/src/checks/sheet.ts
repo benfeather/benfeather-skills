@@ -70,7 +70,7 @@ function isRegion(region: string): boolean {
  */
 function refuse(values: CheckValues): string | undefined {
   const { focus, focus_from_audit: audit, focus_only: only } = values
-  const regions = Array.isArray(focus) ? focus.map(String) : []
+  const regions = [focus].flat().map(String)
   const unknown = regions.find((region) => !isRegion(region))
   if (unknown !== undefined)
     return `--focus takes ${sides.join(', ')} or centre, joined by dashes, or x,y,z or x0,y0,z0,x1,y1,z1, not ${JSON.stringify(unknown)}`

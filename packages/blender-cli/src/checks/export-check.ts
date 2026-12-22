@@ -34,6 +34,7 @@ export const exportCheckArguments: CheckArguments = {
     {
       name: '--pivot',
       takes: 'one',
+      metavar: 'PIVOT',
       choices: ['bottom', 'top'],
       fallback: 'bottom',
       help: 'the point at z 0: the lowest (bottom, the default) or highest (top)',

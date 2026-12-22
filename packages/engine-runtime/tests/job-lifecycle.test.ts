@@ -40,6 +40,13 @@ it('a queued job runs from begin(), on the sources as they are then, and begins 
   unhooked.finish('passed', null)
 })
 
+it('a job that ends in its queue ran on no sources, so none changed under it', () => {
+  let reads = 0
+  const job = new Job(scratch(), 'render', {}, { queued: true, provenance: () => ++reads })
+  job.finish('cancelled', null)
+  expect(saved(job)).toMatchObject({ state: 'cancelled', provenance: 1, sourceChanged: false })
+})
+
 it('a job waits for engine slots, the GPU and memory at once, until each wait is given up', () => {
   const job = new Job(scratch(), 'render', {})
   const slots = job.waitFor(2)

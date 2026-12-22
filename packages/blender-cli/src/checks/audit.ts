@@ -124,6 +124,7 @@ export const auditArguments: CheckArguments = {
     {
       name: '--symmetry-axis',
       takes: 'one',
+      metavar: 'AXIS',
       choices: ['x', 'y'],
       fallback: 'x',
       help: 'mirror about the world plane AXIS = 0 (default x: left/right)',
@@ -139,6 +140,7 @@ export const auditArguments: CheckArguments = {
     {
       name: '--pivot',
       takes: 'one',
+      metavar: 'PIVOT',
       choices: ['bottom', 'top'],
       fallback: 'bottom',
       help: 'the point ground_z holds at z 0: the lowest (bottom, the default) or the highest (top, for a hung fixture)',

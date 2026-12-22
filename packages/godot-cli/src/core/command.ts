@@ -136,7 +136,7 @@ export function helpText(json: boolean): string {
 export async function runCommandLine(
   argv: readonly string[],
   run: RunOperation,
-  known: readonly string[] = [],
+  known: readonly string[],
 ): Promise<void> {
   let node = operationTree()
   let word: string | undefined

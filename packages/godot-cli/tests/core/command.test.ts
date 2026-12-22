@@ -29,7 +29,7 @@ async function route(argv: readonly string[]) {
     calls.push({ op, name: op.name, args, usage: usage() })
   }
   const log = vi.spyOn(console, 'log').mockImplementation(() => {})
-  await runCommandLine(argv, run)
+  await runCommandLine(argv, run, [])
   return { calls, printed: log.mock.calls.map((call) => call.join(' ')).join('\n') }
 }
 

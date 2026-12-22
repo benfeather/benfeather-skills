@@ -4,7 +4,7 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-import { ToolError } from '@benfeather-skills/engine-runtime'
+import { asToolError, ToolError } from '@benfeather-skills/engine-runtime'
 
 /** What an option's word must be: any text unless told, or a file that exists. */
 type WordType = 'whole' | 'number' | 'file'
@@ -12,12 +12,14 @@ type WordType = 'whole' | 'number' | 'file'
 /** An option's value: a word, a number, every word it took, or whether its flag was given. */
 type Value = string | number | boolean | readonly (string | number)[]
 
+/** The words after an option: none, one, or each up to the next option, shown as `metavar`. */
+type Takes =
+  | { readonly takes: 'flag' }
+  | { readonly takes: 'one' | 'many'; readonly metavar: string }
+
 /** One option of a check. */
-export interface CheckOption {
+export type CheckOption = Takes & {
   readonly name: `--${string}`
-  /** The words after it: none, one, or each up to the next option. */
-  readonly takes: 'flag' | 'one' | 'many'
-  readonly metavar?: string
   readonly type?: WordType
   readonly choices?: readonly string[]
   /** Its value when it isn't given; null without one, false for a flag. */
@@ -66,6 +68,19 @@ function wanted(option: CheckOption): string {
 }
 
 /**
+ * One word of an option as its value, or a message of what is wrong with it.
+ * @param option - The option.
+ * @param word - The word.
+ * @returns The value.
+ */
+function accepted(option: CheckOption, word: string): string | number {
+  const value = valueOf(option, word)
+  if (value === undefined)
+    throw new Error(`${option.name} takes ${wanted(option)}, not ${JSON.stringify(word)}`)
+  return value
+}
+
+/**
  * The value `option` gets from the words given to it, or a message of what is wrong with them.
  * @param option - The option.
  * @param words - The words up to the next option.
@@ -73,16 +88,10 @@ function wanted(option: CheckOption): string {
  */
 function read(option: CheckOption, words: readonly string[]): { value: Value; used: number } {
   if (option.takes === 'flag') return { value: true, used: 0 }
-  const taken = option.takes === 'one' ? words.slice(0, 1) : words
-  if (taken.length === 0) throw new Error(`${option.name} needs ${option.metavar ?? 'a value'}`)
-  const values = taken.map((word) => {
-    const value = valueOf(option, word)
-    if (value === undefined)
-      throw new Error(`${option.name} takes ${wanted(option)}, not ${JSON.stringify(word)}`)
-    return value
-  })
-  const [first = ''] = values
-  return { value: option.takes === 'one' ? first : values, used: taken.length }
+  const [first] = words
+  if (first === undefined) throw new Error(`${option.name} needs ${option.metavar}`)
+  if (option.takes === 'one') return { value: accepted(option, first), used: 1 }
+  return { value: words.map((word) => accepted(option, word)), used: words.length }
 }
 
 /**
@@ -107,19 +116,18 @@ function collect(
 ): { given: Record<string, Value>; rest: string[] } {
   const given: Record<string, Value> = {}
   const rest: string[] = []
-  for (let i = 0; i < words.length; i++) {
-    const word = words[i] ?? ''
+  const left = [...words]
+  for (let word = left.shift(); word !== undefined; word = left.shift()) {
     if (!word.startsWith('--')) {
       rest.push(word)
       continue
     }
     const option = spec.options.find(({ name }) => name === word)
     if (!option) throw new Error(`it has no option ${word}`)
-    const after = words.slice(i + 1)
-    const next = after.findIndex((other) => other.startsWith('--'))
-    const { value, used } = read(option, next < 0 ? after : after.slice(0, next))
+    const next = left.findIndex((other) => other.startsWith('--'))
+    const { value, used } = read(option, next < 0 ? left : left.slice(0, next))
     given[keyOf(option.name)] = value
-    i += used
+    left.splice(0, used)
   }
   return { given, rest }
 }
@@ -152,8 +160,12 @@ export function parseCheck(
       own.flatMap((word) => split(word)),
     )
     const { positionals, options } = spec
-    const missing = positionals[rest.length]
-    if (missing) throw new Error(`it needs ${missing.name.toUpperCase()}, ${missing.help}`)
+    const named = positionals.map((positional, i): [string, string] => {
+      const word = rest[i]
+      if (word === undefined)
+        throw new Error(`it needs ${positional.name.toUpperCase()}, ${positional.help}`)
+      return [positional.name, word]
+    })
     const extra = rest[positionals.length]
     if (extra !== undefined) throw new Error(`it takes no argument ${JSON.stringify(extra)}`)
     const absent = options.map((option): [string, Value | null] => [
@@ -163,7 +175,7 @@ export function parseCheck(
     const values = {
       ...Object.fromEntries(absent),
       ...given,
-      ...Object.fromEntries(positionals.map((positional, i) => [positional.name, rest[i] ?? null])),
+      ...Object.fromEntries(named),
     }
     const refusal = spec.refuse?.(values)
     if (refusal !== undefined) throw new Error(refusal)
@@ -171,7 +183,7 @@ export function parseCheck(
   } catch (error) {
     throw new ToolError(
       'INVALID_ARGUMENT',
-      `blender-cli ${name}: ${error instanceof Error ? error.message : String(error)}. See blender-cli ${name} --help.`,
+      `blender-cli ${name}: ${asToolError(error, false).message}. See blender-cli ${name} --help.`,
     )
   }
 }
@@ -200,9 +212,8 @@ export function requireFiles(spec: CheckArguments, values: CheckValues, cwd: str
  * @returns The text.
  */
 function shown(option: CheckOption): string {
-  const { name, takes, metavar = 'VALUE' } = option
-  if (takes === 'flag') return name
-  return takes === 'one' ? `${name} ${metavar}` : `${name} ${metavar}...`
+  if (option.takes === 'flag') return option.name
+  return `${option.name} ${option.metavar}${option.takes === 'many' ? '...' : ''}`
 }
 
 /**

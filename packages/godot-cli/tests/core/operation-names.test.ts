@@ -40,11 +40,15 @@ function projectOperation(name: string): void {
  */
 async function routed(argv: readonly string[]): Promise<string[]> {
   const ran: string[] = []
-  await runCommandLine(argv, async (op, args) => {
-    parseArguments(op, args)
-    ran.push(op.name)
-    await Promise.resolve()
-  })
+  await runCommandLine(
+    argv,
+    async (op, args) => {
+      parseArguments(op, args)
+      ran.push(op.name)
+      await Promise.resolve()
+    },
+    [],
+  )
   return ran
 }
 
