@@ -15,7 +15,7 @@ import { afterEach, expect } from 'vitest'
 
 import { stacksHeading } from '../../src/game-tests/run.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { defined, inIsolation, likeLinux, useFixtures } from '../support/fixtures.ts'
+import { defined, inIsolation, likeLinux, useFixtures, testLimitMs } from '../support/fixtures.ts'
 import { caseNames, gateTests } from '../support/gut-run.ts'
 import { execute } from '../support/in-process.ts'
 import { hostPlatform } from '../support/like-linux.ts'
@@ -90,7 +90,7 @@ likeLinux(
     expect(log).toMatch(/^Thread 1 .*\n#0 /mu)
     expect(existsSync(join(f.ws.state, 'jobs', defined(tests.jobId)))).toBe(true)
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation('a run that hangs before GUT names a test file says it hung between them', async () => {

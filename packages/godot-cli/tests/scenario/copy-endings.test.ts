@@ -68,17 +68,27 @@ it('a run cancelled before or while it plays stops its copies', async () => {
   expect(late.copies.every((copy) => !copy.ok)).toBe(true)
 })
 
-it('the first copy whose GPU falls back to software fails, and stops the others', async () => {
-  // A stand-in Xvfb gives its own process id as its display.
+/**
+ * An environment whose GPU has a stand-in driver, on a stand-in Xvfb that gives its own process id
+ * as its display.
+ * @returns The environment, and what removes its files.
+ */
+function gpuStandIn(): { env: Record<string, string | undefined>; close: () => void } {
   const bin = mkdtempSync(join(tmpdir(), 'gpu-displays-'))
-  writeFileSync(join(bin, 'Xvfb'), '#!/bin/sh\necho $$\nexec sleep 30\n')
+  writeFileSync(join(bin, 'Xvfb'), '#!/bin/sh\necho $$\nexec sleep 600\n')
   chmodSync(join(bin, 'Xvfb'), 0o755)
   writeFileSync(join(bin, 'gpu.json'), '{}')
-  const env = {
-    ...ownEnv(),
-    PATH: `${bin}:${ownEnv()['PATH'] ?? ''}`,
-    GODOT_CLI_VULKAN_GPU: join(bin, 'gpu.json'),
+  const path = `${bin}:${ownEnv()['PATH'] ?? ''}`
+  return {
+    env: { ...ownEnv(), PATH: path, GODOT_CLI_VULKAN_GPU: join(bin, 'gpu.json') },
+    close: () => {
+      rmSync(bin, { recursive: true, force: true })
+    },
   }
+}
+
+it('the first copy whose GPU falls back to software fails, and stops the others', async () => {
+  const { env, close } = gpuStandIn()
   // Both copies play before either falls back, however slowly the host started.
   const script =
     'echo Hosting\nuntil [ -s client.log ]; do sleep 0.05; done\necho "Vulkan 1.3 - Forward+ - Using Device: llvmpipe"\nsleep 30'
@@ -89,7 +99,28 @@ it('the first copy whose GPU falls back to software fails, and stops the others'
     expect(copies.filter((copy) => copy.error !== undefined)).toHaveLength(1)
     expect(copies.filter((copy) => copy.stopped !== undefined)).toHaveLength(1)
   } finally {
-    rmSync(bin, { recursive: true, force: true })
+    close()
+  }
+})
+
+it('a copy that falls back to software once another has failed is one the other stopped', async () => {
+  const fallback = 'echo "Vulkan 1.3 - Forward+ - Using Device: llvmpipe"'
+  const script = `echo Hosting
+if [ "$ROLE" = host ]; then until [ -s client.log ]; do sleep 0.05; done; ${fallback}; sleep 600; fi
+trap '${fallback}; exit' TERM
+echo waiting
+sleep 600 & wait`
+  const { env, close } = gpuStandIn()
+  try {
+    const w = { ...work(script, {}), render: 'gpu' as const }
+    const { copies } = played.parse(await scenarioWorker(w, env, new AbortController().signal))
+    expect(copies.find((copy) => copy.role === 'host')?.error).toMatch(/requested GPU/u)
+    expect(copies.find((copy) => copy.role === 'client')).toMatchObject({
+      ok: false,
+      stopped: 'stopped after host failed',
+    })
+  } finally {
+    close()
   }
 })
 

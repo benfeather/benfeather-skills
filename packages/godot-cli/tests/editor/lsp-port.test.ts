@@ -5,7 +5,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import { editorLspPort } from '../../src/core/editors.ts'
 import { editorProject } from '../support/editor-project.ts'
-import { poll } from '../support/fixtures.ts'
+import { until } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -25,6 +25,6 @@ it("the language server port is read from the checkout's open editor's --lsp-por
   cleanup.push(() => {
     editor.kill('SIGKILL')
   })
-  await poll(() => editorLspPort(root) !== null)
+  await until(() => editorLspPort(root) !== null)
   expect(editorLspPort(root)).toBe(6123)
 })

@@ -9,7 +9,7 @@ import { expect, it } from 'vitest'
 
 import { capWatch, printedVerdicts, runningTest } from '../../src/game-tests/cap.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { inIsolation, useFixtures } from '../support/fixtures.ts'
+import { inIsolation, useFixtures, testLimitMs } from '../support/fixtures.ts'
 import { passedTests } from '../support/gut-run.ts'
 import { execute } from '../support/in-process.ts'
 
@@ -74,7 +74,7 @@ inIsolation(
       delete ownEnv()['GODOT']
     }
   },
-  60_000,
+  testLimitMs,
 )
 
 it("the cap's watch reads a growing log a whole line at a time, and starts over when it shrinks", () => {

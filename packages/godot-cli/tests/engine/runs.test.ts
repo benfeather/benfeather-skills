@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { fixture, inIsolation, restoreEnv } from '../support/fixtures.ts'
+import { fixture, inIsolation, restoreEnv, testLimitMs } from '../support/fixtures.ts'
 import { heldGrant } from '../support/held-grant.ts'
 
 await loadOperations()
@@ -62,7 +62,7 @@ inIsolation(
       restoreEnv('GODOT', before)
     }
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -87,7 +87,7 @@ inIsolation(
       restoreEnv('GODOT', before)
     }
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -108,7 +108,7 @@ inIsolation(
       note: expect.stringMatching(/more than the pool/u) as unknown,
     })
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -127,5 +127,5 @@ inIsolation(
       /^gpu= slot=\S+/u,
     )
   },
-  60_000,
+  testLimitMs,
 )

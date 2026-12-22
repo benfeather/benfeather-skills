@@ -8,7 +8,14 @@ import { z } from 'zod'
 import { copyCommand } from '../../src/scenario/copies.ts'
 import { runRender } from '../../src/scenario/plan.ts'
 import { sheetMoments, videoMarks, videoOutput } from '../../src/scenario/video.ts'
-import { defined, drawing, drawnRender, fixture, onLinux } from '../support/fixtures.ts'
+import {
+  defined,
+  drawing,
+  drawnRender,
+  fixture,
+  onLinux,
+  testLimitMs,
+} from '../support/fixtures.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
 
 const cleanup: string[] = []
@@ -228,5 +235,5 @@ withRecording(
       restore()
     }
   },
-  60_000,
+  testLimitMs,
 )

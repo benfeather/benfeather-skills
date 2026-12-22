@@ -10,7 +10,7 @@ import { z } from 'zod'
 
 import { relay } from '../../src/workers/mcp.ts'
 import { fakes } from '../support/fakes.ts'
-import { poll } from '../support/fixtures.ts'
+import { until } from '../support/fixtures.ts'
 
 // The auth retry waits 3 s between tries; these tests don't.
 vi.mock(import('node:timers/promises'), async (original) => {
@@ -92,7 +92,7 @@ it('a call cut short by SIGTERM is named as attempted', async () => {
   const { f, output, done } = await session(['editor_refresh'], {
     env: { FAKE_HANG: 'editor_refresh' },
   })
-  await poll(() => existsSync(f.mcpLog))
+  await until(() => existsSync(f.mcpLog))
   process.emit('SIGTERM')
   await done
   expect(report(output)).toMatchObject({ ok: false, attempted: 'editor_refresh' })

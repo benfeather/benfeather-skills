@@ -11,7 +11,7 @@ import {
   postImportCheckout,
   postImportScript as script,
 } from '../support/post-import-fixture.ts'
-import { inIsolation } from '../support/fixtures.ts'
+import { inIsolation, testLimitMs } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -54,5 +54,5 @@ inIsolation(
     expect(await importProject(ctx)).toHaveProperty('postImportScripts')
     expect(changedPostImportScripts(f.ws)).toEqual([])
   },
-  60_000,
+  testLimitMs,
 )

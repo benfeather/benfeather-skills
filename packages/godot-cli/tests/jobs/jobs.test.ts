@@ -6,7 +6,7 @@ import { atomicJson, readJson, inspectJob, alive, ownEnv } from '@benfeather-ski
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
-import { defined, fixture, inIsolation } from '../support/fixtures.ts'
+import { defined, fixture, inIsolation, until } from '../support/fixtures.ts'
 
 const tools = resolve(import.meta.dirname, '../../src')
 const cleanup: (() => void)[] = []
@@ -27,16 +27,6 @@ function owned(child: ChildProcess): ChildProcess {
     }
   })
   return child
-}
-async function until<T>(probe: () => T | undefined | false, ms = 15_000): Promise<T> {
-  const deadline = Date.now() + ms
-  for (;;) {
-    const value = probe()
-    if (value !== undefined && value !== false) return value
-    if (Date.now() > deadline) throw new Error(`Timed out after ${ms} ms`)
-    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-    await Bun.sleep(50)
-  }
 }
 const pids = (path: string) =>
   existsSync(path) ? readFileSync(path, 'utf8').split('\n').filter(Boolean).map(Number) : []
@@ -128,7 +118,7 @@ inIsolation(
     // Starting another job finds the first interrupted and reaps the groups it recorded.
     const next = new Job(f.ws, 'fixture', {})
     next.finish('passed', null)
-    await until(() => gone(defined(copy)), 5000)
+    await until(() => gone(defined(copy)))
     expect(inspectJob(f.ws, id).state).toBe('interrupted')
   },
 )
@@ -145,8 +135,8 @@ inIsolation('job cancel stops a detached worker’s job and its children', async
   expect(inspectJob(f.ws, id).dedicated).toBe(true)
   const { cancelJob } = await import('@benfeather-skills/engine-runtime')
   expect((await cancelJob(f.ws, id)).state).toBe('cancelled')
-  await until(() => gone(defined(sleeper)), 5000)
-  await until(() => gone(defined(child.pid)), 5000)
+  await until(() => gone(defined(sleeper)))
+  await until(() => gone(defined(child.pid)))
 })
 
 it('a spec or script edited while a job runs changes its sources', () => {

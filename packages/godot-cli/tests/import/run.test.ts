@@ -9,7 +9,7 @@ import { z } from 'zod'
 
 import { Job } from '../../src/core/jobs.ts'
 import { importProject } from '../../src/engine/godot.ts'
-import { fixture, inIsolation } from '../support/fixtures.ts'
+import { fixture, inIsolation, testLimitMs } from '../support/fixtures.ts'
 import { instance } from '../support/shapes.ts'
 
 // A message of the import's log, as its warnings list it.
@@ -93,7 +93,7 @@ inIsolation(
     expect(message).toContain('res://vehicle.gd:243')
     expect(message).not.toContain('Sidearm')
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -108,7 +108,7 @@ inIsolation(
       ['sm_9mm_casing.fbx'],
     ])
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -124,7 +124,7 @@ inIsolation(
     expect(result.imported).toBe(true)
     expect(result.warnings.map((warning) => warning.line)).toEqual([line])
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -143,7 +143,7 @@ inIsolation(
       .parse(details)
     expect(attempts.at(-1)?.output).toContain('Godot crashed here.')
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -157,7 +157,7 @@ inIsolation(
     expect(lines.some((line) => line.startsWith('ERROR: Condition "mesh->'))).toBe(true)
     expect(result.warningCount).toBe(result.warnings.length)
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -181,5 +181,5 @@ inIsolation(
     }
     expect(dropped).toEqual([false, true])
   },
-  60_000,
+  testLimitMs,
 )

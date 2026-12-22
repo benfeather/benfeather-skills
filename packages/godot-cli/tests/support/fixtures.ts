@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
 import { git, pidNamespace, type Workspace, ownEnv } from '@benfeather-skills/engine-runtime'
+import { waitLimitMs } from '@benfeather-skills/vitest-setup/waits'
 import { afterEach, it } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'
@@ -39,20 +40,10 @@ export function restoreEnv(name: string, value: string | undefined): void {
   else ownEnv()[name] = value
 }
 
-/**
- * Waits until `done` holds, checking every few milliseconds, and fails once `timeoutMs` passes
- * without it. The cap is generous, so a loaded host only slows the wait (#100).
- * @param done - Whether it is done.
- * @param timeoutMs - The timeout ms.
- */
-export async function poll(done: () => boolean, timeoutMs = 60_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs
-  while (!done()) {
-    if (Date.now() > deadline) throw new Error(`poll: the condition never held in ${timeoutMs} ms`)
-    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-    await Bun.sleep(10)
-  }
-}
+export { testLimitMs, until } from '@benfeather-skills/vitest-setup/waits'
+
+/** The seconds an operation gets where its timeout isn't what the test is about: no load uses them up. */
+export const unhurriedS = waitLimitMs / 1000
 
 export const packageRoot = resolve(import.meta.dirname, '../..')
 export const cliPath = join(packageRoot, 'src/cli.ts')

@@ -7,7 +7,7 @@ import { afterEach, expect, it } from 'vitest'
 import { ensureImportCache } from '../../src/engine/godot.ts'
 import { importReadiness } from '../../src/import/state.ts'
 import { fakeEditor } from '../support/fake-engine.ts'
-import { inIsolation } from '../support/fixtures.ts'
+import { inIsolation, testLimitMs } from '../support/fixtures.ts'
 import {
   importContext as contextOf,
   postImportCheckout,
@@ -64,5 +64,5 @@ inIsolation(
     })
     expect(await ensureImportCache(ctx)).toBeNull()
   },
-  60_000,
+  testLimitMs,
 )

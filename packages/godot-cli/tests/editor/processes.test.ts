@@ -14,7 +14,7 @@ import { afterEach, expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { lease } from '../../src/core/locks.ts'
-import { fixture, poll } from '../support/fixtures.ts'
+import { fixture, until } from '../support/fixtures.ts'
 import { instance } from '../support/shapes.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
@@ -120,12 +120,12 @@ it('cancellation stops owned grandchildren', async () => {
     ],
     { cwd: f.ws.root, signal: controller.signal },
   )
-  await poll(() => writtenPid(file) > 0)
+  await until(() => writtenPid(file) > 0)
   const pid = writtenPid(file)
   controller.abort()
   await expect(task).rejects.toThrow('The operation was aborted')
   // alive counts a briefly unreaped zombie, which cannot execute code, as exited.
-  await poll(() => !alive(pid))
+  await until(() => !alive(pid))
   expect(alive(pid)).toBe(false)
 })
 it('compile failures stop a process before its normal timeout', async () => {

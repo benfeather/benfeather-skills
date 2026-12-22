@@ -75,6 +75,15 @@ it('a new editor still running past the deadline has not registered, and its fir
   })
 })
 
+it('a new editor that answers no call by its deadline is named as still running, with the last failure', async () => {
+  const { ctx, launcher } = opening()
+  await expect(awaitAnswer(ctx, launcher, Date.now())).rejects.toMatchObject({
+    code: 'EDITOR_NOT_READY',
+    message: expect.stringMatching(/still running.*auth timeout/u) as unknown,
+    details: { tries: 1 },
+  })
+})
+
 it('an editor that survives SIGKILL fails the stop', async () => {
   const { ctx, launcher } = opening()
   await expect(quitEditors(ctx, [launcher.pid], 0)).rejects.toMatchObject({

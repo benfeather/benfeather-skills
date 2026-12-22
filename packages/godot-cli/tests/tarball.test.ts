@@ -202,7 +202,7 @@ beforeAll(async () => {
   await writeFile(join(scratch, 'godot'), '#!/bin/sh\necho 4.7.0.stable\n', { mode: 0o755 })
   await mustRun(['bun', 'install', '--silent'], project)
   installed = await realpath(join(project, 'node_modules', NAME))
-}, 60_000)
+})
 
 afterAll(async () => {
   await rm(scratch, { recursive: true, force: true })

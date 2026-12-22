@@ -9,7 +9,7 @@ import { Job } from '../../src/core/jobs.ts'
 import { lease } from '../../src/core/locks.ts'
 import { define, execute, operations } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
-import { cliPath, useFixtures, defined } from '../support/fixtures.ts'
+import { cliPath, useFixtures, defined, until } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -122,18 +122,4 @@ it("a commit's gate stops, cancelling its job, when the commit that ran it dies"
  */
 function killIfAlive(pid: number): void {
   if (pid > 0 && alive(pid)) process.kill(pid, 'SIGKILL')
-}
-
-/**
- * Resolves once `done` holds, polling; rejects after `timeoutMs`.
- * @param done - Whether it is done.
- * @param timeoutMs - The timeout ms.
- */
-async function until(done: () => boolean, timeoutMs = 15_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs
-  while (!done()) {
-    if (Date.now() > deadline) throw new Error(`Not done within ${timeoutMs} ms.`)
-    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-    await Bun.sleep(50)
-  }
 }

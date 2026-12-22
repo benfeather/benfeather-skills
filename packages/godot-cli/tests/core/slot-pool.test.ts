@@ -20,7 +20,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 import { workspace } from '../../src/core/context.ts'
 import { godotPool } from '../../src/core/engine-limits.ts'
 import { holdSlots } from '../support/admissions.ts'
-import { defined, fixture } from '../support/fixtures.ts'
+import { defined, fixture, until } from '../support/fixtures.ts'
 
 let project: ReturnType<typeof fixture>
 beforeEach(() => {
@@ -31,16 +31,6 @@ afterEach(() => {
   delete ownEnv()['ENGINE_RUNTIME_SLOTS']
   project.close()
 })
-
-/**
- * Resolves once `ready` holds, polling, or fails after five seconds, which a busy machine may need.
- * @param ready - Whether it is ready.
- */
-async function until(ready: () => boolean): Promise<void> {
-  // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-  for (let i = 0; i < 500 && !ready(); i++) await Bun.sleep(10)
-  expect(ready()).toBe(true)
-}
 
 it('a dead holder is shown stale, then reaped by the next launch', async () => {
   const sleeper = spawn('sleep', ['30'])

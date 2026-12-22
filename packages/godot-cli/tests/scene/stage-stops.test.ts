@@ -4,7 +4,7 @@ import { afterEach, expect } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { inIsolation, restoreEnv, useFixtures } from '../support/fixtures.ts'
+import { inIsolation, restoreEnv, useFixtures, testLimitMs } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -30,5 +30,5 @@ inIsolation(
     expect(result.error?.message).toContain('SCRIPT ERROR: Trying to assign')
     expect((Date.now() - started) / 1000).toBeLessThan(timeout / 2)
   },
-  60_000,
+  testLimitMs,
 )

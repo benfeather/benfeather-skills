@@ -8,7 +8,7 @@ import { afterEach, expect, vi } from 'vitest'
 
 import { holdGpu, holdSlots } from '../support/admissions.ts'
 import { fakes } from '../support/fakes.ts'
-import { inIsolation, poll, useFixtures } from '../support/fixtures.ts'
+import { inIsolation, until, useFixtures } from '../support/fixtures.ts'
 import { execute, inProcess } from '../support/in-process.ts'
 
 const fixture = useFixtures()
@@ -77,7 +77,7 @@ inIsolation.each([
     try {
       const input = { views: 'views.json', render: 'gpu' }
       const views = inProcess(f.ws.root, 'scene views', input, env)
-      await poll(() => said.mock.calls.some(([line]) => notice.test(String(line))))
+      await until(() => said.mock.calls.some(([line]) => notice.test(String(line))))
       f.write('project.godot', '[application]\nconfig/name="changed"\n')
       const gate = await execute(
         'verify',

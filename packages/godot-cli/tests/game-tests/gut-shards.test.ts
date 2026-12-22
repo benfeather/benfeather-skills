@@ -8,7 +8,7 @@ import { z } from 'zod'
 
 import { holdSlots } from '../support/admissions.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { defined, inIsolation, useFixtures } from '../support/fixtures.ts'
+import { defined, inIsolation, useFixtures, testLimitMs } from '../support/fixtures.ts'
 import { caseNames, mergeFailure, passedTests } from '../support/gut-run.ts'
 import { execute } from '../support/in-process.ts'
 
@@ -105,7 +105,7 @@ inIsolation(
     const narrow = await execute('test', { names: ['p01', 'p02'] }, f.ws.root)
     expect(narrow.data).not.toHaveProperty('shards')
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -122,7 +122,7 @@ inIsolation(
     // A run with a problem keeps no seconds.
     expect(existsSync(join(f.ws.root, '.tmp/godot-cli/gut-times.jsonl'))).toBe(false)
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -142,7 +142,7 @@ inIsolation(
     expect(inside.data).toMatchObject(passedTests(24))
     expect(inside.data).not.toHaveProperty('shards')
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -160,7 +160,7 @@ inIsolation(
     )
     expect(holding).toHaveLength(2)
   },
-  60_000,
+  testLimitMs,
 )
 
 /**
@@ -249,7 +249,7 @@ inIsolation(
       details: { state: 'gate-busy' },
     })
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -270,7 +270,7 @@ inIsolation(
       await holder.release()
     }
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -290,5 +290,5 @@ inIsolation(
     expect(junit).toContain('name="test_one"')
     expect(junit).not.toContain('name="test_two"')
   },
-  60_000,
+  testLimitMs,
 )

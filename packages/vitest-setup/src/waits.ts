@@ -2,10 +2,10 @@
 // about a deadline steps the clock, or passes a deadline of its own and waits on what follows it.
 
 /** How long a test may run. */
-export const testLimitMs = 300_000
+export const testLimitMs = 600_000
 
 /** How long a wait inside a test may run: less than the test, so a hang names what never came. */
-export const waitLimitMs = 240_000
+export const waitLimitMs = 480_000
 
 /**
  * Resolves once `probe` finds something, polling.

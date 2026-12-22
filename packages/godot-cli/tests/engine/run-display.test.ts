@@ -8,7 +8,7 @@ import { displayPlan } from '../../src/engine/run-plan.ts'
 import type { Render } from '../../src/engine/visuals.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { drawnProject, setEnv } from '../support/drawn-project.ts'
-import { inIsolation, likeLinux } from '../support/fixtures.ts'
+import { inIsolation, likeLinux, testLimitMs } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -57,7 +57,7 @@ inIsolation(
     setEnv(desktop)
     expect((await shown(f.ws.root)).headless).toBe(true)
   },
-  60_000,
+  testLimitMs,
 )
 
 likeLinux(
@@ -71,7 +71,7 @@ likeLinux(
       display: ':99 none',
     })
   },
-  60_000,
+  testLimitMs,
 )
 
 likeLinux(
@@ -93,7 +93,7 @@ likeLinux(
       display: ':99 wayland-0',
     })
   },
-  60_000,
+  testLimitMs,
 )
 
 likeLinux(
@@ -107,7 +107,7 @@ likeLinux(
       display: expect.stringMatching(/^none \/.*\/wayland-9$/u) as unknown,
     })
   },
-  60_000,
+  testLimitMs,
 )
 
 it('display wayland on a run that draws nothing is refused, not run headless', async () => {

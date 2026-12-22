@@ -14,7 +14,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 
 import { desktopDisplay, desktopEnvironment } from '../../src/core/desktop-display.ts'
-import { poll, scratch, withProcfs } from '../support/fixtures.ts'
+import { until, scratch, withProcfs } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -94,7 +94,7 @@ async function deadSocket(path: string): Promise<void> {
     '-e',
     `Bun.listen({ unix: ${JSON.stringify(path)}, socket: { data() {} } }); setInterval(() => {}, 1e6)`,
   ])
-  await poll(() => existsSync(path), 10_000)
+  await until(() => existsSync(path), 10_000)
   listener.kill('SIGKILL')
   await listener.exited
 }

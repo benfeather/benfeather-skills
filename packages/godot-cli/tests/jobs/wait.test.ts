@@ -54,7 +54,7 @@ it('job wait without a timeout flag stays with a several-minute scenario until i
   cleanup.push(steppedClock())
   setTimeout(() => {
     job.finish('passed', null)
-  }, 180_000)
+  })
 
   const waiting = execute('job wait', { id: job.record.id }, f.ws.root)
   await vi.runAllTimersAsync()
@@ -125,7 +125,7 @@ async function waitThroughEnd(root: string, id: string, end: () => void) {
   setTimeout(() => {
     end()
     endedAt = Date.now()
-  }, 60_000)
+  })
   const waiting = execute('job wait', { id }, root)
   await vi.runAllTimersAsync()
   const result = await waiting

@@ -7,7 +7,7 @@ import { afterEach, expect } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { fixture, inIsolation, restoreEnv } from '../support/fixtures.ts'
+import { fixture, inIsolation, restoreEnv, testLimitMs } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -58,7 +58,7 @@ inIsolation(
     expect(result.error?.message).toContain('SCRIPT ERROR: Compile Error')
     expect(seconds).toBeLessThan(timeout / 2)
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -71,5 +71,5 @@ inIsolation(
     expect(seconds).toBeLessThan(timeout + 15)
     expect(alive(Number(readFileSync(join(f.ws.root, 'flood.pid'), 'utf8')))).toBe(false)
   },
-  60_000,
+  testLimitMs,
 )

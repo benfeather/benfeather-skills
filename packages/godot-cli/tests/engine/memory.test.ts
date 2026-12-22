@@ -20,7 +20,7 @@ import { z } from 'zod'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { defined, fixture, inIsolation } from '../support/fixtures.ts'
+import { defined, fixture, inIsolation, testLimitMs } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -75,7 +75,7 @@ inIsolation(
     // Stopped within a poll or two of the limit, short of the 2 GB it would have taken.
     expect(rssGB).toBeLessThan(1.25)
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -86,7 +86,7 @@ inIsolation(
     expect(result.error).toBeNull()
     expect(z.looseObject({ output: z.string() }).parse(result.data).output).toContain('held 64 MB')
   },
-  60_000,
+  testLimitMs,
 )
 
 it('an engine.memoryFloorGB over the machine’s RAM fails before the run starts, naming it, as no wait could meet it', async () => {

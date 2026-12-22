@@ -85,7 +85,7 @@ it('job start returns the error of a job that failed to start, and refuses one w
   expect(await startFailure(result, f.ws.root)).toEqual({ code: 'FILE_NOT_FOUND', settled: true })
   const invalid = await execute('job start', { operation: 'job list' }, f.ws.root)
   expect(invalid.error).toMatchObject({ code: 'INVALID_OPERATION' })
-}, 120_000)
+})
 
 it("a job's children, a nested job start or job among them, leave its worker's marker alone", () => {
   const f = setup()
@@ -168,7 +168,7 @@ it('job start --again launches beside a running twin, and says so when its worke
   const input = { operation: 'scenario run', input: { names: ['nope'] }, again: true }
   const result = await inProcess(f.ws.root, 'job start', input, env)
   expect(result.error).toMatchObject({ code: 'JOB_START_PENDING' })
-}, 30_000)
+})
 
 it("job start returns a launched job's marker, and the job runs to its end", async () => {
   const f = setup()
@@ -177,4 +177,4 @@ it("job start returns a launched job's marker, and the job runs to its end", asy
   const { jobId } = z.looseObject({ jobId: z.string() }).parse(result.data)
   const waited = await execute('job wait', { id: jobId, timeout: 60 }, f.ws.root)
   expect(waited.error).toBeNull()
-}, 120_000)
+})

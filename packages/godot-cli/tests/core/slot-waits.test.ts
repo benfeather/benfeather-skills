@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect } from 'vitest'
 import { godotPool } from '../../src/core/engine-limits.ts'
 import { engine } from '../../src/core/environment.ts'
 import { holdSlots, rootContext } from '../support/admissions.ts'
-import { fixture, inIsolation, poll } from '../support/fixtures.ts'
+import { fixture, inIsolation, until } from '../support/fixtures.ts'
 
 let project: ReturnType<typeof fixture>
 beforeEach(() => {
@@ -49,7 +49,7 @@ inIsolation('an engine run queues for a slot, and its timeout starts once it has
     env: { ...ownEnv(), GODOT: godot },
     timeoutMs: 1500,
   })
-  await poll(() => poolStatus(godotPool(project.ws)).waiting.length === 1)
+  await until(() => poolStatus(godotPool(project.ws)).waiting.length === 1)
   await Bun.sleep(1200)
   await holder.release()
   const result = await run

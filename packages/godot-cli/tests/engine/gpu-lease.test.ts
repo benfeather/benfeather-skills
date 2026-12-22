@@ -15,22 +15,12 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { engineCaller } from '../../src/core/engine-admission.ts'
 import { Job } from '../../src/core/jobs.ts'
 import { holdAdmission, rootContext } from '../support/admissions.ts'
-import { scratch, useFixtures, defined } from '../support/fixtures.ts'
+import { scratch, useFixtures, defined, until } from '../support/fixtures.ts'
 
 const setup = useFixtures()
 afterEach(() => {
   vi.restoreAllMocks()
 })
-
-/**
- * Resolves once `ready` holds, polling, or fails after five seconds, which a busy machine may need.
- * @param ready - Whether it is ready.
- */
-async function until(ready: () => boolean): Promise<void> {
-  // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-  for (let i = 0; i < 500 && !ready(); i++) await Bun.sleep(10)
-  expect(ready()).toBe(true)
-}
 
 /**
  * Admits a turn drawing as `render` in `ws` inside `inside`, resolving true once it runs.
