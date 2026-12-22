@@ -60,6 +60,8 @@ const modules: readonly OperationModule[] = [
   { names: ['image crop'], load: () => import('./image/crop-operation.ts') },
   { names: ['image stats', 'image diff'], load: () => import('./image/numbers.ts') },
   { names: ['scene rig', 'scene clips'], load: () => import('./scene/rig.ts') },
+  { names: ['scene placement-audit'], load: () => import('./placement/audit.ts') },
+  { names: ['scene placement-audit compare'], load: () => import('./placement/compare.ts') },
 ]
 
 /** Every built-in operation's name, in the order help lists them. */
