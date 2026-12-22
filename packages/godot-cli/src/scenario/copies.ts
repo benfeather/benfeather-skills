@@ -38,6 +38,8 @@ export interface ScenarioWork {
   /** The folder the copies shoot into, passed as the profile's outFlag. */
   readonly shots?: string
   readonly directory: string
+  /** Where its copies' user:// is, as Godot's environment names it: the play's own folder. */
+  readonly userData: Environment
   readonly port: number
   /** Seconds every copy has, from the host's ready line (a run played alone: from its launch). */
   readonly timeout: number
@@ -158,9 +160,11 @@ class CopyGroup {
   // The first copy to fail, and when the others were stopped for it.
   private failed: string | undefined
   private stoppedAt: number | undefined
-  // The first copy drawn in software to stall, how, and the watches.
-  private stalledWith: CopyStall | undefined
+  /** The first copy drawn in software to stall, and how, if one did. */
+  stalled: CopyStall | undefined
   private readonly unwatch: (() => void)[] = []
+  /** The host was too slow to start, or to reach its late marker. */
+  hostLate = false
 
   private readonly work: ScenarioWork
   private readonly env: Environment
@@ -172,14 +176,6 @@ class CopyGroup {
     this.cap = Date.now() + (startup + work.timeout) * 1000
     if (work.recipe.alone) this.deadline = this.cap
   }
-  /**
-   * The first copy drawn in software to stall, and how, if one did.
-   * @returns The first copy drawn in software to stall, and how, if one did.
-   */
-  get stalled(): CopyStall | undefined {
-    return this.stalledWith
-  }
-
   /** Starts the host, then once it is up its early peers and the client, and waits for them all. */
   async play(): Promise<void> {
     const { work } = this
@@ -205,9 +201,8 @@ class CopyGroup {
    * @returns Why the run stopped short.
    */
   failure(error: unknown): string {
-    const failed = this.failed ?? ''
-    return failed !== '' && this.controller.signal.aborted
-      ? `stopped after ${failed} failed`
+    return this.failed !== undefined && this.controller.signal.aborted
+      ? `stopped after ${this.failed} failed`
       : String(error)
   }
 
@@ -244,6 +239,7 @@ class CopyGroup {
           cwd: work.project,
           env: {
             ...displayEnv,
+            ...work.userData,
             GODOT_MCP_RUNTIME: '0',
             [work.network.roleEnvironment]: role.startsWith('early') ? 'early' : role,
           },
@@ -275,7 +271,7 @@ class CopyGroup {
     if (copyRender(work, role) === 'software')
       this.unwatch.push(
         watchStall(join(work.directory, `${role}.log`), (stall) => {
-          this.stalledWith ??= { role, ...stall }
+          this.stalled ??= { role, ...stall }
           this.failed ??= role
           this.stopOthers()
         }),
@@ -333,6 +329,7 @@ class CopyGroup {
       })
     } catch (error) {
       if (!(error instanceof ToolError && error.code === 'WAIT_TIMEOUT')) throw error
+      this.hostLate = true
       throw missed()
     }
   }
@@ -379,6 +376,8 @@ export interface CopiesOutcome {
   readonly copies: readonly CopyReport[]
   readonly error?: string
   readonly stall?: CopyStall
+  /** The host didn't start, or reach its late marker, in the time it has for that. */
+  readonly hostLate?: true
 }
 
 // Runs inside one private namespace. Host and peers share loopback; other jobs cannot join them.
@@ -403,10 +402,10 @@ export async function scenarioWorker(
     signal.removeEventListener('abort', abort)
   }
   const copies = await group.reports()
-  const { stalled } = group
   return {
     copies,
     ...(failure === '' ? {} : { error: failure }),
-    ...(stalled === undefined ? {} : { stall: stalled }),
+    ...(group.stalled === undefined ? {} : { stall: group.stalled }),
+    ...(group.hostLate ? { hostLate: true as const } : {}),
   }
 }

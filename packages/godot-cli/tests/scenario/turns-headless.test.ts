@@ -40,11 +40,11 @@ it('a headless play on a tree that moved since the run planned is planned again,
     return plan(name)
   })
   expect(await turns.turn(plan('a'), (_now, turn) => Promise.resolve(turn.moved))).toBe(false)
-  expect(turns.playedOn().tree).toBe(checkoutTree(ctx.ws))
+  expect(turns.playedOn?.().tree).toBe(checkoutTree(ctx.ws))
   f.write('tests/b.gd', 'extends Node\n')
   expect(await turns.turn(plan('a'), (_now, turn) => Promise.resolve(turn.moved))).toBe(true)
   expect(replanned).toEqual(['a'])
-  expect(turns.playedOn().tree).toBeUndefined()
+  expect(turns.playedOn?.().tree).toBeUndefined()
 })
 
 it('a play in a project git does not track is planned again and marked moved each time, as its tree can not be told apart', async () => {
@@ -57,7 +57,7 @@ it('a play in a project git does not track is planned again and marked moved eac
   })
   expect(await turns.turn(plan('a'), (_now, turn) => Promise.resolve(turn.moved))).toBe(true)
   expect(replanned).toEqual(['a'])
-  expect(turns.playedOn().tree).toBeUndefined()
+  expect(turns.playedOn?.().tree).toBeUndefined()
 })
 
 it('a play whose plan starts more copies on the tree it finds takes a slot for each before it plays', async () => {
@@ -95,6 +95,28 @@ echo uid://clock > ${f.ws.root}/tests/clock.gd.uid
     const imported = await turns.turn(plan('a'), (_now, turn) => Promise.resolve(turn.importCache))
     expect(imported).toMatchObject({ imported: true, classes: ['Clock'] })
     expect(checkoutTree(ctx.ws)).not.toBe(before)
-    expect(turns.playedOn().tree).toBe(checkoutTree(ctx.ws))
+    expect(turns.playedOn?.().tree).toBe(checkoutTree(ctx.ws))
   },
 )
+
+it('a play joins the one whose turn it is only while the tree stands, and is planned on it', async () => {
+  const { f, ctx } = passCheckout(fixture)
+  const turns = eachInTurn(ctx, headless, (_now, name) => plan(name))
+  const other = { ...plan('b'), timeout: 60 }
+  const joins = () => turns.join(other, (_now, turn) => Promise.resolve(turn))
+  expect(await joins()).toBeUndefined()
+  await turns.turn(plan('a'), async () => {
+    const joined = await joins()
+    expect(await joined?.played).toMatchObject({ plan: other, moved: false })
+    f.write('tests/b.gd', 'extends Node\n')
+    expect(await joins()).toBeUndefined()
+    return true
+  })
+  expect(await turns.turn(other, (_now, turn) => Promise.resolve(turn.moved))).toBe(true)
+  // The run now plays on the edited tree, so a join is planned again on that.
+  await turns.turn(plan('a'), async () => {
+    const joined = await joins()
+    expect((await joined?.played)?.plan.timeout).toBe(120)
+    return true
+  })
+})

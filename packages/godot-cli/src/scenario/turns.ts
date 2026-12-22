@@ -4,12 +4,14 @@
 // checkout's commits and gate still run, and everything the play reads of the tree (its recipe, the
 // import cache, the private project's files) is read after the wait, holding the lease again: a
 // play that then needs more than its turn took gives the turn back and asks for that, and the run
-// keeps its passes only when every play saw the same tree.
+// keeps its passes only when every play saw the same tree. While a play has its turn, others join it
+// (join.ts) on that tree and its private project, with the lease held.
 
 import { withTurn } from '../core/engine-admission.ts'
 import type { Context } from '../core/operations.ts'
 import { ensureImportCache } from '../engine/godot.ts'
 import { checkoutTree } from '../verify/passes.ts'
+import { joining } from './join.ts'
 import type { Plan, ScenarioInput } from './plan.ts'
 import type { IterationTurns, TurnPlan } from './play.ts'
 import { covers, needsOf, withImport, type Needs } from './play-needs.ts'
@@ -22,7 +24,9 @@ export type Replan = (ctx: Context, name: string) => Plan
  * other than the one the run planned on (or on one git can't tell apart) is planned again
  * (`replan`), and marked moved when the tree differs from the one its private project was built on,
  * so playScenarios rebuilds it. A play whose new plan needs more than its turn took (a recipe that
- * became timed or drawn, or takes more copies) gives it back and takes that.
+ * became timed or drawn, or takes more copies) gives it back and takes that. A play joins the one
+ * whose turn it is only on the tree that one plays, and never one that plays alone (joining);
+ * else it waits for its own turn.
  * @param ctx - The operation's context.
  * @param input - The input.
  * @param replan - The replan.
@@ -33,6 +37,7 @@ export function eachInTurn(ctx: Context, input: ScenarioInput, replan: Replan): 
   let built = planned
   const trees = new Set<string | undefined>()
   const plans = new Map<string, Plan>()
+  const joins = joining(ctx, input)
 
   const playOn = async <T>(
     now: Context,
@@ -47,6 +52,7 @@ export function eachInTurn(ctx: Context, input: ScenarioInput, replan: Replan): 
     built = tree
     trees.add(tree)
     plans.set(plan.name, plan)
+    joins.began(plan, tree !== undefined)
     return play(now, { plan, peaksGB, moved, importCache })
   }
 
@@ -68,6 +74,16 @@ export function eachInTurn(ctx: Context, input: ScenarioInput, replan: Replan): 
         next = played.needed
       }
     },
+    join: (plan, play) =>
+      joins.join(
+        () => needsOf(ctx, input, built === planned ? plan : replan(ctx, plan.name)),
+        (now, found) => {
+          plans.set(plan.name, found.plan)
+          return play(now, found)
+        },
+        // Edited since: its project is rebuilt in a turn, once nothing plays on it.
+        (now) => checkoutTree(now.ws) === built,
+      ),
     playedOn: () => {
       const [tree] = trees
       const steady = trees.size === 1 && tree === checkoutTree(ctx.ws)

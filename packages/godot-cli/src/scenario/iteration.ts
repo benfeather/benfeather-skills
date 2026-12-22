@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { atomicJson, readJson, type Render } from '@benfeather-skills/engine-runtime'
@@ -6,7 +6,7 @@ import { atomicJson, readJson, type Render } from '@benfeather-skills/engine-run
 import { config } from '../core/config.ts'
 import { type Context, jobOf } from '../core/operations.ts'
 import { launchWork, type RunMemory } from '../workers/scenario-launch.ts'
-import type { CopyStall, NetworkView, ScenarioWork } from './copies.ts'
+import type { CopiesOutcome, NetworkView, ScenarioWork } from './copies.ts'
 import {
   copyRoles,
   renderLabel,
@@ -15,7 +15,7 @@ import {
   type Plan,
   type ScenarioInput,
 } from './plan.ts'
-import type { CopyReport } from './verdict.ts'
+import { keepShaders, userData } from './user-data.ts'
 import { runVideo, videoWork, type VideoReport } from './video.ts'
 
 /** One play of one scenario. */
@@ -25,9 +25,9 @@ export interface ScenarioRun {
   readonly ok: boolean
   /** The seed it played, when its options left it random: replay it with --seed N. */
   readonly seed?: number
-  readonly copies?: readonly CopyReport[]
+  readonly copies?: CopiesOutcome['copies']
   readonly error?: string
-  /** Why it took fewer Godot slots than it started copies: the pool is smaller. */
+  /** Why it took fewer Godot slots than it started copies (the pool is smaller), or played again. */
   readonly note?: string
   /** The job whose pass on this tree, with these options, this run is. */
   readonly reused?: string
@@ -47,7 +47,7 @@ export interface ScenarioRun {
   readonly timeout?: number
   readonly budget?: NonNullable<Plan['budget']>
   /** The copy that stalled drawing in software, which stopped the run. */
-  readonly stall?: CopyStall
+  readonly stall?: CopiesOutcome['stall']
 }
 
 /** One run of a scenario: the network and project it plays in, its plan, and its repeat's index. */
@@ -56,6 +56,8 @@ export interface ScenarioTurn {
   readonly project: string
   readonly plan: Plan
   readonly i: number
+  /** Its port, unless the run names one: no other play of the run has it. */
+  readonly port: number
   /** The scenario's recent peak for each way it drew (recentPeaks), which each copy claims. */
   readonly peaksGB: NonNullable<ScenarioWork['peaksGB']>
 }
@@ -73,9 +75,10 @@ const hostStartup = 60
 function scenarioWork(ctx: Context, input: ScenarioInput, turn: ScenarioTurn): ScenarioWork {
   const { network, project, plan, i } = turn
   const directory = join(jobOf(ctx).directory, 'scenarios', `${runStem(plan.name)}_${i + 1}`)
+  // A play again starts as the first did, with nothing of that one's.
+  rmSync(directory, { recursive: true, force: true })
   mkdirSync(directory, { recursive: true })
   const render = runRender(input, plan)
-  // A private namespace makes this deterministic port safe across jobs; honor explicit ports.
   return {
     network,
     godotArgs: input.godotArgs,
@@ -87,7 +90,8 @@ function scenarioWork(ctx: Context, input: ScenarioInput, turn: ScenarioTurn): S
     ...(plan.seed === undefined ? {} : { seed: plan.seed }),
     ...(plan.shots === undefined ? {} : { shots: plan.shots }),
     directory,
-    port: input.port || 24000 + Math.floor(Math.random() * 10000),
+    userData: userData(ctx, directory, render !== 'headless'),
+    port: input.port || turn.port,
     timeout: plan.timeout,
     startup: hostStartup,
     render,
@@ -137,7 +141,7 @@ export function seedPinned(plan: Pick<Plan, 'seed' | 'recipe'>, flag: string): b
 function playedAs(
   input: ScenarioInput,
   turn: ScenarioTurn,
-  copies: readonly CopyReport[] | undefined,
+  copies: CopiesOutcome['copies'] | undefined,
 ): Pick<ScenarioRun, 'name' | 'iteration' | 'render' | 'shots' | 'seed' | 'warning'> {
   const { network, plan, i } = turn
   // A random seed is the one thing a failure needs to be replayed; a pinned one is in the recipe.
@@ -160,6 +164,8 @@ export interface PlayedIteration {
   readonly work: ScenarioWork
   /** How its copies were admitted to draw: the plan its turn found, which may differ from the run's. */
   readonly granted: Render
+  /** Its host was too slow for the copies that wait on it, or its worker outlived its own cap. */
+  readonly overdue: boolean
 }
 
 /**
@@ -185,12 +191,13 @@ export async function scenarioIteration(
   const label = `scenario_${runStem(plan.name)}_${i + 1}`
   const { result, note, seconds, memory, render } = await launchWork(ctx, work, file, label)
   const output = join(work.directory, 'result.json')
-  const data = existsSync(output)
-    ? readJson<{ ok: boolean; copies?: CopyReport[]; error?: string; stall?: CopyStall }>(output)
+  const outcome: Partial<CopiesOutcome> & { ok: boolean } = existsSync(output)
+    ? readJson(output)
     : { ok: false, error: result.output }
+  const { hostLate, ...data } = outcome
   if (existsSync(output)) jobOf(ctx).artifact(output)
   shotArtifacts(ctx, plan.shots)
-  const run = {
+  const run: ScenarioRun = {
     ...playedAs(input, turn, data.copies),
     ...data,
     timeout: plan.timeout,
@@ -200,7 +207,8 @@ export async function scenarioIteration(
     ...(memory === undefined ? {} : { memory }),
     ...(note === undefined || note === '' ? {} : { note }),
   }
-  return { run, work, granted: render }
+  if (run.ok) keepShaders(ctx, work.userData)
+  return { run, work, granted: render, overdue: hostLate === true || result.timedOut }
 }
 
 /**

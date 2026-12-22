@@ -86,6 +86,16 @@ An operation fails when Godot logs an engine error. When one isn't the project's
 
 Every operation passes over those lines alone; `import` lists the ones it logs as warnings.
 
+## Scenarios side by side
+
+`scenario run` plays its scenarios at once, as many as the machine's free engine slots, engine memory and GPU lease hold, so several take about as long as the longest one ([#216](https://github.com/benfeather/benfeather-skills/issues/216)). The result, its order and each play's logs are the ones they give in turn.
+
+- **Slots**: the first scenario waits for its turn, and the others join it on what is free at that moment, tried again as each play ends and every second. So no scenario waits behind another of its own run, and with one slot free they play in turn.
+- **Wall time**: each budget and timeout counts from the scenario's own start. A play that one of them stopped, or a software stall or a slow host did, while others played is played again alone, and that one counts; its `note` says so. A failed check is a verdict, and isn't played again.
+- **In turn, always**: a scenario that times frames (`timed`), a run given `--port`, a run inside another run's engine slots, `--repeat`'s plays of one scenario, and a project git doesn't track.
+- **Errors**: a scenario that fails keeps the others playing. One that can't be played at all stops them, as a cancel does.
+- **`user://`**: each play has a folder of its own, empty at its start, in its folder of the job (`scenarios/<name>_<n>/`), which its copies share. It never reads or writes the player's saves. The shaders its drawn plays compile are kept for the checkout's next ones.
+
 ## Settings
 
 The machine's limits (the engine slot pool's size, the GPU lease, the engine memory budget) are engine-runtime's [machine config](../engine-runtime/README.md#machine-config), shared with blender-cli, and its other settings are listed under [Settings](../engine-runtime/README.md#settings); `godot-cli.json` holds only what is the project's own. Each command's `--help` names the settings it reads.

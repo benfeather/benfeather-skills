@@ -47,6 +47,7 @@ export function work(
       shotBudget: 120,
     },
     executable: engine,
+    userData: {},
     knownErrors: [],
     project: dir,
     recipe: {
