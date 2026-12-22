@@ -1,5 +1,6 @@
 import { totalmem } from 'node:os'
 
+import { waitLimitMs } from '@benfeather-skills/vitest-setup/waits'
 import { expect, it } from 'vitest'
 
 import {
@@ -24,7 +25,7 @@ const names = { setting: 'BLENDER_CLI_MEMORY_GB', owner: 'blender-cli' }
  * @returns The command.
  */
 function grower(mb: number, cap: number): string[] {
-  const script = `const held = []; for (let i = 0; i < ${cap / mb}; i++) { held.push(Buffer.alloc(${mb} * 2 ** 20, 1)); await Bun.sleep(50) } await Bun.sleep(10000)`
+  const script = `const held = []; for (let i = 0; i < ${cap / mb}; i++) { held.push(Buffer.alloc(${mb} * 2 ** 20, 1)); await Bun.sleep(50) } await Bun.sleep(600_000)`
   return [process.execPath, '-e', script]
 }
 
@@ -114,14 +115,13 @@ it.skipIf(!readable)(
         claimBytes: 256 * 2 ** 20,
         ...names,
       }
-      const running = run(grower(50, 4000), { cwd: ws.root, memory, timeoutMs: 30_000 })
+      const running = run(grower(50, 1000), { cwd: ws.root, memory, timeoutMs: waitLimitMs })
       await expect(running).rejects.toMatchObject({ code: 'MEMORY_LIMIT' })
       await expect(running).rejects.toThrow('(BLENDER_CLI_MEMORY_GB)')
     } finally {
       close()
     }
   },
-  40_000,
 )
 
 it.skipIf(!readable)(
@@ -135,7 +135,7 @@ it.skipIf(!readable)(
         cwd: ws.root,
         memory,
         usage: true,
-        timeoutMs: 20_000,
+        timeoutMs: waitLimitMs,
       })
       expect(result.exitCode).toBe(0)
       expect(result.usage?.peakMemoryBytes).toBeGreaterThan(200 * 2 ** 20)
@@ -146,5 +146,4 @@ it.skipIf(!readable)(
       close()
     }
   },
-  30_000,
 )
