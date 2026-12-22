@@ -23,6 +23,12 @@ it('a command loads the operation it names, those named under it, and few others
   expect(await loadedBy('format', 'comments', 'a.gd')).toContain('format comments')
 })
 
+it('help lists the operations in one order, whichever loads first', async () => {
+  expect(await loadedBy('help')).toEqual(builtInNames)
+  const scene = await loadedBy('scene')
+  expect(scene).toEqual(builtInNames.filter((name) => scene.includes(name)))
+})
+
 it('a group loads its operations, and an unknown word none', async () => {
   const group = await loadedBy('scene', 'nope')
   const own = builtInNames.filter((name) => name.startsWith('scene '))

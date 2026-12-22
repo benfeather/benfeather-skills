@@ -10,11 +10,11 @@ import {
 } from '@benfeather-skills/engine-runtime'
 
 import { helpText, parseArguments, runCommandLine, schemaText } from './core/command.ts'
-import { workspace } from './core/context.ts'
+import { findWorkspace, workspace } from './core/context.ts'
 import { assertBun } from './core/environment.ts'
 import { loadExtensions } from './core/extensions.ts'
 import { present } from './core/narrow.ts'
-import { execute, type Operation } from './core/operations.ts'
+import { execute, operations, type Operation } from './core/operations.ts'
 import { resultOutput } from './core/result-output.ts'
 import { builtInNames, loadNamedOperations, refuseTakenNames } from './registry.ts'
 
@@ -130,14 +130,19 @@ async function dispatch({ args, json, quiet }: Globals, ws?: Workspace): Promise
 
 /**
  * Loads the operations the command line names (loadNamedOperations) and the project's extensions.
+ * Outside any checkout it loads the built-in ones alone: help, a schema and usage need no more, and
+ * an operation asks for its checkout as it runs.
  * @param args - The command line's words.
  * @returns The checkout the extensions came from; none for verify, whose gate picks its tree.
+ * @throws ToolError WORKSPACE_NOT_FOUND outside any checkout, for words that name no built-in: they
+ *   may name a project's operation.
  */
 async function loadFor(args: readonly string[]): Promise<Workspace | undefined> {
   await loadNamedOperations(args)
   // Verify has a built-in schema and execute selects the tree its extensions come from.
   if (args[0] === 'verify') return undefined
-  const ws = workspace()
+  const ws = findWorkspace() ?? (operations.size === 0 ? workspace() : undefined)
+  if (ws === undefined) return undefined
   await loadExtensions(ws)
   await refuseTakenNames()
   return ws

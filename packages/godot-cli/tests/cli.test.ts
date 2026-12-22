@@ -193,6 +193,42 @@ it("a project outside the toolkit's checkout keeps its own working directory", a
   }
 })
 
+/**
+ * Runs the CLI in a folder that is neither a project nor a git checkout.
+ * @param args - Its arguments.
+ * @returns Its exit code and what it printed.
+ */
+function outside(...args: readonly string[]) {
+  const folder = mkdtempSync(join(tmpdir(), 'godot-cli-outside-'))
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true })
+  })
+  const run = Bun.spawnSync([process.execPath, cliPath, ...args], { cwd: folder })
+  return { code: run.exitCode, out: run.stdout.toString(), error: run.stderr.toString() }
+}
+
+it.each([
+  [['--help'], 'doctor'],
+  [[], 'doctor'],
+  [['scene', 'shot', '--help'], '--resolution'],
+  [['verify', '--help'], 'verify'],
+  [['scene', 'shot', '--schema'], '"resolution"'],
+  [['scene'], 'USAGE'],
+])('outside any project, %j prints its help', (args, shown) => {
+  const run = outside(...args)
+  expect(run).toMatchObject({ code: 0, error: '' })
+  expect(run.out).toContain(shown)
+})
+
+it.each([[['doctor']], [['a-projects-own', '--help']]])(
+  'outside any project, %j asks for one',
+  (args) => {
+    const run = outside(...args)
+    expect(run.code).toBe(2)
+    expect(run.error).toStartWith('WORKSPACE_NOT_FOUND: ')
+  },
+)
+
 it('selftest prints its usage before looking for a project', async () => {
   process.chdir(tmpdir())
   const out = output()

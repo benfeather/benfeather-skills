@@ -25,7 +25,7 @@ godot-cli help            # every command, and what holds for every call
 godot-cli selftest        # godot-cli's own commands against this machine's Godot
 ```
 
-`godot-cli <command> --help` is each command's documentation: its flags, outputs, error codes, waits and limits. This README holds only what `--help` can't say.
+`godot-cli <command> --help`, in any folder, is each command's documentation: its flags, outputs, error codes, waits and limits. This README holds only what `--help` can't say.
 
 - **Long work** goes through `godot-cli job start "<operation>" -- <its command line>`, then `godot-cli job wait ID` in the foreground until the job is terminal; read the job's state for its verdict. The job runs in a detached worker: ending the command that started it, or the agent pausing at a usage limit, doesn't cancel it, so resume with the same job ID.
 - **Logs** stay under `.tmp/godot-cli/jobs/<id>/logs/`. `.tmp/` holds a `.gitignore` of `*`, so `rg` searches them only with `-uu`.

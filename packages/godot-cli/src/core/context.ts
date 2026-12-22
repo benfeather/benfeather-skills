@@ -52,10 +52,9 @@ function gitTop(cwd: string): string | undefined {
  * checkout's root, with its git facts; a project may lie in a subfolder of its repository.
  *
  * @param cwd - The folder it runs in.
- * @returns The checkout `cwd` is in.
- * @throws ToolError WORKSPACE_NOT_FOUND outside both.
+ * @returns The checkout `cwd` is in; undefined outside both.
  */
-export function workspace(cwd = process.cwd()): Workspace {
+export function findWorkspace(cwd = process.cwd()): Workspace | undefined {
   let project = resolve(cwd)
   while (
     !existsSync(join(project, 'project.godot')) &&
@@ -64,12 +63,25 @@ export function workspace(cwd = process.cwd()): Workspace {
   )
     project = dirname(project)
   const root = existsSync(join(project, 'project.godot')) ? realpathSync(project) : gitTop(cwd)
-  if (root === undefined || root === '')
+  if (root === undefined || root === '') return undefined
+  return { root, ...gitPlace(root), state: stateFolder(root) }
+}
+
+/**
+ * The checkout `cwd` is in, as findWorkspace finds it, for work that needs one.
+ *
+ * @param cwd - The folder it runs in.
+ * @returns The checkout `cwd` is in.
+ * @throws ToolError WORKSPACE_NOT_FOUND outside a project and a git checkout.
+ */
+export function workspace(cwd = process.cwd()): Workspace {
+  const found = findWorkspace(cwd)
+  if (found === undefined)
     throw new ToolError(
       'WORKSPACE_NOT_FOUND',
       'Run inside a Godot project or Git checkout, or select one with --project PATH.',
     )
-  return { root, ...gitPlace(root), state: stateFolder(root) }
+  return found
 }
 
 /**

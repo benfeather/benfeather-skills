@@ -76,11 +76,27 @@ const listsAll: ReadonlySet<string> = new Set(['help', '--help'])
 const readsRegistry: ReadonlySet<string> = new Set(['job start', 'verify'])
 
 /**
+ * Loads modules side by side, then puts the built-in operations in builtInNames' order: each defines
+ * its own as it finishes loading, so help would list them in another order every time.
+ * @param some - The modules.
+ * @returns Once their operations are defined.
+ */
+async function loadModules(some: readonly OperationModule[]): Promise<void> {
+  await Promise.all(some.map(({ load }) => load()))
+  for (const name of builtInNames) {
+    const operation = operations.get(name)
+    if (operation === undefined) continue
+    operations.delete(name)
+    operations.set(name, operation)
+  }
+}
+
+/**
  * Loads every built-in operation into the registry; once they are loaded, it loads nothing more.
  * @returns Once every operation is defined.
  */
 export async function loadOperations(): Promise<void> {
-  await Promise.all(modules.map(({ load }) => load()))
+  await loadModules(modules)
 }
 
 /**
@@ -106,7 +122,7 @@ export async function loadNamedOperations(words: readonly string[]): Promise<voi
   if (listsAll.has(first) || readsRegistry.has(first) || readsRegistry.has(two))
     return loadOperations()
   const named = under(two)
-  await Promise.all((named.length > 0 ? named : under(first)).map(({ load }) => load()))
+  await loadModules(named.length > 0 ? named : under(first))
 }
 
 /**
