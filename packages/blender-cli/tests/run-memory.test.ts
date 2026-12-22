@@ -45,7 +45,8 @@ describe("a run's memory", () => {
     )
     const over = await runOn(
       { ...s, env: { ...s.env, ENGINE_RUNTIME_MEMORY_BUDGET_GB: '1' } },
-      'make.py',
+      // Another script, so it claims no less for what the first was seen to hold
+      'r.py',
     )
     expect(fits.note).toBeUndefined()
     expect(over.note).toEqual(expect.any(String))
