@@ -39,9 +39,9 @@ export type StartedEditor = ManagedProcess & { ports?: EditorPorts; display?: st
  * Starts the checkout's editor: the main checkout's on the desktop (or the display a closed editor
  * used, or headless), a worktree's on its private display, or headless on macOS, with ports reserved for it (withEditorPorts), beside
  * every other editor. It is admitted first, so a wait for the machine's engines holds no port
- * reservation: one drawn engine that waits its turn, a slot of the GPU lease when it draws there, an
- * engine slot and its whole engine.memoryGB claimed, held by the editor until it exits. It runs under
- * no memory cap: a cap's kill would lose the person's unsaved work.
+ * reservation: one drawn engine that waits its turn, a slot of the GPU lease when it draws there,
+ * an engine slot and its whole engine.memoryGB claimed, held by the editor until it exits. It runs
+ * under no memory cap: a cap's kill would lose the person's unsaved work.
  *
  * @param ctx - The operation's context.
  * @param display - The display.

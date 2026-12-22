@@ -61,8 +61,8 @@ export type OpenedEditor =
  * @param timeoutMs - How long the editor has to be ready, from its start: a wait for the machine's
  *   engines or its GPU spends none of it.
  * @returns The opened editor.
- * @throws ToolError RENDERER_UNAVAILABLE, the editor closed again, when one asked to draw on the GPU
- *   does not.
+ * @throws ToolError RENDERER_UNAVAILABLE, the editor closed again, when one asked to draw on the
+ *   GPU does not.
  */
 export async function openEditor(
   ctx: Context,
@@ -85,8 +85,9 @@ export async function openEditor(
 }
 
 /**
- * Where a restart opens the new editor: as the last one was, even one that crashed on the GPU, whose
- * scenes software may not manage; headless; or on its display, which an agent's shell may lack.
+ * Where a restart opens the new editor: as the last one was, even one that crashed on the GPU,
+ * whose scenes software may not manage; headless; or on its display, which an agent's shell may
+ * lack.
  * @param ctx - The operation's context.
  * @param old - The open editor, if any.
  * @returns The display.
