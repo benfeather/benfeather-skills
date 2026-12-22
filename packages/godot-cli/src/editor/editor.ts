@@ -47,8 +47,8 @@ export type OpenedEditor =
     }
 
 /**
- * Opens the editor and returns once it has registered, ended its first scan and answered a call, as start and restart
- * both do; an editor already open is returned as it is.
+ * Opens the editor and returns once it has registered, ended its first scan and answered a call, as
+ * start and restart both do; an editor already open is returned as it is.
  * @param ctx - The operation's context.
  * @param closed - The closed.
  * @param display - The display.
