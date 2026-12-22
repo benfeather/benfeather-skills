@@ -1,35 +1,34 @@
-// The command line's words routed to an operation, and the command tree citty renders usage from.
-import { defineCommand, renderUsage, type ArgsDef, type CommandDef } from 'citty'
+// The command line's words routed to an operation, and the command tree their help is rendered
+// from.
 import { ToolError } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { type Field, fields, fieldType, flag, INPUT_HELP } from './arguments.ts'
 import { callContract, operations, withOperationHint, type Operation } from './operations.ts'
+import { program, renderUsage, type ArgUsage, type CommandUsage } from './usage.ts'
 
 export { parseArguments } from './arguments.ts'
 
 // One field's entry in its command's usage, under the name the usage shows it by.
-function fieldArg(op: Operation, name: string, field: Field): [string, ArgsDef[string]] {
+function fieldArg(op: Operation, name: string, field: Field): [string, ArgUsage] {
   const said = field.description ?? fieldType(field) ?? 'JSON'
   // forward is no flag but the words after --, so its usage shows it there.
-  if (name === 'forward')
-    return ['-- args', { type: 'positional', required: false, description: said }]
+  if (name === 'forward') return ['-- args', { type: 'positional', description: said }]
   // A positional is also its own flag (image diff --a x.png y.png), which its usage says.
   if (op.positional.includes(name))
     return [
       flag(name),
       {
         type: 'positional',
-        required: false,
         description: `${said} Also given as --${flag(name)}.`,
       },
     ]
   const type = fieldType(field) === 'boolean' ? 'boolean' : 'string'
-  return [flag(name), { type, required: false, description: said }]
+  return [flag(name), { type, description: said }]
 }
 
-function commandArgs(op: Operation): ArgsDef {
-  const args: ArgsDef = {
+function commandArgs(op: Operation): Record<string, ArgUsage> {
+  const args: Record<string, ArgUsage> = {
     input: { type: 'string', description: INPUT_HELP },
     help: { type: 'boolean' },
     schema: { type: 'boolean' },
@@ -54,7 +53,7 @@ function commandArgs(op: Operation): ArgsDef {
 export type RunOperation = (
   op: Operation,
   args: readonly string[],
-  usage: () => Promise<string>,
+  usage: () => string,
 ) => Promise<void>
 
 interface CommandNode {
@@ -84,54 +83,48 @@ function description(node: Readonly<CommandNode>): string {
   return own !== '' || node.children.size === 0 ? own : [...node.children.keys()].join(', ')
 }
 
-function command(
-  meta: Readonly<{ name: string; description?: string }>,
-  node: Readonly<CommandNode>,
-): CommandDef {
-  const subCommands: Record<string, CommandDef> = Object.fromEntries(
-    [...node.children].map(([word, child]) => [word, childCommand(word, child)]),
-  )
-  return defineCommand({
+function command(meta: CommandUsage['meta'], node: Readonly<CommandNode>): CommandUsage {
+  return {
     meta,
-    ...(node.op ? { args: commandArgs(node.op) } : {}),
-    ...(node.children.size > 0 ? { subCommands } : {}),
-  })
+    args: node.op ? commandArgs(node.op) : {},
+    subCommands: Object.fromEntries(
+      [...node.children].map(([word, child]) => [word, childCommand(word, child)]),
+    ),
+  }
 }
 
 // The command of a node under its parent, named by its operation or else by its word.
-function childCommand(word: string, node: Readonly<CommandNode>): CommandDef {
+function childCommand(word: string, node: Readonly<CommandNode>): CommandUsage {
   return command({ name: node.op?.name ?? word, description: description(node) }, node)
 }
 
 /**
- * The commands and their flags, for their usage: citty renders it, and routes nothing.
- * @returns The commands and their flags, for their usage.
+ * The commands and their flags, for their help.
+ * @returns The commands and their flags, for their help.
  */
-export function commandTree(): CommandDef {
-  const meta = { name: 'godot-cli', description: `Godot repository operations. ${callContract}` }
+export function commandTree(): CommandUsage {
+  const meta = { name: program, description: `Godot repository operations. ${callContract}` }
   return command(meta, operationTree())
 }
 
 /**
- * What help prints: the operations' names and descriptions as JSON, or the usage citty renders.
+ * What help prints: the operations' names and descriptions as JSON, or the root command's help.
  * @param json - Whether to give it as JSON.
  * @returns What help prints.
  */
-export function helpText(json: boolean): Promise<string> {
+export function helpText(json: boolean): string {
   if (!json) return renderUsage(commandTree())
   const list = [...operations.values()].map((op) => ({
     name: op.name,
     description: op.description,
   }))
-  return Promise.resolve(JSON.stringify({ version: 1, operations: list }))
+  return JSON.stringify({ version: 1, operations: list })
 }
 
 /**
  * Runs the operation argv's leading words name with the words after them, or prints the usage of
  * the group they name. A command may also own a subcommand: `format file.md` runs format, `format
- * comments file.gd` format comments. Citty's own parser never sees the arguments: it reads a value
- * starting with a dash, such as a Markdown list given to merge --after, as short flags, and throws
- * on some (`true is not iterable` for one holding an underscore).
+ * comments file.gd` format comments.
  * @param argv - The command line's arguments.
  * @param run - The run.
  */
@@ -157,7 +150,7 @@ export async function runCommandLine(argv: readonly string[], run: RunOperation)
     )
   } else {
     // oxlint-disable-next-line eslint/no-console -- usage is the command line's output
-    console.log(await renderUsage(cmd))
+    console.log(renderUsage(cmd))
   }
 }
 

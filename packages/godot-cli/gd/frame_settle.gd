@@ -42,7 +42,7 @@ func _init(frame: SubViewport, tuning: Dictionary) -> void:
 	for key: String in tuning:
 		set(key, tuning[key])
 	_sampler.name = "GodotCliSettle"
-	_sampler.size = Vector2i(maxi(1, frame.size.x / block), maxi(1, frame.size.y / block))
+	_sampler.size = Vector2i(frame.size / float(block)).maxi(1)
 	_sampler.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	var shader := Shader.new()
 	shader.code = BOX_SHADER

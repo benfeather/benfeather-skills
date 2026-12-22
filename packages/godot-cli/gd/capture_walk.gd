@@ -34,7 +34,7 @@ func run(stage: GodotCliCaptureStage, job: Dictionary, tree: SceneTree) -> Dicti
 	var settle := GodotCliFrameSettle.new(stage.frame, job.get("settle", {}))
 	var mask: GodotCliGeometryMask = null
 	if _streams.has("mask"):
-		mask = GodotCliGeometryMask.new(stage.frame, stage.camera, stage.frame.size / 4)
+		mask = GodotCliGeometryMask.new(stage.frame, stage.camera, Vector2i(stage.frame.size / 4.0))
 	var starts: Array = walk.get("starts", [])
 	var lead: Dictionary = job.get("lead", {})
 	var cuts: Array = []

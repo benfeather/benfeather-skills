@@ -26,7 +26,7 @@ afterEach(() => {
 async function route(argv: readonly string[]) {
   const calls: { op: Operation; name: string; args: readonly string[]; usage: string }[] = []
   const run: RunOperation = async (op, args, usage) => {
-    calls.push({ op, name: op.name, args, usage: await usage() })
+    calls.push({ op, name: op.name, args, usage: usage() })
   }
   const log = vi.spyOn(console, 'log').mockImplementation(() => {})
   await runCommandLine(argv, run)

@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { cleanEnv, type Result, ownEnv } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
@@ -21,6 +22,8 @@ import { resultShape } from './shapes.ts'
 
 // Nix's build sandbox has no /usr/bin/env, so the fakes name bash by its path.
 const shell = Bun.which('bash') ?? '/bin/bash'
+
+const fakeBridge = fileURLToPath(import.meta.resolve('./fake-bridge.ts'))
 
 const fakeGodot = `#!${shell}
 # A stand-in Godot: --version, a headless import (--quit), and an editor that registers in
@@ -40,7 +43,7 @@ entry=$entries/fake-$$.json
 key=$root
 # FAKE_MAC: the toolkit lowercases a checkout's path on macOS.
 if [ -n "\${FAKE_MAC:-}" ]; then key=$(printf %s "$root" | tr '[:upper:]' '[:lower:]'); fi
-printf '{"_key": "%s", "pid": %s, "port": 16550, "started_at": %s}\\n' "$key" $$ "$(date +%s)" >"$entry"
+"${process.execPath}" "${fakeBridge}" "$key" $$ "$entry" </dev/null >/dev/null 2>&1 &
 echo "editor $$ \${DISPLAY:-none}" >>"$log"
 echo "args $$ $*" >>"$log"
 # FAKE_START_CLASSES (Class=path pairs, comma-separated) is the class cache an editor writes as it
@@ -52,8 +55,6 @@ if [ -n "\${FAKE_START_CLASSES:-}" ]; then
   mkdir -p "$root/.godot"
   echo "list=[\${list}]" >"$root/.godot/global_script_class_cache.cfg"
 fi
-# A real editor rewrites filesystem_update4 as its first filesystem scan ends.
-mkdir -p "$root/.godot/editor" && : >"$root/.godot/editor/filesystem_update4"
 if [ -n "\${FAKE_IGNORE_TERM:-}" ]; then trap '' TERM; else
   # FAKE_RESPAWN: a launcher that opens the editor again as it closes, once.
   trap 'sleep "\${FAKE_TERM_DELAY:-0}"; rm -f "$entry"; [ -z "\${FAKE_RESPAWN:-}" ] || FAKE_RESPAWN= FAKE_GODOT_INNER= "$0" "\${args[@]}" >/dev/null 2>&1 & exit 0' TERM
