@@ -13,7 +13,7 @@ import { measureRun, rawRun } from './measure.ts'
 import type { Played } from './report.ts'
 
 /** What each run plays: the bench file, its clips and the frame's size. */
-type Plan = Readonly<{ file: BenchFile; clips: readonly Clip[]; size: readonly number[] }>
+export type Plan = Readonly<{ file: BenchFile; clips: readonly Clip[]; size: readonly number[] }>
 
 async function playOnce(ctx: Context, input: BenchInput, plan: Plan, run: number): Promise<Played> {
   const { file, clips, size } = plan

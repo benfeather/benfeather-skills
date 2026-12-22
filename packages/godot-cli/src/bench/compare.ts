@@ -65,7 +65,7 @@ const describePair = (pair: Pair): string =>
   `${pair.metric} ${sides(pair)}${isChange(pair) ? '' : ' (noise)'}`
 
 /** What scene bench compare reports. */
-export interface CompareData {
+export interface BenchChange {
   readonly result: string
   readonly changed: readonly string[]
   readonly segments: readonly string[]
@@ -135,7 +135,7 @@ function loadNote(before: Report, after: Report): string[] {
  * @returns What the change moved, and whether the targets are met.
  * @throws ToolError INVALID_ARGUMENT when the reports bench different things or have too few runs.
  */
-export function compareReports(before: Report, after: Report): CompareData {
+export function compareBenches(before: Report, after: Report): BenchChange {
   requireAlike(before, after)
   const pairs = pairsOf(before, after)
   const changes = pairs.filter((pair) => isChange(pair))
@@ -166,19 +166,18 @@ export function compareReports(before: Report, after: Report): CompareData {
   }
 }
 
+const reportPath = z.string()
 const readReport = (ctx: Context, path: string) => readCaptureFile(ctx, path, reportSchema)
 
 define({
   name: 'scene bench compare',
   description:
     "Compare two scene bench reports of one bench, before and after a change: which numbers got better or worse, each segment's frame times, and whether the later report meets the targets it was benched with. A number changed only when every run of one side is beyond every run of the other, and the medians differ by more than either side's runs do (and a time by over 0.2 ms); anything less is noise, and said to be. Each report needs at least 4 runs, and both the same bench file (targets aside) and resolution; another renderer or engine is noted. The runs' noise can't show that the machine was busier for one whole side, so notes says when the load averages were far apart: bench both sides again then. A worse number or a missed target is a result, not a failure.",
-  schema: z
-    .object({
-      before: z.string().describe("The earlier bench's report.json, in the project."),
-      after: z.string().describe("The later bench's report.json, in the project."),
-    })
-    .strict(),
+  schema: z.strictObject({
+    before: reportPath.describe("The earlier bench's report.json, in the project."),
+    after: reportPath.describe("The later bench's report.json, in the project."),
+  }),
   positional: ['before', 'after'],
-  handler: (ctx, input): CompareData =>
-    compareReports(readReport(ctx, input.before), readReport(ctx, input.after)),
+  handler: (ctx, { before, after }) =>
+    compareBenches(readReport(ctx, before), readReport(ctx, after)),
 })

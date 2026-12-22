@@ -66,7 +66,7 @@ export const logged = z.object({ line: z.string(), count: z.number() })
 export type Logged = Readonly<z.infer<typeof logged>>
 
 /** One segment of one run, as gd/bench.gd writes it; the arrays hold microseconds a frame. */
-export const rawClip = z.object({
+const rawClip = z.object({
   frames: z.array(z.number()).min(1),
   process: z.array(z.number()),
   physics: z.array(z.number()),

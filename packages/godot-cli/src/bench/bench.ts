@@ -33,13 +33,13 @@ async function bench(ctx: Context, input: BenchInput): Promise<BenchData> {
     kind: 'folder',
     overwrite: input.overwrite,
   })
+  const path = join(out, 'report.json')
   const names = clips.map((clip) => clip.name)
   const report = reportOf(
     { file, size, clips: names },
     await playBench(ctx, input, { file, clips, size }),
   )
   mkdirSync(out, { recursive: true })
-  const path = join(out, 'report.json')
   writeFileSync(path, `${JSON.stringify(report, null, 2)}\n`)
   jobOf(ctx).artifact(path)
   return { ...describeReport(report), report: path }
