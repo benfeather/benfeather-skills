@@ -58,7 +58,7 @@ async function joinLease(
   lease: CheckoutLease,
   engines: EngineGrants,
 ): Promise<boolean> {
-  const take = async () => {
+  const take = async (): Promise<true> => {
     await lease.takeBack({ signal: step.request.signal, waitMs: 0 })
     return true
   }

@@ -9,13 +9,18 @@ import { caller, headless, hold, pools, rootRun, scratch } from './admission-sup
 
 const env = { ENGINE_RUNTIME_SLOTS: '1' }
 
-/** One checkout's lease in memory: who holds it, and each holder's own handle on it. */
+/**
+ * One checkout's lease in memory.
+ * @returns Who holds it, and each holder's own handle on it.
+ */
 function checkoutLease() {
   let holder: string | undefined
   const take = async (name: string, waitMs = Number.POSITIVE_INFINITY): Promise<void> => {
     const deadline = performance.now() + waitMs
-    while (holder !== undefined && holder !== name) {
-      if (performance.now() >= deadline) throw new ToolError('RESOURCE_BUSY', `${holder} holds it.`)
+    const isTaken = () => holder !== undefined && holder !== name
+    while (isTaken()) {
+      if (performance.now() >= deadline)
+        throw new ToolError('RESOURCE_BUSY', 'Another run holds it.')
       // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
       await Bun.sleep(1)
     }
@@ -118,9 +123,7 @@ it('gives its slot back when its checkout lease fails for good', async () => {
     takeBack: () => Promise.reject(new Error('lease lost')),
   }
   const run = admit(ws, reader(callerOf(broken)), () => Promise.resolve())
-  const refused = expect(run).rejects.toThrow('lease lost')
   await until(() => slotsOf(ws).waiting.length === 1)
-  await busy.release()
-  await refused
+  await Promise.all([busy.release(), expect(run).rejects.toThrow('lease lost')])
   expect(slotsOf(ws).held).toBe(0)
 })
