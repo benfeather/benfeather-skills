@@ -25,7 +25,12 @@ export interface ManagedProcess {
   readonly command: readonly string[]
   readonly log: string
   readonly state: string
+  /** Set for an editor started to draw on the GPU, so a restart draws there too. */
+  readonly render?: 'gpu' | undefined
 }
+
+/** What a process starts with besides its command: its environment, the context's unless given. */
+export type StartOptions = Readonly<{ env?: Context['env']; render?: ManagedProcess['render'] }>
 
 export function managedProcesses(ws: Workspace): ManagedProcess[] {
   const directory = join(ws.state, 'processes')
@@ -36,12 +41,21 @@ export function managedProcesses(ws: Workspace): ManagedProcess[] {
     : []
 }
 
+/**
+ * The editor godot-cli last started in the checkout, running or not.
+ * @param ws - The checkout.
+ * @returns Its record, or undefined.
+ */
+export const editorProcess = (ws: Workspace): ManagedProcess | undefined =>
+  managedProcesses(ws).find(({ name }) => name === 'editor')
+
 export function startProcess(
   ctx: Context,
   name: ProcessName,
   command: readonly string[],
-  env = ctx.env,
+  options: StartOptions = {},
 ): ManagedProcess {
+  const { env = ctx.env, render } = options
   const old = managedProcesses(ctx.ws).find((p) => p.name === name)
   if (old && alive(old.pid, old.identity))
     throw new ToolError('PROCESS_ALREADY_RUNNING', `${name} is already running.`, old)
@@ -55,6 +69,7 @@ export function startProcess(
     cwd: ctx.ws.root,
     log,
     record: join(directory, `${name}.json`),
+    render,
   })
   const child = spawn(process.execPath, [entryPointPath('workers/process'), request], {
     cwd: ctx.ws.root,
@@ -72,6 +87,7 @@ export function startProcess(
     command,
     log,
     state: 'running',
+    render,
   }
   atomicJson(join(directory, `${name}.json`), record)
   return record
