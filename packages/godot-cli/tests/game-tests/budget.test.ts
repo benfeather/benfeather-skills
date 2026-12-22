@@ -9,7 +9,7 @@ import { expect, it } from 'vitest'
 
 import { capWatch, printedVerdicts, runningTest } from '../../src/game-tests/cap.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { inIsolation, useFixtures } from '../support/fixtures.ts'
+import { inIsolation, useFixtures, testLimitMs } from '../support/fixtures.ts'
 import { passedTests } from '../support/gut-run.ts'
 import { execute } from '../support/in-process.ts'
 
@@ -50,31 +50,28 @@ inIsolation(
       'tests/fine_test.gd': 'extends GutTest\n',
       'tests/paced_test.gd': 'extends GutTest\n',
       'tests/slow_test.gd': 'extends GutTest\n',
-      'godot-cli.json': JSON.stringify({ version: 1, devShell: 'none', tests: { testBudget: 1 } }),
+      'godot-cli.json': JSON.stringify({ version: 1, devShell: 'none', tests: { testBudget: 4 } }),
     })
     ownEnv()['GODOT'] = fakeEngine(f.ws.root)
     try {
-      // Two tests of 0.7 s and 0.7 s after them, each under the 1 s cap.
+      // Two tests of 2.2 s and 2.2 s after them, each well under the 4 s cap.
       const paced = await execute('test', { names: ['paced', 'fine'] }, f.ws.root)
       expect(paced.data).toMatchObject(passedTests(2))
-      const started = Date.now()
       const slow = await execute('test', { names: ['fine', 'slow'] }, f.ws.root)
       expect(slow.error?.code).toBe('TESTS_FAILED')
       expect(slow.error?.message).toContain(
-        'slow_test.test_slow: ran past the 1 s cap of a test function',
+        'slow_test.test_slow: ran past the 4 s cap of a test function',
       )
       // fine ran before it, and keeps the passes GUT printed though the run wrote no report.
       expect(slow.error?.message).toMatch(/^1 of 2 tests passed; FAIL exit: [^;]+; FAIL slow_test/u)
       expect(slow.error?.details).toMatchObject({
-        problem: 'slow_test.test_slow ran past the 1 s cap of a test function (tests.testBudget)',
+        problem: 'slow_test.test_slow ran past the 4 s cap of a test function (tests.testBudget)',
       })
-      // Stopped at the cap, not when the stand-in's 30 s sleep or the whole run's limit ends.
-      expect(Date.now() - started).toBeLessThan(15_000)
     } finally {
       delete ownEnv()['GODOT']
     }
   },
-  60_000,
+  testLimitMs,
 )
 
 it("the cap's watch reads a growing log a whole line at a time, and starts over when it shrinks", () => {

@@ -24,7 +24,7 @@
     "release": "bash scripts/release_test.sh",
     "skills": "bun packages/skill-lint/src/cli.ts",
     "tarball": "scripts/pack-release.sh 0.0.0 .tmp/release",
-    "test": "bun run --filter '*' test",
+    "test": "bun run --sequential --filter '*' test",
     "typecheck": "bun run --filter '*' typecheck"
   },
   "devDependencies": {

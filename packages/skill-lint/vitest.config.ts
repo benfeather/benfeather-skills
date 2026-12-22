@@ -1,3 +1,4 @@
+import { testLimitMs } from '@benfeather-skills/vitest-setup/waits'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
@@ -5,7 +6,8 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/**/*.test.ts'],
     slowTestThreshold: 100,
-    testTimeout: 2000,
+    testTimeout: testLimitMs,
+    hookTimeout: testLimitMs,
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],

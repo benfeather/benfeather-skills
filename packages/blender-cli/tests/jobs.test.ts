@@ -9,7 +9,7 @@ import { checkout } from '../src/checkout.ts'
 import { entryPointPath } from '../src/entry-point.ts'
 import { jobStatus, pruneJobs, startJob, stopJob, waitJob } from '../src/jobs.ts'
 import { runJob } from '../src/worker.ts'
-import { fakeBlender, scratch, session } from './fake.ts'
+import { fakeBlender, scratch, session, waitLimitMs } from './fake.ts'
 
 describe('a job', () => {
   it('runs a command in a worker, and job wait gives its result', async () => {
@@ -20,7 +20,7 @@ describe('a job', () => {
       cwd: s.cwd,
       timeoutS: undefined,
     })
-    const settled = await waitJob(s, ws, started.jobId, 30)
+    const settled = await waitJob(s, ws, started.jobId, waitLimitMs / 1000)
     expect(settled).toMatchObject({
       operation: 'blender-cli run',
       state: 'passed',
@@ -37,7 +37,7 @@ describe('a job', () => {
       cwd: s.cwd,
       timeoutS: undefined,
     })
-    expect(await waitJob(s, ws, started.jobId, 30)).toMatchObject({
+    expect(await waitJob(s, ws, started.jobId, waitLimitMs / 1000)).toMatchObject({
       state: 'failed',
       result: { error: { code: 'BLENDER_FAILED' } },
     })
@@ -48,7 +48,7 @@ describe('a job', () => {
     const ws = checkout(s.cwd)
     const { jobId } = await startJob(s, ws, { argv: ['run', 'slow.py'], cwd: s.cwd })
     await expect
-      .poll(() => jobStatus(ws, jobId), { timeout: 10_000, interval: 50 })
+      .poll(() => jobStatus(ws, jobId))
       .toMatchObject({
         state: 'running',
       })

@@ -1,3 +1,4 @@
+import { waitLimitMs } from '@benfeather-skills/vitest-setup/waits'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -153,7 +154,7 @@ export function fakeGrader(decide: (prompt: string) => GraderAct = prefer): Harn
  */
 export function fakeGradingContext(
   graderFor: (harness: string) => Harness = () => fakeGrader(),
-  graderTimeoutMs = 10_000,
+  graderTimeoutMs = waitLimitMs,
   exec: Exec = spawnExec,
 ): GradingContext {
   return {

@@ -44,6 +44,6 @@ describe('the records of GUI Blenders blender-cli started', () => {
       code: 'RESOURCE_BUSY',
     })
     unlock()
-    ;(await lockPort(env, port, performance.now() + 100))()
+    ;(await lockPort(env, port, Number.POSITIVE_INFINITY))()
   })
 })

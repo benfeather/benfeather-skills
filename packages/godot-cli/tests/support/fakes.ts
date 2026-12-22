@@ -17,7 +17,7 @@ import { cleanEnv, type Result, ownEnv } from '@benfeather-skills/engine-runtime
 import { z } from 'zod'
 
 import { checkoutEditors } from '../../src/core/editors.ts'
-import { cliPath, scratch } from './fixtures.ts'
+import { cliPath, scratch, until } from './fixtures.ts'
 import { resultShape } from './shapes.ts'
 
 // Nix's build sandbox has no /usr/bin/env, so the fakes name bash by its path.
@@ -249,7 +249,7 @@ export function cli(
  * @param extra - The extra.
  * @returns The number.
  */
-export async function humanEditor(
+export function humanEditor(
   f: Fakes,
   root: string,
   extra: Readonly<Record<string, string>> = {},
@@ -260,13 +260,10 @@ export async function humanEditor(
     env: f.env(extra),
     stdio: ['ignore', 'ignore', 'ignore'],
   })
-  for (let i = 0; i < 100; i++) {
+  return until(() => {
     const pid = checkoutEditors(root).find((p) => !before.has(p))
-    if (pid !== undefined && existsSync(join(f.registry, `fake-${pid}.json`))) return pid
-    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-    await Bun.sleep(50)
-  }
-  throw new Error('The fake editor did not start.')
+    return pid !== undefined && existsSync(join(f.registry, `fake-${pid}.json`)) && pid
+  })
 }
 
 /**

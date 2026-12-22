@@ -47,7 +47,7 @@ it('a second process of a name still running is refused', () => {
 
 it('a process that outlives SIGTERM is still running, retryably', async () => {
   // An ignored signal stays ignored across exec; the line says the trap is set.
-  const stubborn = spawn('sh', ['-c', 'trap "" TERM; echo ready; exec sleep 30'], {
+  const stubborn = spawn('sh', ['-c', 'trap "" TERM; echo ready; exec sleep 600'], {
     stdio: ['ignore', 'pipe', 'ignore'],
   })
   try {

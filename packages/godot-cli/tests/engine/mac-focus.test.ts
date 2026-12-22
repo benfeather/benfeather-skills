@@ -6,7 +6,7 @@ import { expect } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
-import { onMacDesktop, useFixtures } from '../support/fixtures.ts'
+import { onMacDesktop, useFixtures, testLimitMs } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -67,5 +67,5 @@ onMacDesktop(
     expect(seen.running).toBeGreaterThan(10)
     expect(seen.focused).toBe(0)
   },
-  60_000,
+  testLimitMs,
 )

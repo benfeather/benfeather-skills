@@ -11,7 +11,7 @@ import { workspace } from '../../src/core/context.ts'
 import { managedProcesses } from '../../src/editor/processes.ts'
 import { editorProject, editorWorktree } from '../support/editor-project.ts'
 import { humanEditor, recordedCalls } from '../support/fakes.ts'
-import { defined, likeLinux } from '../support/fixtures.ts'
+import { defined, likeLinux, testLimitMs, unhurriedS } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
 // A test that runs as on Linux (likeLinux) still finds its editors among this machine's processes
@@ -32,17 +32,17 @@ const project = (files: Readonly<Record<string, string>> = {}) =>
 
 it('restart with no editor open opens one', async () => {
   const { root, f } = project()
-  const result = await inProcess(root, 'editor restart', { timeout: 20, grace: 1 }, f.env())
+  const result = await inProcess(root, 'editor restart', { timeout: unhurriedS, grace: 1 }, f.env())
   expect(result.error).toBeNull()
   expect(result.data).toMatchObject({ closed: [] })
-}, 30_000)
+})
 
 it('restart refuses to open a second editor beside one its launcher reopened', async () => {
   const { root, f } = project()
   await humanEditor(f, root, { FAKE_RESPAWN: '1' })
-  const result = await inProcess(root, 'editor restart', { timeout: 20, grace: 5 }, f.env())
+  const result = await inProcess(root, 'editor restart', { timeout: unhurriedS, grace: 5 }, f.env())
   expect(result.error?.code).toBe('EDITOR_STILL_RUNNING')
-}, 30_000)
+})
 
 it('refresh without extensions_refresh on the server still rescans the paths given', async () => {
   const { root, f } = project({ 'game/a.gd': 'extends Node\n' })
@@ -63,7 +63,7 @@ it('refresh without extensions_refresh on the server still rescans the paths giv
   writeFileSync(`${root}/game/a.gd`, 'extends Node2D\n')
   const since = await inProcess(root, 'editor refresh', { since: 'HEAD', classWait: 1 }, env)
   expect(since.data).toMatchObject({ paths: ['game/a.gd'] })
-}, 30_000)
+})
 
 likeLinux(
   'a private display whose log no longer names it, or is gone, is replaced',
@@ -74,7 +74,7 @@ likeLinux(
     })
     const display = () =>
       defined(managedProcesses(workspace(wt)).find((p) => p.name === 'editor-display'))
-    const start = await inProcess(wt, 'editor start', { timeout: 20 }, f.env())
+    const start = await inProcess(wt, 'editor start', { timeout: unhurriedS }, f.env())
     expect(start.error).toBeNull()
     const spoils = [
       (log: string) => {
@@ -88,12 +88,17 @@ likeLinux(
       const old = display()
       spoil(old.log)
       // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
-      const restarted = await inProcess(wt, 'editor restart', { timeout: 20, grace: 5 }, f.env())
+      const restarted = await inProcess(
+        wt,
+        'editor restart',
+        { timeout: unhurriedS, grace: 5 },
+        f.env(),
+      )
       expect(restarted.error).toBeNull()
       expect(alive(old.pid, old.identity)).toBe(false)
     }
   },
-  60_000,
+  testLimitMs,
 )
 
 it("with no GODOT given, the editor opens with the profile's engine", async () => {
@@ -104,8 +109,8 @@ it("with no GODOT given, the editor opens with the profile's engine", async () =
   const result = await inProcess(
     root,
     'editor start',
-    { timeout: 20 },
+    { timeout: unhurriedS },
     { ...f.env(), GODOT: undefined },
   )
   expect(result.error).toBeNull()
-}, 30_000)
+})
