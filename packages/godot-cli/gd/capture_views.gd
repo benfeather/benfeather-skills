@@ -6,11 +6,10 @@ extends RefCounted
 
 const GodotCliCaptureStage := preload("res://godot_cli_tools/capture_stage.gd")
 const GodotCliFrameSettle := preload("res://godot_cli_tools/frame_settle.gd")
+const GodotCliPictureLuma := preload("res://godot_cli_tools/picture_luma.gd")
 
 ## Frames the GPU's time is averaged over, once a view has settled.
 const GPU_FRAMES := 60
-## The grid luma statistics sample, per side.
-const LUMA_GRID := 64
 
 
 ## Shoots every view in job.views; returns each shot's record, in order.
@@ -37,7 +36,7 @@ func run(stage: GodotCliCaptureStage, job: Dictionary, tree: SceneTree) -> Array
 		var path := String(job.dir).path_join("%s.png" % view.name)
 		saves.append(WorkerThreadPool.add_task(_save.bind(image, path)))
 		shot.merge({"path": path, "size": [image.get_width(), image.get_height()]})
-		shot.merge(_luma(image))
+		shot.merge(GodotCliPictureLuma.stats(image))
 		shots.append(shot)
 	for task: int in saves:
 		WorkerThreadPool.wait_for_task_completion(task)
@@ -45,6 +44,7 @@ func run(stage: GodotCliCaptureStage, job: Dictionary, tree: SceneTree) -> Array
 
 
 ## The GPU's mean time to draw a frame, in ms: every viewport under the frame, over GPU_FRAMES.
+## Presenting the window is no viewport's drawing, so it is not in it.
 func _gpu_ms(stage: GodotCliCaptureStage) -> float:
 	var rids := stage.viewports()
 	for rid: RID in rids:
@@ -58,24 +58,6 @@ func _gpu_ms(stage: GodotCliCaptureStage) -> float:
 	for rid: RID in rids:
 		RenderingServer.viewport_set_measure_render_time(rid, false)
 	return total / GPU_FRAMES
-
-
-## Mean and standard deviation of luminance (0-255) over a LUMA_GRID-square grid of samples.
-func _luma(image: Image) -> Dictionary:
-	var values: Array[float] = []
-	var step_x := maxi(1, image.get_width() / LUMA_GRID)
-	var step_y := maxi(1, image.get_height() / LUMA_GRID)
-	for y in range(0, image.get_height(), step_y):
-		for x in range(0, image.get_width(), step_x):
-			values.append(image.get_pixel(x, y).get_luminance() * 255.0)
-	var mean := 0.0
-	for value in values:
-		mean += value
-	mean /= maxf(1.0, values.size())
-	var spread := 0.0
-	for value in values:
-		spread += (value - mean) * (value - mean)
-	return {"mean": mean, "std": sqrt(spread / maxf(1.0, values.size()))}
 
 
 static func _save(image: Image, path: String) -> void:
