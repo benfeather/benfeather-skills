@@ -1,5 +1,5 @@
-// The marker a detached job worker answers in: its job's ID once the job exists, or the result of one
-// that failed to start.
+// The marker a detached job worker answers in: its job's ID once the job exists, or the result of
+// one that failed to start.
 
 import type { ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'

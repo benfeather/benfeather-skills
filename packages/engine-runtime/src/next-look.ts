@@ -1,6 +1,6 @@
 // When a wait looks again at what it waits for: at once when a watched file changes, its caller
-// says so or its run is cancelled; else on a timer that starts short and backs off. A watch may miss
-// an event or never open, so it only ever brings a look forward: the timer alone is enough.
+// says so or its run is cancelled; else on a timer that starts short and backs off. A watch may
+// miss an event or never open, so it only ever brings a look forward: the timer alone is enough.
 
 import { existsSync, watch, type FSWatcher } from 'node:fs'
 import { join } from 'node:path'

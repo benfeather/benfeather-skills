@@ -1,5 +1,5 @@
-// Having the open editor reread files changed on disk, and waiting for it to write a class cache that
-// matches the scripts.
+// Having the open editor reread files changed on disk, and waiting for it to write a class cache
+// that matches the scripts.
 import { basename, dirname, join } from 'node:path'
 
 import { changeOf, nextLook, ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
@@ -117,8 +117,8 @@ export async function waitForClassCache(
 }
 
 /**
- * Has the open editor rescan everything, as refreshEditor does; when that leaves only classes whose scripts
- * are gone, which a rescan never drops, restarts the editor and waits for its cache again.
+ * Has the open editor rescan everything, as refreshEditor does; when that leaves only classes whose
+ * scripts are gone, which a rescan never drops, restarts the editor and waits for its cache again.
  * @param ctx - The operation's context.
  * @param classWaitMs - The class wait ms.
  * @returns What it gives.
