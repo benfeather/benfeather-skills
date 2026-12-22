@@ -69,6 +69,25 @@ async function runFormatter(
   await formatBatch(ctx, paths, check, { command, lint, batchesFor })
 }
 
+/**
+ * Runs the formatter over files: a check in parts at once, a rewrite as one process.
+ * @param ctx - The operation's context.
+ * @param formatter - The formatter and its options, which the files follow.
+ * @param paths - The files.
+ * @param logged - The log to write its output to, if any.
+ * @returns The formatter's result.
+ */
+function formatted(
+  ctx: Context,
+  formatter: readonly string[],
+  paths: readonly string[],
+  logged: Readonly<{ log?: string }>,
+): Promise<ProcessResult> {
+  if (formatter.includes('--check')) return checkInParts(ctx, formatter, paths, logged.log)
+  const options = { cwd: ctx.ws.root, env: ctx.env, signal: ctx.signal }
+  return run([...formatter, ...paths], { ...options, ...logged })
+}
+
 async function formatBatch(
   ctx: Context,
   gd: readonly string[],
@@ -83,7 +102,6 @@ async function formatBatch(
     batchesFor?: WidthBatches
   }>,
 ): Promise<void> {
-  const options = { cwd: ctx.ws.root, env: ctx.env, signal: ctx.signal }
   const failure = async (
     files: readonly string[],
     flags: readonly string[],
@@ -92,13 +110,10 @@ async function formatBatch(
     for (const [width, paths] of await batchesFor(files)) {
       if (paths.length === 0) continue
       const name = width === undefined ? 'gdscript_format' : `gdscript_format_${width}`
-      const log = logSuffix === undefined ? undefined : ctx.job?.log(name + logSuffix)
-      const logged = { ...options, ...(log === undefined ? {} : { log }) }
+      const log = ctx.job && logSuffix !== undefined ? { log: ctx.job.log(name + logSuffix) } : {}
       const formatter = [...command, ...widthArgs(width), ...flags]
       // oxlint-disable-next-line eslint/no-await-in-loop -- one formatter run per width, in turn
-      const result = await (flags.includes('--check')
-        ? checkInParts(ctx, formatter, paths, log)
-        : run([...formatter, ...paths], logged))
+      const result = await formatted(ctx, formatter, paths, log)
       if (result.exitCode !== 0 || result.timedOut) return result
     }
     return undefined

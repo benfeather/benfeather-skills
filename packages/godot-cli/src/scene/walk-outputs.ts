@@ -92,7 +92,7 @@ export function pageGroups(groups: readonly (readonly unknown[])[], size: number
 }
 
 /** The sheets' paths, the flagged sheets', and the flagged sheet each flag is on. */
-type Sheets = Readonly<{ sheets: string[]; flagged: string[]; sheetOf: string[] }>
+export type WalkSheets = Readonly<{ sheets: string[]; flagged: string[]; sheetOf: string[] }>
 
 /**
  * Tiles the sampled frames, captioned, sheetFrames to a sheet, into sheet-NN.png in `out`; and
@@ -101,7 +101,7 @@ type Sheets = Readonly<{ sheets: string[]; flagged: string[]; sheetOf: string[] 
  * @param walk - What the sheets show.
  * @returns Where they are.
  */
-async function walkSheets(ctx: Context, walk: Shown): Promise<Sheets> {
+async function walkSheets(ctx: Context, walk: Shown): Promise<WalkSheets> {
   const draw = async (name: string, pages: readonly (readonly string[])[]) => {
     const drawn: string[] = []
     for (const [page, images] of pages.entries()) {
@@ -148,7 +148,7 @@ const sheetOf = (out: string, images: readonly string[]) => ({
 })
 
 /** A folder of frames, their fps and the MP4 to write of them. */
-type Video = Readonly<{ dir: string; fps: number; output: string }>
+export type WalkVideo = Readonly<{ dir: string; fps: number; output: string }>
 
 /**
  * Encodes a folder's frames as an H.264 MP4 at fps, when ffmpeg is on the PATH.
@@ -156,7 +156,7 @@ type Video = Readonly<{ dir: string; fps: number; output: string }>
  * @param video - The frames and the MP4.
  * @returns Why there is no MP4, or null once there is.
  */
-async function walkVideo(ctx: Context, video: Video): Promise<string | null> {
+async function walkVideo(ctx: Context, video: WalkVideo): Promise<string | null> {
   if (onPath('ffmpeg', ctx.env) === null) return 'none: ffmpeg is not on the PATH'
   const result = await run(
     [
@@ -195,8 +195,8 @@ async function walkVideo(ctx: Context, video: Video): Promise<string | null> {
 export async function walkPictures(
   ctx: Context,
   walk: Shown,
-  video: Video,
-): Promise<Sheets & Readonly<{ video: string }>> {
+  video: WalkVideo,
+): Promise<WalkSheets & Readonly<{ video: string }>> {
   const [sheets, missing] = await Promise.all([walkSheets(ctx, walk), walkVideo(ctx, video)])
   if (missing === null) jobOf(ctx).artifact(video.output)
   return { ...sheets, video: missing ?? video.output }
