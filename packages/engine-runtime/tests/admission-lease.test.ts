@@ -127,3 +127,18 @@ it('gives its slot back when its checkout lease fails for good', async () => {
   await Promise.all([busy.release(), expect(run).rejects.toThrow('lease lost')])
   expect(slotsOf(ws).held).toBe(0)
 })
+
+it('leaves its checkout free from the GPU queue to its launch, which holds it again', async () => {
+  const ws = scratch()
+  const lease = checkoutLease()
+  const gpu = { operation: 'render run', render: 'gpu', timed: true, engines: [] } as const
+  const drawing = hold(ws, { ...gpu, inside: caller({ env }) })
+  await drawing.ready
+  await lease.take('views')
+  const run = admit(ws, { ...reader(callerOf(lease.handle('views'))), render: 'gpu' }, () =>
+    Promise.resolve(lease.holder()),
+  )
+  await until(() => lease.holder() === undefined)
+  await drawing.release()
+  await expect(run).resolves.toBe('views')
+})
