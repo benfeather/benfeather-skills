@@ -46,7 +46,12 @@ function checkout() {
   return { root, add }
 }
 
-/** Copies keep a file's time to the millisecond, and Godot reads whole seconds of it. */
+/**
+ * A file's time in whole milliseconds, which is what a copy keeps of it.
+ * @param root - The file's checkout.
+ * @param path - Its path there.
+ * @returns The time.
+ */
 const time = (root: string, path: string) => Math.floor(statSync(join(root, path)).mtimeMs)
 
 inIsolation('a worktree of what the checkout holds takes its current cache as it is', async () => {

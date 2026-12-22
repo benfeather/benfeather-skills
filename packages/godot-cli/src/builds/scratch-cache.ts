@@ -39,17 +39,20 @@ function keepTimes(from: string, to: string, sha: string): boolean {
  * @param ctx - The operation's context, in the checkout.
  * @param nested - The same in the worktree.
  * @param sha - The commit the worktree holds.
+ * @returns Once it is imported.
  */
 export async function importScratch(ctx: Context, nested: Context, sha: string): Promise<void> {
   const [from, to] = [ctx.ws.root, nested.ws.root]
-  if (!existsSync(join(from, '.godot'))) return void (await importProject(nested))
-  const same = keepTimes(from, to, sha)
-  cpSync(join(from, '.godot'), join(to, '.godot'), {
-    recursive: true,
-    mode: constants.COPYFILE_FICLONE,
-    preserveTimestamps: true,
-  })
-  const drift = same ? importCacheDrift(nested.ws) : undefined
-  if (drift?.classDrift === null && drift.assets.length === 0) return
-  await importProject(nested)
+  let current = false
+  if (existsSync(join(from, '.godot'))) {
+    const same = keepTimes(from, to, sha)
+    cpSync(join(from, '.godot'), join(to, '.godot'), {
+      recursive: true,
+      mode: constants.COPYFILE_FICLONE,
+      preserveTimestamps: true,
+    })
+    const drift = same ? importCacheDrift(nested.ws) : undefined
+    current = drift?.classDrift === null && drift.assets.length === 0
+  }
+  if (!current) await importProject(nested)
 }

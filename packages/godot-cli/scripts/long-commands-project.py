@@ -71,14 +71,21 @@ def glb(side: int, rng: random.Random) -> bytes:
         "scene": 0,
         "scenes": [{"nodes": [0]}],
         "nodes": [{"mesh": 0, "name": "Body"}],
-        "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1}, "indices": 2}]}],
+        "meshes": [
+            {"primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1}, "indices": 2}]}
+        ],
         "buffers": [{"byteLength": offset}],
         "bufferViews": views,
         "accessors": [
             {"bufferView": 0, "componentType": 5126, "count": count, "type": "VEC3"}
             | {"min": low, "max": high},
             {"bufferView": 1, "componentType": 5126, "count": count, "type": "VEC3"},
-            {"bufferView": 2, "componentType": 5125, "count": len(faces), "type": "SCALAR"},
+            {
+                "bufferView": 2,
+                "componentType": 5125,
+                "count": len(faces),
+                "type": "SCALAR",
+            },
         ],
     }
     text = json.dumps(document).encode()
@@ -98,6 +105,7 @@ def script(index: int) -> str:
     lines = [f"class_name Part{index}", "extends Node3D", ""]
     if index:
         lines += [f"var before: Part{index - 1}", ""]
+    lines.append("")
     for number in range(12):
         lines += [
             f"## Step {number}.",
@@ -116,7 +124,7 @@ def level(index: int) -> str:
     """A scene of lit, textured boxes and two models, one of them turning."""
     text = [
         "[gd_scene format=3]\n",
-        f'[ext_resource type="Script" path="res://game/spin.gd" id="1"]',
+        '[ext_resource type="Script" path="res://game/spin.gd" id="1"]',
         f'[ext_resource type="Texture2D" path="res://assets/textures/t{index % TEXTURES}.png" id="2"]',
         f'[ext_resource type="PackedScene" path="res://assets/models/m{index % MODELS}.glb" id="3"]\n',
         '[sub_resource type="StandardMaterial3D" id="mat"]\nalbedo_texture = ExtResource("2")\n',
@@ -152,7 +160,11 @@ def gut_test(index: int) -> str:
             "",
             "",
         ]
-    lines += ["func test_waits() -> void:", "\tawait wait_physics_frames(5)", "\tassert_true(true)"]
+    lines += [
+        "func test_waits() -> void:",
+        "\tawait wait_physics_frames(5)",
+        "\tassert_true(true)",
+    ]
     return "\n".join(lines) + "\n"
 
 
@@ -212,13 +224,19 @@ binary_format/architecture="x86_64"
 def texts(root: Path) -> dict[str, str]:
     """Every text file of the project, by its path."""
     recipe = {"script": RUNNER, "args": [], "alone": True, "covers": ["levels"]}
-    eyes = [{"name": f"view{n}", "at": [n - 4, 3, 9], "look": [0, 0, 0]} for n in range(8)]
+    eyes = [
+        {"name": f"view{n}", "at": [n - 4, 3, 9], "look": [0, 0, 0]} for n in range(8)
+    ]
     walk = [
         {"name": "along", "speed": 3, "keys": [{"at": [-6, 2, 8]}, {"at": [6, 2, 8]}]},
         {"name": "round", "speed": 3, "keys": [{"at": [0, 4, 9], "spin": 4}]},
     ]
     profile = {
-        "scenarios": {"manifest": "tests/scenarios/recipes.json", "runner": RUNNER, "pacing": {}},
+        "scenarios": {
+            "manifest": "tests/scenarios/recipes.json",
+            "runner": RUNNER,
+            "pacing": {},
+        },
         "policies": {"assets": False},
     }
     files = {
@@ -232,8 +250,10 @@ def texts(root: Path) -> dict[str, str]:
             {f"{name}_level": recipe for name in ("day", "dusk", "night")}, indent=2
         )
         + "\n",
-        "captures/views.json": json.dumps({"scene": "levels/l0.tscn", "views": eyes}) + "\n",
-        "captures/walk.json": json.dumps({"scene": "levels/l0.tscn", "segments": walk}) + "\n",
+        "captures/views.json": json.dumps({"scene": "levels/l0.tscn", "views": eyes})
+        + "\n",
+        "captures/walk.json": json.dumps({"scene": "levels/l0.tscn", "segments": walk})
+        + "\n",
     }
     files |= {f"game/parts/p{n // 50}/part_{n}.gd": script(n) for n in range(SCRIPTS)}
     files |= {f"levels/l{n}.tscn": level(n) for n in range(LEVELS)}
@@ -245,12 +265,21 @@ def texts(root: Path) -> dict[str, str]:
     return files
 
 
+def template() -> bytes:
+    """A stand-in export template: an x86_64 ELF header, which the export checks, then padding."""
+    fields = (2, 62, 1, 0, 64, 0, 0, 64, 56, 0, 64, 0, 0)
+    header = b"\x7fELF\x02\x01\x01" + bytes(9) + struct.pack("<HHIQQQIHHHHHH", *fields)
+    return header + bytes(60_000_000)
+
+
 def main() -> None:
     root, gut = Path(sys.argv[1]), Path(sys.argv[2])
     root.mkdir(parents=True)
     rng = random.Random(199)
-    subprocess.run(["git", "init", "--quiet", "--initial-branch=master", root], check=True)
-    (root / ".git/template").write_bytes(b"\x7fELF" + bytes(60_000_000))
+    subprocess.run(
+        ["git", "init", "--quiet", "--initial-branch=master", root], check=True
+    )
+    (root / ".git/template").write_bytes(template())
     for path, text in texts(root).items():
         (root / path).parent.mkdir(parents=True, exist_ok=True)
         (root / path).write_text(text)
@@ -265,7 +294,17 @@ def main() -> None:
     who = ["-c", "user.name=Generated", "-c", "user.email=generated@example.invalid"]
     subprocess.run(["git", "-C", root, "add", "--all"], check=True)
     subprocess.run(
-        ["git", "-C", root, *who, "commit", "--quiet", "--message", "Generated project"], check=True
+        [
+            "git",
+            "-C",
+            root,
+            *who,
+            "commit",
+            "--quiet",
+            "--message",
+            "Generated project",
+        ],
+        check=True,
     )
 
 
