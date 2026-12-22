@@ -164,17 +164,29 @@ def working_copy(obj, name, tag=None):
     return copy
 
 
+def bone_shapes():
+    """The objects the scene's armatures draw their bones as (custom shapes): rig controls, and
+    the icosphere Blender's glTF importer adds for every rigged file. Never part of the asset."""
+    return {
+        bone.custom_shape
+        for rig in bpy.context.scene.objects[:]
+        if rig.type == "ARMATURE"
+        for bone in rig.pose.bones
+        if bone.custom_shape is not None
+    }
+
+
 def asset_objects(names=None, types=("MESH",)):
     """The scene's asset objects: those named (all must exist), else every object of types that
-    isn't in SRC."""
+    is neither in SRC nor a bone's custom shape."""
     scene = bpy.context.scene
     if names:
         missing = [n for n in names if scene.objects.get(n) is None]
         if missing:
             raise KeyError("no object named %s in the scene" % ", ".join(missing))
         return [scene.objects[n] for n in names]
-    hidden = set(src_collection().all_objects[:])
-    return [o for o in scene.objects[:] if o.type in types and o not in hidden]
+    aside = {*src_collection().all_objects, *bone_shapes()}
+    return [o for o in scene.objects[:] if o.type in types and o not in aside]
 
 
 def link(obj, collection=None):
