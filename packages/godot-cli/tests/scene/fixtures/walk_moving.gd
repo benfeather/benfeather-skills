@@ -1,9 +1,14 @@
 extends Node3D
 ## A place whose moving things a walk must not flag, with a fault beside it (FAULT_X away) that it
-## must. `place` picks it: "sway", palms in a wind no seed fixes; "night", lit windows that a
-## turning camera carries across the frame's edge; "beach", parasols the lens passes close by.
+## must. `place` picks it: "sway", palms in a wind that blows another way in each of the walk's two
+## runs; "night", lit windows that a turning camera carries across the frame's edge; "beach",
+## parasols the lens passes close by. No run is left to chance: a file the first leaves tells the
+## second.
 
+## In a folder of the checkout, which each run's own project only links to.
+const RAN := "res://runs/ran"
 const FAULT_X := 200.0
+const WIND_SPEED := 1.7
 
 @export var place := ""
 
@@ -13,8 +18,6 @@ var _blinking: Node3D = null
 
 
 func _ready() -> void:
-	randomize()
-	_wind = randf() * TAU
 	var night := place == "night"
 	var world := WorldEnvironment.new()
 	world.environment = Environment.new()
@@ -29,20 +32,25 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_wind += delta
 	for index: int in _swaying.size():
-		_swaying[index].rotation.x = 0.5 + 0.06 * sin(_wind * 1.7 + index)
+		_swaying[index].rotation.x = 0.5 + 0.06 * sin(_wind * WIND_SPEED + index)
 	if _blinking != null:
 		_blinking.visible = Engine.get_process_frames() % 7 == 0
 
 
 func _build_sway() -> void:
+	var is_repeat := FileAccess.file_exists(RAN)
+	FileAccess.open(RAN, FileAccess.WRITE).close()
+	_wind = PI / WIND_SPEED if is_repeat else 0.0
 	for index: int in 10:
 		var turn := TAU * index / 10
 		_palm(Vector3(cos(turn), 0, sin(turn)) * (12.0 + index % 4 * 4))
-	# Coplanar faces, turned in their plane as no seed fixes, so each run draws other noise.
+	# Two faces in one place, each in front in every other strip, and the strips swapped in the
+	# repeat, as faces fight. Real coplanar faces fight as the renderer rounds, or not at all.
 	_quad(Vector2(3, 3), Color.WHITE, self).position = Vector3(FAULT_X, 1.7, -4)
-	var over := _quad(Vector2(4, 4), Color.DARK_RED, self)
-	over.position = Vector3(FAULT_X, 1.7, -4)
-	over.rotation.z = randf() * TAU
+	for strip: int in 4:
+		var is_front := (strip % 2 == 0) != is_repeat
+		var over := _quad(Vector2(0.75, 3), Color.DARK_RED, self)
+		over.position = Vector3(FAULT_X - 1.125 + 0.75 * strip, 1.7, -3.99 if is_front else -4.01)
 
 
 func _build_night() -> void:
