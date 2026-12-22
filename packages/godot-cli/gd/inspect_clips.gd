@@ -113,7 +113,7 @@ func _report(clips: Dictionary, job: Dictionary, target: Object) -> Array:
 func _bone_matches(animation: Animation, track: int, filter: String) -> bool:
 	var path := animation.track_get_path(track)
 	var subject: String = (
-		path.get_concatenated_subnames() if path.get_subname_count() > 0 else String(path)
+		String(path.get_concatenated_subnames()) if path.get_subname_count() > 0 else String(path)
 	)
 	return GodotCliCommon.matches_bone(subject, filter)
 
