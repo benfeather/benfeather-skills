@@ -18,6 +18,7 @@ godot-cli test player_movement --test test_jump                 # the test funct
 godot-cli job start "scenario run" -- --since master            # play what scenario affected names
 godot-cli scene shot levels/arena.tscn --camera Camera --sheet
 godot-cli scene clips player/rig.glb --clip walk --bone Hips   # a clip's tracks and root travel
+godot-cli scene placement-audit audit.json --seed 3            # props that float or clip into each other
 godot-cli image stats shot.png --region lamp=400,300,500,360    # a region's colour, by numbers
 godot-cli help            # every command, and what holds for every call
 godot-cli selftest        # godot-cli's own commands against this machine's Godot
