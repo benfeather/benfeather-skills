@@ -8,7 +8,7 @@ import { z } from 'zod'
 
 import { holdSlots } from '../support/admissions.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { defined, inIsolation, useFixtures } from '../support/fixtures.ts'
+import { defined, inIsolation, useFixtures, testLimitMs, until } from '../support/fixtures.ts'
 import { caseNames, mergeFailure, passedTests } from '../support/gut-run.ts'
 import { execute } from '../support/in-process.ts'
 
@@ -105,7 +105,7 @@ inIsolation(
     const narrow = await execute('test', { names: ['p01', 'p02'] }, f.ws.root)
     expect(narrow.data).not.toHaveProperty('shards')
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -122,7 +122,7 @@ inIsolation(
     // A run with a problem keeps no seconds.
     expect(existsSync(join(f.ws.root, '.tmp/godot-cli/gut-times.jsonl'))).toBe(false)
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -142,7 +142,7 @@ inIsolation(
     expect(inside.data).toMatchObject(passedTests(24))
     expect(inside.data).not.toHaveProperty('shards')
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -160,7 +160,7 @@ inIsolation(
     )
     expect(holding).toHaveLength(2)
   },
-  60_000,
+  testLimitMs,
 )
 
 /**
@@ -185,18 +185,14 @@ function shardEnds(problem: string): { stopped: number; unstarted: number } {
 function gatesReached(root: string, count: number): Promise<string[]> {
   const gates = join(root, '.tmp/gut-gates')
   // The gated files reach their gates as their engines start, which the test's own timeout bounds.
-  return vi.waitFor(
-    () => {
-      const reached = existsSync(gates)
-        ? readdirSync(gates)
-            .filter((entry) => entry.endsWith('.reached'))
-            .map((entry) => entry.slice(0, -'.reached'.length))
-        : []
-      if (reached.length < count) throw new Error(`${reached.length} of ${count} gates reached`)
-      return reached
-    },
-    { timeout: 60_000, interval: 10 },
-  )
+  return until(() => {
+    const reached = existsSync(gates)
+      ? readdirSync(gates)
+          .filter((entry) => entry.endsWith('.reached'))
+          .map((entry) => entry.slice(0, -'.reached'.length))
+      : []
+    return reached.length >= count && reached
+  })
 }
 
 inIsolation(
@@ -249,7 +245,7 @@ inIsolation(
       details: { state: 'gate-busy' },
     })
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -278,7 +274,7 @@ inIsolation(
       await holder.release()
     }
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -298,5 +294,5 @@ inIsolation(
     expect(junit).toContain('name="test_one"')
     expect(junit).not.toContain('name="test_two"')
   },
-  60_000,
+  testLimitMs,
 )

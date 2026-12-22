@@ -1,5 +1,5 @@
 // A stand-in Blender: a shell script that answers --version, and otherwise prints its arguments.
-// Headless (-b), it exits 3 when its script's name holds "fail", runs 5 s when it holds "slow"
+// Headless (-b), it exits 3 when its script's name holds "fail", runs until stopped when it holds "slow"
 // and 0.6 s, past a memory measure, when it holds "steady", and prints the thread-pool variables
 // when it holds "threads"; as the GUI, it runs fakeAddon, which acts as FAKE_GUI_MODE says.
 import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs'
@@ -12,20 +12,24 @@ import { ownEnv, processIdentity } from '@benfeather-skills/engine-runtime'
 import type { Session } from '../src/execute.ts'
 import type { OwnedGui } from '../src/gui-owned.ts'
 
+export { until, waitLimitMs } from '@benfeather-skills/vitest-setup/waits'
+
 // fakeAddon: a stand-in for GUI Blender with the MCP add-on, which the fake Blender runs as the GUI: FILE?
 // --python gui_start.py -- PORT STATUS. FAKE_GUI_MODE picks what it does: `listen` answers the
 // add-on's protocol on PORT (a request whose code makes a mesh adds an object), `missing` reports
 // the add-on missing, `exit` fails to open a display, `hang` never runs its startup script, and
 // `deaf` says it listens but doesn't. FAKE_GUI_DELAY_MS delays `listen`. As the session answers,
 // `display` is the DISPLAY and WAYLAND_DISPLAY it was given: `:99|`.
-const fakeAddon = `import { readFileSync, writeFileSync } from 'node:fs'
+const fakeAddon = `import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 
 const args = process.argv.slice(2)
 const [port = '0', status = ''] = args.slice(args.indexOf('--') + 1)
 const file = args.find((arg) => arg.endsWith('.blend')) ?? ''
 const answer = (state: object) => {
-  writeFileSync(status, JSON.stringify({ version: 1, pid: process.pid, ...state }))
+  // Whole or not there, as gui_start.py writes it
+  writeFileSync(\`\${status}.tmp\`, JSON.stringify({ version: 1, pid: process.pid, ...state }))
+  renameSync(\`\${status}.tmp\`, status)
 }
 let objects = 3
 
@@ -87,7 +91,7 @@ export function fakeBlender(version = '5.1.1'): string {
     `#!/bin/sh
 case "$*" in *--version*) echo "Blender ${version}"; echo "build: test"; exit 0;; esac
 case "$1" in
-  -b) echo "ARGS: $*"; case "$*" in *threads.py*) echo "THREADS: $OMP_NUM_THREADS $OPENBLAS_NUM_THREADS $MKL_NUM_THREADS";; esac; case "$*" in *fail.py*) exit 3;; *slow.py*) exec sleep 5;; *steady.py*) sleep 0.6;; esac; case "$*" in *memory.py*) claim=$(grep -o '"memory": *"[^"]*"' "$ENGINE_RUNTIME_STATE_DIR/admissions/$ENGINE_RUNTIME_ADMISSION.json" | cut -d'"' -f4); grep -ho '"slots": [0-9]*' "$ENGINE_RUNTIME_STATE_DIR/memory/holders/$claim.json";; esac; exit 0;;
+  -b) echo "ARGS: $*"; case "$*" in *threads.py*) echo "THREADS: $OMP_NUM_THREADS $OPENBLAS_NUM_THREADS $MKL_NUM_THREADS";; esac; case "$*" in *fail.py*) exit 3;; *slow.py*) exec sleep 600;; *steady.py*) sleep 0.6;; esac; case "$*" in *memory.py*) claim=$(grep -o '"memory": *"[^"]*"' "$ENGINE_RUNTIME_STATE_DIR/admissions/$ENGINE_RUNTIME_ADMISSION.json" | cut -d'"' -f4); grep -ho '"slots": [0-9]*' "$ENGINE_RUNTIME_STATE_DIR/memory/holders/$claim.json";; esac; exit 0;;
 esac
 exec ${process.execPath} ${join(dir, 'addon.ts')} "$@"
 `,

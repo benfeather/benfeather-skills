@@ -15,7 +15,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 import { engineCaller } from '../../src/core/engine-admission.ts'
 import { engineClaims, godotPool } from '../../src/core/engine-limits.ts'
 import { holdAdmission, rootContext, testPools } from '../support/admissions.ts'
-import { fixture, poll } from '../support/fixtures.ts'
+import { fixture, until } from '../support/fixtures.ts'
 
 const gib = 2 ** 30
 let project: ReturnType<typeof fixture>
@@ -104,7 +104,7 @@ it("a launch that queues for its memory claim counts that wait in its admission'
   ownEnv()['GODOT_CLI_MEMORY_FLOOR_GB'] = '4'
   const { machine } = scriptedMachine([8])
   const launch = launchOn(machine, (waitedMs) => Promise.resolve(waitedMs))
-  await poll(() => poolStatus(memoryPool()).waiting.length > 0, 5000)
+  await until(() => poolStatus(memoryPool()).waiting.length > 0)
   const queued = performance.now()
   await Bun.sleep(50)
   const released = performance.now()

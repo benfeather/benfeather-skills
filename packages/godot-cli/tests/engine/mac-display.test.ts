@@ -8,7 +8,7 @@ import { displayArgs, withDisplay, type DisplayOptions } from '../../src/engine/
 import { markProvidedDisplay, onProvidedDisplay } from '../../src/engine/provided-display.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { drawnProject, setEnv } from '../support/drawn-project.ts'
-import { onMac } from '../support/fixtures.ts'
+import { onMac, testLimitMs } from '../support/fixtures.ts'
 import { onPlatform } from '../support/platform.ts'
 
 await loadOperations()
@@ -68,5 +68,5 @@ onMac(
     setEnv({ DISPLAY: 'macos', GODOT_CLI_DISPLAY: 'macos' })
     expect(await args({})).toEqual(windowless)
   },
-  60_000,
+  testLimitMs,
 )

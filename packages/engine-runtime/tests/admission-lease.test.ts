@@ -6,6 +6,7 @@ import type { Caller, CheckoutLease } from '../src/admission-types.ts'
 import { admit, poolStatus, repositoryPool, ToolError, type Workspace } from '../src/index.ts'
 import { machineLimits } from '../src/machine-config.ts'
 import { caller, headless, hold, pools, rootRun, scratch } from './admission-support.ts'
+import { until } from './fixtures.ts'
 
 const env = { ENGINE_RUNTIME_SLOTS: '1' }
 
@@ -43,12 +44,6 @@ const callerOf = (checkout: CheckoutLease): Caller =>
 
 const slotsOf = (ws: Workspace) =>
   poolStatus(repositoryPool(ws, { root: pools(), limits: machineLimits(env) }))
-
-async function until(ready: () => boolean): Promise<void> {
-  // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-  for (let i = 0; i < 1000 && !ready(); i++) await Bun.sleep(2)
-  expect(ready()).toBe(true)
-}
 
 const reader = (inside: Caller) => ({
   ...rootRun('scene views', [headless()], inside),

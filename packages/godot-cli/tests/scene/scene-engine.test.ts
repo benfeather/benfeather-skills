@@ -7,7 +7,13 @@ import { z } from 'zod'
 
 import { execute, operations } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
-import { drawnRender, useFixtures, withGodot, withDrawing } from '../support/fixtures.ts'
+import {
+  drawnRender,
+  useFixtures,
+  withGodot,
+  withDrawing,
+  testLimitMs,
+} from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -59,7 +65,7 @@ withGodot(
     const still = await execute('scene inspect', { scene: 'still.tscn' }, f.ws.root)
     expect(text('scene inspect', still.data)).not.toContain('connections (')
   },
-  120_000,
+  testLimitMs,
 )
 
 withGodot(
@@ -73,7 +79,7 @@ withGodot(
       expect(result.data).toMatchObject({ scene: 'res://still.tscn' })
     }
   },
-  120_000,
+  testLimitMs,
 )
 
 withGodot(
@@ -92,7 +98,7 @@ withGodot(
       expect(text('scene trace', result.data)).toContain('position:x')
     }
   },
-  120_000,
+  testLimitMs,
 )
 
 withDrawing(
@@ -114,7 +120,7 @@ withDrawing(
     expect(existsSync(data.video.path ?? '')).toBe(true)
     expect(data.strip).toContain('strip.png')
   },
-  180_000,
+  testLimitMs,
 )
 
 withDrawing(
@@ -131,5 +137,5 @@ withDrawing(
       existsSync(z.looseObject({ sheet: z.string().optional() }).parse(result.data).sheet ?? ''),
     ).toBe(true)
   },
-  180_000,
+  testLimitMs,
 )

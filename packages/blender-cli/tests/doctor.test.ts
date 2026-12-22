@@ -7,6 +7,7 @@ import { own, ownedOn } from '../src/gui-owned.ts'
 import { stopGui } from '../src/gui-process.ts'
 import { launchGui } from '../src/gui.ts'
 import { freePort, guiSession, replyOn } from './fake.ts'
+import { unhurriedS } from './gui-deadline.ts'
 
 /**
  * Doctor's gui section for `port`.
@@ -24,7 +25,7 @@ describe('doctor and GUI Blender', () => {
     const port = await freePort()
     expect(await guiReport(s, port)).toMatchObject({ reachable: false })
     try {
-      await launchGui(s, checkout(s.cwd), { port, timeoutS: 20 })
+      await launchGui(s, checkout(s.cwd), { port, timeoutS: unhurriedS })
       expect(await guiReport(s, port)).toMatchObject({
         reachable: true,
         owned: true,

@@ -5,7 +5,7 @@ import { execute } from '../../src/core/operations.ts'
 import { renderResult } from '../../src/core/render.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { fixture, inIsolation, restoreEnv } from '../support/fixtures.ts'
+import { fixture, inIsolation, restoreEnv, testLimitMs } from '../support/fixtures.ts'
 import { probeLines, probeLog } from '../support/probe-log.ts'
 
 await loadOperations()
@@ -50,7 +50,7 @@ inIsolation(
     expect(text).not.toContain('loading_editor_layout')
     expect(text).toContain('log: ')
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -61,7 +61,7 @@ inIsolation(
     const result = await execute('engine run', input, f.ws.root)
     expect(result.data).toMatchObject({ lines: grip })
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -73,7 +73,7 @@ inIsolation(
     expect(result.error).toMatchObject({ code: 'PROCESS_FAILED', details: { lines: grip } })
     for (const line of grip) expect(renderResult(result, f.ws.root)).toContain(line)
   },
-  60_000,
+  testLimitMs,
 )
 
 it('engine run refuses a grep that is no regular expression', async () => {

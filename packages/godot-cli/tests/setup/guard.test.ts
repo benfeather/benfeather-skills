@@ -10,7 +10,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
 import { importProject } from '../../src/engine/godot.ts'
-import { fixture, inIsolation } from '../support/fixtures.ts'
+import { fixture, inIsolation, testLimitMs } from '../support/fixtures.ts'
 import { execute, inProcess } from '../support/in-process.ts'
 import { cleanup as mergeCleanup, commit, gateRuns, merge, repos } from '../support/merge-repos.ts'
 
@@ -164,7 +164,7 @@ inIsolation(
     expect(await importProject(ctx)).toMatchObject({ imported: true })
     expect(readFileSync(join(f.ws.root, 'icon.png.import'), 'utf8')).toBe(imported)
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -174,5 +174,5 @@ inIsolation(
     await expect(importProject(ctx)).rejects.toMatchObject({ code: 'IMPORT_FAILED' })
     expect(f.changes()).toEqual([''])
   },
-  60_000,
+  testLimitMs,
 )

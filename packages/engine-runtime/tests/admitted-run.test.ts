@@ -2,6 +2,7 @@
 // the admission's machine, inside that admission only while it is held; and a GPU wait inside a run holding the checkout lease sets it down when
 // the caller holds that lease itself, but is refused for a lease a parent process handed down; and a
 // run under a handed-down lease is refused once the admission that held it has ended.
+import { testLimitMs } from '@benfeather-skills/vitest-setup/waits'
 import { expect, it, vi } from 'vitest'
 
 import type { CheckoutLease } from '../src/admission-types.ts'
@@ -25,11 +26,15 @@ const capped = (inside: CallRun['inside'], limitBytes: number): CallRun => ({
   inside,
 })
 
-/** Holds a bit over 64 MB resident for half a second (two watchdog looks), then exits 0. */
-const hog = [
+/**
+ * A process that holds a bit over 64 MB resident for `ms`, then exits 0.
+ * @param ms - How long it holds them: past the test where the watchdog must see it.
+ * @returns The command.
+ */
+const hog = (ms: number): string[] => [
   process.execPath,
   '-e',
-  'const b = Buffer.alloc(80 * 2 ** 20, 1); await Bun.sleep(500)',
+  `const b = Buffer.alloc(80 * 2 ** 20, 1); await Bun.sleep(${ms})`,
 ]
 
 it.skipIf(!readable)(
@@ -39,7 +44,7 @@ it.skipIf(!readable)(
     // No systemd scope: the watchdog alone enforces the cap here.
     const env = { PATH: '' }
     const run = admit(ws, capped(caller(), 2 ** 20), (held) =>
-      runAdmitted(held, hog, { cwd: ws.root, env }),
+      runAdmitted(held, hog(2 * testLimitMs), { cwd: ws.root, env }),
     )
     await expect(run).rejects.toMatchObject({ code: 'MEMORY_LIMIT' })
   },
@@ -48,7 +53,7 @@ it.skipIf(!readable)(
 it('runs the same process to its end under a cap it fits', async () => {
   const ws = scratch()
   const result = await admit(ws, capped(caller(), 2 ** 31), (held) =>
-    runAdmitted(held, hog, { cwd: ws.root, env: { PATH: '' } }),
+    runAdmitted(held, hog(500), { cwd: ws.root, env: { PATH: '' } }),
   )
   expect(result.exitCode).toBe(0)
 })
@@ -65,7 +70,7 @@ it.skipIf(!readable)(
     }
     const run = admit(ws, capped({ ...fake, machine }, 2 ** 31), (held) => {
       availableBytes = 0
-      return runAdmitted(held, hog, { cwd: ws.root, env: { PATH: '' } })
+      return runAdmitted(held, hog(2 * testLimitMs), { cwd: ws.root, env: { PATH: '' } })
     })
     await expect(run).rejects.toMatchObject({ code: 'LOW_MEMORY' })
   },
@@ -74,7 +79,7 @@ it.skipIf(!readable)(
 it("runs a wrapper's command under no cap, though its engine claims one", async () => {
   const ws = scratch()
   const result = await admit(ws, capped(caller(), 2 ** 20), (held) =>
-    runAdmitted(held, hog, { cwd: ws.root, env: { PATH: '' }, wrapper: true }),
+    runAdmitted(held, hog(500), { cwd: ws.root, env: { PATH: '' }, wrapper: true }),
   )
   expect(result.exitCode).toBe(0)
 })

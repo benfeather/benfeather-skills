@@ -5,7 +5,7 @@ import { ToolError } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { checkEngine } from '../../src/core/environment.ts'
-import { useFixtures } from '../support/fixtures.ts'
+import { useFixtures, waitLimitMs } from '../support/fixtures.ts'
 import { instance } from '../support/shapes.ts'
 
 const project = useFixtures()
@@ -58,13 +58,13 @@ function fakeGodot(
 }
 
 it('a probe that times out is retried with the next timeout and passes', async () => {
-  const godot = fakeGodot('[ "$n" = 1 ] && exec sleep 5\necho 4.7.2.stable')
-  await godot.check([200, 5000])
+  const godot = fakeGodot('[ "$n" = 1 ] && exec sleep 600\necho 4.7.2.stable')
+  await godot.check([200, waitLimitMs])
   expect(godot.calls()).toBe(2)
 })
 
 it('a probe that keeps timing out is a retryable ENGINE_VERSION_UNKNOWN, not UNSUPPORTED', async () => {
-  const godot = fakeGodot('exec sleep 5')
+  const godot = fakeGodot('exec sleep 600')
   const error = await failure(godot.check([100, 200]))
   expect(error).toMatchObject({
     code: 'ENGINE_VERSION_UNKNOWN',
@@ -83,14 +83,14 @@ it('a probe that keeps timing out is a retryable ENGINE_VERSION_UNKNOWN, not UNS
 
 it('a probe that prints no version is ENGINE_VERSION_UNKNOWN', async () => {
   const godot = fakeGodot('exit 0')
-  const error = await failure(godot.check([5000, 5000]))
+  const error = await failure(godot.check([waitLimitMs, waitLimitMs]))
   expect(error).toMatchObject({ code: 'ENGINE_VERSION_UNKNOWN', retryable: true })
   expect(error.message).toContain('printed no version')
 })
 
 it('a probe that fails names its exit code and output', async () => {
   const godot = fakeGodot('echo "cannot open display"\nexit 3')
-  const error = await failure(godot.check([5000]))
+  const error = await failure(godot.check([waitLimitMs]))
   expect(error).toMatchObject({
     code: 'ENGINE_VERSION_UNKNOWN',
     details: { attempts: [{ exitCode: 3, output: 'cannot open display\n' }] },
@@ -100,7 +100,7 @@ it('a probe that fails names its exit code and output', async () => {
 
 it('only a version read below the minimum is ENGINE_VERSION_UNSUPPORTED, probed once', async () => {
   const godot = fakeGodot('echo 4.4.1.stable')
-  await expect(godot.check([5000, 5000])).rejects.toMatchObject({
+  await expect(godot.check([waitLimitMs, waitLimitMs])).rejects.toMatchObject({
     code: 'ENGINE_VERSION_UNSUPPORTED',
     retryable: false,
     details: { version: '4.4.1' },
@@ -110,15 +110,15 @@ it('only a version read below the minimum is ENGINE_VERSION_UNSUPPORTED, probed 
 
 it('concurrent and later checks of one engine share a single probe', async () => {
   const godot = fakeGodot('sleep 0.2\necho 4.7.2.stable')
-  await Promise.all([godot.check([5000]), godot.check([5000])])
-  await godot.check([5000])
+  await Promise.all([godot.check([waitLimitMs]), godot.check([waitLimitMs])])
+  await godot.check([waitLimitMs])
   expect(godot.calls()).toBe(1)
 })
 
 it('a failed check is forgotten, so the next one probes again', async () => {
   const godot = fakeGodot('[ "$n" = 1 ] && exit 0\necho 4.7.2.stable')
-  await expect(godot.check([5000])).rejects.toMatchObject({ code: 'ENGINE_VERSION_UNKNOWN' })
-  await godot.check([5000])
+  await expect(godot.check([waitLimitMs])).rejects.toMatchObject({ code: 'ENGINE_VERSION_UNKNOWN' })
+  await godot.check([waitLimitMs])
   expect(godot.calls()).toBe(2)
 })
 
@@ -130,7 +130,7 @@ it.each([
 ])('the engine check reads %s as %s', async (printed, version) => {
   const above = JSON.stringify({ version: 1, engine: { minimumVersion: '4.9.0' } })
   const godot = fakeGodot(`echo ${printed}`, { 'godot-cli.json': above })
-  await expect(godot.check([5000])).rejects.toMatchObject({
+  await expect(godot.check([waitLimitMs])).rejects.toMatchObject({
     code: 'ENGINE_VERSION_UNSUPPORTED',
     details: { version },
   })
@@ -139,5 +139,5 @@ it.each([
 it('a .0 release without its patch number passes a floor of that release', async () => {
   const floor = JSON.stringify({ version: 1, engine: { minimumVersion: '4.8.0' } })
   const godot = fakeGodot('echo 4.8.stable.nixpkgs.6b1d9928d', { 'godot-cli.json': floor })
-  await expect(godot.check([5000])).resolves.toBeUndefined()
+  await expect(godot.check([waitLimitMs])).resolves.toBeUndefined()
 })

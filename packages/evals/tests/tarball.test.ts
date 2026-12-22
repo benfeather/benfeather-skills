@@ -60,7 +60,7 @@ beforeAll(async () => {
   await writeFile(join(project, 'package.json'), JSON.stringify(manifest))
   await mustRun(['bun', 'install', '--silent'], project)
   installed = join(project, 'node_modules', NAME)
-}, 30_000)
+})
 
 afterAll(async () => {
   await rm(scratch, { recursive: true, force: true })

@@ -9,7 +9,7 @@ import { z } from 'zod'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { loggedEngine } from '../support/fake-engine.ts'
-import { inIsolation, useFixtures } from '../support/fixtures.ts'
+import { inIsolation, useFixtures, testLimitMs } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -74,7 +74,7 @@ inIsolation(
     expect(reusedOf(second.data)).toBe(first.jobId)
     expect(engine.gutRuns()).toHaveLength(1)
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -95,7 +95,7 @@ inIsolation(
     const pinned = await run(commit)
     expect(pinned.error?.code).toBe('TESTS_FAILED')
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -111,7 +111,7 @@ inIsolation(
     expect((await run(commit)).error?.code).toBe('HEAD_MOVED')
     expect(engine.gutRuns()).toHaveLength(1)
   },
-  60_000,
+  testLimitMs,
 )
 
 it('a run merge did not start, or one given test options, is refused and plays nothing', async () => {

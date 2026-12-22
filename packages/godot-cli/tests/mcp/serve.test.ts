@@ -8,7 +8,7 @@ import { usesNix } from '../../src/core/dev-shell.ts'
 import { shellOutcome } from '../../src/mcp/dev-shell.ts'
 import { serve, serverEntry } from '../../src/mcp/serve.ts'
 import { fakes } from '../support/fakes.ts'
-import { fixture, poll } from '../support/fixtures.ts'
+import { fixture, until } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -155,7 +155,7 @@ it('a SIGTERM to godot-cli stops the server it runs, which exits by that signal'
     "console.error('waiting'); setTimeout(() => {}, 30_000)\n",
   )
   const served = serve('godot', ws)
-  await poll(() => log().includes('waiting'))
+  await until(() => log().includes('waiting'))
   process.emit('SIGTERM')
   await served
   expect(log()).toContain('server exited (code 1)')

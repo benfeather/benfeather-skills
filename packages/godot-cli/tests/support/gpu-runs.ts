@@ -5,7 +5,7 @@ import { chmodSync, existsSync, readdirSync, rmSync, writeFileSync } from 'node:
 import { join } from 'node:path'
 
 import { ownEnv } from '@benfeather-skills/engine-runtime'
-import { afterEach, expect } from 'vitest'
+import { afterEach } from 'vitest'
 
 import { fixture } from './fixtures.ts'
 
@@ -42,16 +42,6 @@ export async function holdGpu(): Promise<{ release: () => Promise<void> }> {
       return released
     },
   }
-}
-
-/**
- * Resolves once `ready` holds, polling, or fails after ten seconds.
- * @param ready - Whether it is ready.
- */
-export async function until(ready: () => boolean): Promise<void> {
-  // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-  for (let i = 0; i < 1000 && !ready(); i++) await Bun.sleep(10)
-  expect(ready()).toBe(true)
 }
 
 /**

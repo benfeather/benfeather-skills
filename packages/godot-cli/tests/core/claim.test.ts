@@ -8,7 +8,7 @@ import { claim } from '../../src/core/claim.ts'
 import { withTurn } from '../../src/core/engine-admission.ts'
 import { lease, leaseHolder } from '../../src/core/locks.ts'
 import { headlessEngine, holdAdmission, rootContext } from '../support/admissions.ts'
-import { fixture } from '../support/fixtures.ts'
+import { fixture, testLimitMs, until } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -65,17 +65,18 @@ it('a lease taken back goes ahead of the line, waiting only for the holder, and 
     const format = await lease(directory, 'format')
     const order: string[] = []
     const queued = (async () => {
-      const done = await lease(directory, 'verify', undefined, 10_000)
+      const done = await lease(directory, 'verify', undefined, testLimitMs)
       order.push('verify')
       done()
     })()
-    await Bun.sleep(100)
+    const line = () => readdirSync(`${directory}.queue`).length
+    await until(() => line() === 1)
     const back = (async () => {
       await drawn.takeBack({ meanwhile: 'the GPU it holds sits idle meanwhile' })
       order.push('scenario run')
       drawn.release()
     })()
-    await Bun.sleep(100)
+    await until(() => line() === 2)
     format()
     await Promise.all([queued, back])
     expect(order).toEqual(['scenario run', 'verify'])
@@ -121,20 +122,17 @@ it('inside an engine memory claim the lease is taken when free, and otherwise re
   mkdirSync(`${directory}.queue`, { recursive: true })
   try {
     const holder = await claim(directory, 'test', undefined, 3000)
-    const started = performance.now()
-    await expect(claim(directory, 'import', undefined, 3000)).rejects.toMatchObject({
+    // At once: either wait would outlast the test
+    await expect(claim(directory, 'import', undefined, 2 * testLimitMs)).rejects.toMatchObject({
       code: 'RESOURCE_BUSY',
       message: /memory claim/u,
     })
-    expect(performance.now() - started).toBeLessThan(1500)
     expect(readdirSync(`${directory}.queue`)).toEqual([])
     holder.setDown()
     const other = await lease(directory, 'format')
-    const back = performance.now()
-    const refused = holder.takeBack({ waitMs: 3000 })
+    const refused = holder.takeBack({ waitMs: 2 * testLimitMs })
     await expect(refused).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
     await expect(refused).rejects.toThrow(/may not wait for the checkout lease/u)
-    expect(performance.now() - back).toBeLessThan(1500)
     other()
   } finally {
     vi.unstubAllEnvs()
@@ -151,12 +149,10 @@ it('a wait behind a dead holder whose recovery another waiter holds still ends a
   writeFileSync(join(directory, 'owner.json'), JSON.stringify(dead))
   mkdirSync(`${directory}.recovering`)
   writeFileSync(join(`${directory}.recovering`, 'token'), 'another waiter')
-  const started = performance.now()
   await expect(claim(directory, 'test', undefined, 300)).rejects.toMatchObject({
     code: 'RESOURCE_BUSY',
     message: /^test failed and did nothing: verify .*not freed within/u,
   })
-  expect(performance.now() - started).toBeLessThan(3000)
 })
 
 it('inside an engine memory claim a free lease with launches queued for it is refused, naming the line', async () => {
