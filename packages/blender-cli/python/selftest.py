@@ -38,7 +38,10 @@ def base():
 
     if "base" not in STATE:
         path = os.path.join(STATE["out"], "base.blend")
-        bpy.data.libraries.write(path, {_build_base()})
+        # Saved whole: bpy.data.libraries.write leaves the file's colour space unset, on some machines
+        # to values that load every colour as NaN
+        _build_base()
+        scene.save(path)
         STATE["base"] = path
     scene.reset()
     with bpy.data.libraries.load(STATE["base"]) as (_, loaded):
