@@ -35,8 +35,9 @@ func _box(at: Vector3, size: Vector3) -> void:
 \tmesh.position = at
 \tadd_child(mesh)
 `
-// Seen from a hold: a lamp lit one frame in three, and a panel whose grey no seed fixes, so the runs
-// differ.
+// Seen from a hold: a lamp lit one frame in three, which flags the same frames every time, and a
+// panel whose grey no seed fixes, so the runs differ. The panel keeps each grey for ten frames:
+// changing with every one, it hid a random share of the lamp's flags.
 const flicker = `extends Node3D
 var lamp := StandardMaterial3D.new()
 var panel := StandardMaterial3D.new()
@@ -45,8 +46,9 @@ func _ready() -> void:
 \t_face(Vector3(1, 0, -3), panel)
 func _process(_delta: float) -> void:
 \tlamp.albedo_color = Color.WHITE if Engine.get_process_frames() % 3 == 0 else Color.DIM_GRAY
-\tvar grey := randf()
-\tpanel.albedo_color = Color(grey, grey, grey)
+\tif Engine.get_process_frames() % 10 == 0:
+\t\tvar grey := randf()
+\t\tpanel.albedo_color = Color(grey, grey, grey)
 func _face(at: Vector3, material: StandardMaterial3D) -> void:
 \tvar mesh := MeshInstance3D.new()
 \tmesh.mesh = QuadMesh.new()
