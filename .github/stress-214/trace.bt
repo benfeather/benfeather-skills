@@ -8,7 +8,7 @@ tracepoint:syscalls:sys_enter_unlinkat /strncmp(str(args->pathname), "/tmp/.X", 
   printf("%llu %s[%d] net=%u unlinkat %s\n", nsecs/1000, comm, pid, curtask->nsproxy->net_ns->ns.inum, str(args->pathname)); }
 tracepoint:syscalls:sys_enter_bind /strncmp(str(args->umyaddr + 2), "/tmp/.X", 7) == 0 || strncmp(str(args->umyaddr + 3), "/tmp/.X", 7) == 0/ {
   @b[tid] = 1;
-  printf("%llu %s[%d] net=%u bind %s|@%s\n", nsecs/1000, comm, pid, curtask->nsproxy->net_ns->ns.inum, str(args->umyaddr + 2), str(args->umyaddr + 3)); }
+  printf("%llu %s[%d] net=%u bind %s|@%s by %s<%s<%s[%d]\n", nsecs/1000, comm, pid, curtask->nsproxy->net_ns->ns.inum, str(args->umyaddr + 2), str(args->umyaddr + 3), curtask->real_parent->comm, curtask->real_parent->real_parent->comm, curtask->real_parent->real_parent->real_parent->comm, curtask->real_parent->real_parent->tgid); }
 tracepoint:syscalls:sys_exit_bind /@b[tid]/ { delete(@b[tid]); printf("%llu %s[%d] bind = %d\n", nsecs/1000, comm, pid, args->ret); }
 tracepoint:syscalls:sys_enter_connect /strncmp(str(args->uservaddr + 2), "/tmp/.X", 7) == 0 || strncmp(str(args->uservaddr + 3), "/tmp/.X", 7) == 0/ {
   @c[tid] = 1;

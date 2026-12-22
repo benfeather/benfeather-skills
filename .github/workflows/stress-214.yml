@@ -35,9 +35,9 @@ jobs:
       - shell: bash
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          bpftrace=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#bpftrace | head -1)
+          bpftrace=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#bpftrace.out | grep -v -- -man)
           sudo nohup "$bpftrace/bin/bpftrace" .github/stress-214/trace.bt > /tmp/trace.log 2>&1 &
-          sleep 25; head -5 /tmp/trace.log
+          sleep 15; head -20 /tmp/trace.log; pgrep -x bpftrace
       - run: bun install --frozen-lockfile
       - run: bun run --filter @benfeather/godot-cli test:fast
       - if: always()
