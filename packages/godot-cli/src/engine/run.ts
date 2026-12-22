@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { godotArgs } from '../core/godot-args.ts'
 import { define } from '../core/operations.ts'
-import { importCacheNote, ensureImportCache } from './godot.ts'
+import { importCacheNote } from './godot.ts'
 import { refuseManagedMode } from './managed-mode.ts'
 import { runEngine } from './run-engine.ts'
 import { engineRunLog, grepPattern, runLines } from './run-output.ts'
@@ -66,8 +66,7 @@ define({
   handler: async (ctx, input) => {
     const godot = godotArgs(input.forward)
     refuseManagedMode(godot)
-    const importCache = await ensureImportCache(ctx)
-    const result = await runEngine(ctx, { ...input, godot })
+    const { result, importCache } = await runEngine(ctx, { ...input, godot })
     const grep = input.grep === undefined ? undefined : grepPattern(input.grep)
     const text = engineRunLog(result)
     const shown = runLines(text, grep)

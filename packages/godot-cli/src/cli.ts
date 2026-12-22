@@ -68,7 +68,7 @@ export function printResult(result: Result, json: boolean, quiet: boolean): void
 export async function runOperation(
   op: Operation,
   rest: readonly string[],
-  usage: () => Promise<string>,
+  usage: () => string,
   { json, quiet }: Readonly<{ json: boolean; quiet: boolean }>,
 ): Promise<void> {
   const separator = rest.indexOf('--')
@@ -78,7 +78,7 @@ export async function runOperation(
     return
   }
   if (options.includes('--help')) {
-    console.log(await usage())
+    console.log(usage())
     return
   }
   const input = parseArguments(op, rest)
@@ -138,7 +138,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   // Verify has a built-in schema and execute selects the tree its extensions come from.
   if (first !== 'verify') await loadExtensions(workspace())
   if (first === undefined || first === 'help' || first === '--help')
-    console.log(await helpText(flags.json))
+    console.log(helpText(flags.json))
   else await dispatch(flags)
 }
 
