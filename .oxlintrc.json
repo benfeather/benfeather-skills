@@ -170,6 +170,7 @@
       "error",
       {
         "additionalTestBlockFunctions": [
+          "betweenNetworks",
           "inIsolation",
           "inPidNamespaces",
           "likeLinux",

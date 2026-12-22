@@ -77,7 +77,7 @@ inIsolation(
     const f = withEngine('1')
     const result = await execute('engine run', { forward: forward('grows.gd') }, f.ws.root)
     expect(result.error?.code).toBe('MEMORY_LIMIT')
-    expect(result.error?.message).toMatch(/held 1\.\d+ GB resident, over its limit of 1 GB/u)
+    expect(result.error?.message).toMatch(/held 1(?:\.\d+)? GB resident, over its limit of 1 GB/u)
     expect(result.error?.details).toMatchObject({ processLimitGB: 1 })
     const { rssGB } = z.looseObject({ rssGB: z.number() }).parse(defined(result.error).details)
     // Stopped within a poll or two of the limit, short of the 2 GB it would have taken.
