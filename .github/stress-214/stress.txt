@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const { withDisplay } = await import('../../packages/godot-cli/src/engine/private-display.ts')
+const { releaseXvfb, startXvfb } = await import('../../packages/godot-cli/src/engine/xvfb.ts')
 const seconds = Number(process.env['STRESS_SECONDS'] ?? 20)
 const lanes = Number(process.env['STRESS_LANES'] ?? 12)
 const real = Bun.which('Xvfb')!
@@ -77,14 +78,16 @@ async function one(kind: Kind, tally: Map<string, number>) {
     return withDisplay({ render: 'software', env, signal: new AbortController().signal }, (d) =>
       probe(String(d['DISPLAY']).slice(1), kind),
     )
-  const child = Bun.spawn(
-    ['Xvfb', '-displayfd', '1', '-screen', '0', '1920x1080x24', '-nolisten', 'tcp'],
-    { env, stdout: 'pipe', stderr: 'ignore' },
-  )
+  let command: readonly string[] = []
+  const child = startXvfb((given) => {
+    command = given
+    return Bun.spawn([...given], { env, stdout: 'pipe', stderr: 'ignore' })
+  })
   const { value } = await child.stdout.getReader().read()
   await probe(new TextDecoder().decode(value).trim(), 'term')
   child.kill('SIGTERM')
   await child.exited
+  releaseXvfb({ pid: child.pid, command })
 }
 
 const modes: Record<string, Kind[]> = {
