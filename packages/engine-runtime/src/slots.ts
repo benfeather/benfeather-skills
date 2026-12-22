@@ -7,19 +7,17 @@ import { jobSignal, jobVariable, runningJob, type Job } from './jobs.ts'
 import { sayTo } from './slot-wait.ts'
 
 /**
- * The job's cancellation, beside the caller's: `job cancel` ends a wait in the queue.
- * @param options - The launch's own signal, if any.
+ * The job's cancellation, beside the launch's own signals: `job cancel` ends a wait in the queue.
+ * @param signals - The launch's own signals, those it has.
  * @param jobDirectory - The job's folder, if the launch runs in one.
- * @returns The signal, or undefined.
+ * @returns A signal that aborts with the first of them.
  */
 export function stopSignal(
-  options: Readonly<{ signal?: AbortSignal | undefined }>,
+  signals: readonly (AbortSignal | undefined)[],
   jobDirectory: string | undefined,
-): AbortSignal | undefined {
-  const cancelled = jobSignal(jobDirectory)
-  return options.signal !== undefined && cancelled !== undefined
-    ? AbortSignal.any([options.signal, cancelled])
-    : (options.signal ?? cancelled)
+): AbortSignal {
+  const all = [...signals, jobSignal(jobDirectory)]
+  return AbortSignal.any(all.filter((signal) => signal !== undefined))
 }
 
 /**

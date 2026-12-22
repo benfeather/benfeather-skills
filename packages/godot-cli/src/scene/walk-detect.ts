@@ -13,6 +13,7 @@ import {
   type Plane,
   type Region,
 } from './walk-blocks.ts'
+import { swayedApart, unmovedChange, type Moment } from './walk-motion.ts'
 
 /** Every detector's thresholds, each overridable with --tune KEY=VALUE. Luma is 0-255. */
 export const defaultTuning = {
@@ -20,12 +21,18 @@ export const defaultTuning = {
   runBlock: 6,
   /** Run flicker: flagged blocks that flag the frame. */
   runBlocks: 2,
+  /** Run flicker: pixels of the shrunk frame a block may have moved between the runs, as swaying
+   * foliage and drifting clouds do, and not flag. */
+  runSway: 4,
   /** Blink: a block's change to and from the frame, over the change between its neighbours. */
   blinkRatio: 3,
   /** Blink: and the smaller of its changes to and from the frame at least this. */
   blinkFloor: 8,
   /** Blink: blinking blocks that flag the frame. */
   blinkBlocks: 3,
+  /** Blink: blocks that the camera's step sweeps a thing across, over which it is too near the
+   * lens to tell from one that blinks. */
+  blinkSweep: 2,
   /** Still: a block's change from the frame before, with the camera still, that flags it. */
   stillFloor: 8,
   /** Still: flagged blocks that flag the frame. */
@@ -101,7 +108,8 @@ const largest = (grid: Grid, cells: readonly number[]): number =>
   Math.max(...cells.map((cell) => valueAt(grid.values, cell)))
 
 /**
- * Flicker between runs: blocks whose luma differs between the same frame of two runs.
+ * Flicker between runs: blocks whose luma differs between the same frame of two runs, wherever
+ * within runSway pixels the other run may have moved them.
  * @param first - The frame in the first run.
  * @param second - The frame in the second.
  * @param tuning - The thresholds.
@@ -109,7 +117,12 @@ const largest = (grid: Grid, cells: readonly number[]): number =>
  */
 export function runFlicker(first: Plane, second: Plane, tuning: Tuning): Finding | null {
   const grid = differenceGrid(first, second, motionBlock)
-  const cells = flagged(grid, (value) => value >= tuning.runBlock)
+  const cells = flagged(
+    grid,
+    (value, cell) =>
+      value >= tuning.runBlock &&
+      swayedApart([first, second], motionBlock, cell, tuning.runSway) >= tuning.runBlock,
+  )
   return cells.length >= tuning.runBlocks
     ? finding('run-flicker', grid, cells, largest(grid, cells))
     : null
@@ -120,26 +133,25 @@ export function runFlicker(first: Plane, second: Plane, tuning: Tuning): Finding
  * those two agree over the block and every block around it, as a one-frame flash or flicker draws.
  * Camera motion moves the frames around it apart at least as much as it moves each from this one,
  * and a thin feature crossing a block in one frame leaves the blocks beside it disagreeing, so
- * neither blinks.
- * @param changes - The frame's change from the frame before, to the frame after, and the change
- *   from the frame before to the frame after (differenceGrid each).
- * @param changes.before - From the frame before to this one.
- * @param changes.after - From this frame to the one after.
- * @param changes.across - From the frame before to the frame after.
+ * neither blinks. A thing swept further than that in a frame leaves no such trace, so most of a
+ * block's change must also remain once the camera's motion is accounted for.
+ * @param moment - The frame between its neighbours, and the camera's motion over them.
  * @param tuning - The thresholds.
  * @returns A finding scored by the largest of its blocks' smaller change, or null.
  */
-export function blink(
-  changes: Readonly<{ before: Grid; after: Grid; across: Grid }>,
-  tuning: Tuning,
-): Finding | null {
-  const { before, after, across } = changes
+export function blink(moment: Moment, tuning: Tuning): Finding | null {
+  const [from, now, to] = moment.planes
+  const before = differenceGrid(from, now, motionBlock)
+  const after = differenceGrid(now, to, motionBlock)
+  const across = differenceGrid(from, to, motionBlock)
   const both = before.values.map((value, cell) => Math.min(value, valueAt(after.values, cell)))
   const grid = { ...before, values: both }
   const cells = flagged(
     grid,
     (value, cell) =>
-      value >= tuning.blinkFloor && value >= tuning.blinkRatio * aroundMax(across, cell),
+      value >= tuning.blinkFloor &&
+      value >= tuning.blinkRatio * aroundMax(across, cell) &&
+      tuning.blinkRatio * unmovedChange(moment, motionBlock, cell) >= value,
   )
   return cells.length >= tuning.blinkBlocks
     ? finding('blink', grid, cells, largest(grid, cells))
