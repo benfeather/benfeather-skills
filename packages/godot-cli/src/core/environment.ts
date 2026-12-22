@@ -14,9 +14,11 @@ import {
 import { config } from './config.ts'
 import { holderName, insideOf, type AdmissionContext } from './engine-admission.ts'
 import { engineClaims } from './engine-limits.ts'
+import { engineVersion } from './engine-version.ts'
 import { godotArgs } from './godot-args.ts'
 import { godotDataEnvironment } from './godot-data.ts'
 import { present } from './narrow.ts'
+import { onPath } from './on-path.ts'
 
 /**
  * The first major.minor[.patch] version in a program's `--version` output, as major.minor.patch: a
@@ -128,7 +130,8 @@ const engineChecks = new Map<string, Promise<void>>()
  * Checks once per executable, minimum and PATH that the engine is new enough. A probe that times
  * out, fails or prints no version is retried with a longer timeout, then raises the retryable
  * ENGINE_VERSION_UNKNOWN; only a version read below the minimum is ENGINE_VERSION_UNSUPPORTED. A
- * failed check is forgotten, so the next call probes again.
+ * failed check is forgotten, so the next call probes again. Later commands take a Godot binary's
+ * version from the checkout's record while its file stays the same (engineVersion).
  * @param ws - The checkout.
  * @param executable - The executable.
  * @param options - Its options.
@@ -146,7 +149,10 @@ export async function checkEngine(
   const known = engineChecks.get(key)
   if (known) return known
   const check = (async () => {
-    const version = await probeVersion(ws, executable, options, timeoutsMs)
+    const path = onPath(executable, options.env ?? ownEnv(), ws.root)
+    const version = await engineVersion(ws, path, () =>
+      probeVersion(ws, executable, options, timeoutsMs),
+    )
     if (!versionAtLeast(version, minimumVersion))
       throw new ToolError('ENGINE_VERSION_UNSUPPORTED', `Godot >=${minimumVersion} is required.`, {
         executable,

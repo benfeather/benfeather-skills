@@ -147,7 +147,10 @@ export function parseCheck(
 ): CheckValues {
   const own = words[0] === '--' ? words.slice(1) : words
   try {
-    const { given, rest } = collect(spec, own.flatMap(split))
+    const { given, rest } = collect(
+      spec,
+      own.flatMap((word) => split(word)),
+    )
     const { positionals, options } = spec
     const missing = positionals[rest.length]
     if (missing) throw new Error(`it needs ${missing.name.toUpperCase()}, ${missing.help}`)
@@ -180,11 +183,11 @@ export function parseCheck(
  * @param cwd - The caller's folder, which a relative path starts from.
  */
 export function requireFiles(spec: CheckArguments, values: CheckValues, cwd: string): void {
-  const read = [
+  const keys = [
     ...spec.positionals.filter(({ file }) => file).map(({ name }) => name),
     ...spec.options.filter(({ type }) => type === 'file').map(({ name }) => keyOf(name)),
   ]
-  for (const key of read) {
+  for (const key of keys) {
     const path = values[key]
     if (typeof path === 'string' && !existsSync(resolve(cwd, path)))
       throw new ToolError('INVALID_ARGUMENT', `No such file: ${resolve(cwd, path)}`)
@@ -196,7 +199,8 @@ export function requireFiles(spec: CheckArguments, values: CheckValues, cwd: str
  * @param option - The option.
  * @returns The text.
  */
-function shown({ name, takes, metavar = 'VALUE' }: CheckOption): string {
+function shown(option: CheckOption): string {
+  const { name, takes, metavar = 'VALUE' } = option
   if (takes === 'flag') return name
   return takes === 'one' ? `${name} ${metavar}` : `${name} ${metavar}...`
 }
@@ -207,7 +211,7 @@ function shown({ name, takes, metavar = 'VALUE' }: CheckOption): string {
  * @param spec - What it takes.
  * @returns The usage, each argument's meaning, and the check's notes.
  */
-export function checkHelp(name: string, spec: CheckArguments): string {
+export function usage(name: string, spec: CheckArguments): string {
   const rows = [
     ...spec.positionals.map((positional) => [positional.name.toUpperCase(), positional.help]),
     ...spec.options.map((option) => [shown(option), option.help]),

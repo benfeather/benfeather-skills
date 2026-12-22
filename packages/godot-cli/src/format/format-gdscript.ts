@@ -150,11 +150,15 @@ async function formatBatch(
     if (failed) requireSuccess(failed)
     return
   }
+  const contents = () => gd.map((path) => readFileSync(join(ctx.ws.root, path), 'utf8'))
   for (let pass = 1; pass <= FORMAT_PASSES; pass++) {
+    const before = contents()
     // oxlint-disable-next-line eslint/no-await-in-loop -- each pass formats the last pass's output
     const failed = await failure(gd, [], `_${pass}`)
     if (failed) requireSuccess(failed)
     rewrapFiles(ctx.ws, gd, { check: false, lint })
+    // A pass that changed nothing has settled, without starting the formatter again to say so.
+    if (Bun.deepEquals(before, contents())) return
     // oxlint-disable-next-line eslint/no-await-in-loop -- each pass checks its own output
     if (!(await failure(gd, ['--check']))) return
   }

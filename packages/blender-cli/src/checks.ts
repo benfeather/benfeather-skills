@@ -4,7 +4,7 @@
 import { join } from 'node:path'
 
 import { pythonDir } from './blender.ts'
-import type { CheckArguments } from './checks/arguments.ts'
+import { usage, type CheckArguments } from './checks/arguments.ts'
 import { auditArguments } from './checks/audit.ts'
 import { exportCheckArguments } from './checks/export-check.ts'
 import { inspectArguments } from './checks/inspect.ts'
@@ -92,3 +92,10 @@ export const checkLines = (): string[] =>
   Object.entries(table).map(
     ([name, c]) => `  ${name.padEnd(14)}${c.summary}${c.gpu ? ' (GPU)' : ''}`,
   )
+
+/**
+ * What a check's own --help prints.
+ * @param name - The check's subcommand.
+ * @returns Its usage, each argument's meaning and its notes.
+ */
+export const checkHelp = (name: CheckName): string => usage(name, table[name].takes)

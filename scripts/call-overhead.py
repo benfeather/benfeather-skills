@@ -50,7 +50,9 @@ class Cost(NamedTuple):
 def program(name: str) -> str:
     found = shutil.which(name)
     if found is None:
-        raise SystemExit(f"call-overhead: {name} is not on PATH; run inside `nix develop`.")
+        raise SystemExit(
+            f"call-overhead: {name} is not on PATH; run inside `nix develop`."
+        )
     return found
 
 
@@ -58,7 +60,16 @@ def cases(project: Path) -> list[Case]:
     godot, blender = program("godot"), program("blender")
     headless = [godot, "--headless", "--path", str(project)]
     engine_run = ["engine", "run", "--", "--headless", "-s", "quit.gd"]
-    shot = ["scene", "shot", "main.tscn", "--render", "gpu", "--allow-errors", "--out", ".tmp/shot"]
+    shot = [
+        "scene",
+        "shot",
+        "main.tscn",
+        "--render",
+        "gpu",
+        "--allow-errors",
+        "--out",
+        ".tmp/shot",
+    ]
     return [
         Case("bun, empty script", None, [program("bun"), "-e", "0"]),
         Case("godot-cli help", GODOT, ["help"]),
@@ -67,7 +78,6 @@ def cases(project: Path) -> list[Case]:
         Case("godot-cli job list", GODOT, ["job", "list"]),
         Case("godot-cli doctor", GODOT, ["doctor"]),
         Case("godot-cli format a.gd", GODOT, ["format", "a.gd"]),
-        Case("godot-cli lint a.gd", GODOT, ["lint", "a.gd"]),
         Case("bare godot -s quit.gd", None, [*headless, "-s", "quit.gd"]),
         Case("godot-cli engine run -s quit.gd", GODOT, engine_run),
         Case("bare godot --import (warm)", None, [*headless, "--import"]),
@@ -79,7 +89,9 @@ def cases(project: Path) -> list[Case]:
         Case("blender-cli job status", BLENDER, ["job", "status"]),
         Case("blender-cli doctor", BLENDER, ["doctor"]),
         Case(
-            "bare blender -b noop.py", None, [blender, "-b", "--factory-startup", "-P", "noop.py"]
+            "bare blender -b noop.py",
+            None,
+            [blender, "-b", "--factory-startup", "-P", "noop.py"],
         ),
         Case("blender-cli run noop.py", BLENDER, ["run", "noop.py"]),
     ]
@@ -89,14 +101,22 @@ def make_project(folder: Path) -> None:
     for name, text in PROJECT.items():
         _ = (folder / name).write_text(text)
     identity = ["-c", "user.name=x", "-c", "user.email=x@example.invalid"]
-    for args in (["init", "-q"], ["add", "-A"], [*identity, "commit", "-qm", "x", "--no-verify"]):
+    for args in (
+        ["init", "-q"],
+        ["add", "-A"],
+        [*identity, "commit", "-qm", "x", "--no-verify"],
+    ):
         _ = subprocess.run(["git", *args], cwd=folder, check=True)
 
 
 def measure(command: list[str], cwd: Path) -> Cost:
     start = time.perf_counter()
     child = subprocess.Popen(
-        command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        command,
+        cwd=cwd,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
     _, status, usage = os.wait4(child.pid, 0)
     wall = time.perf_counter() - start
@@ -109,7 +129,9 @@ def variants(checkouts: list[Path]) -> list[tuple[str, Path, str]]:
     found: list[tuple[str, Path, str]] = []
     for checkout in checkouts:
         for kind, file in (("source", "src/cli.ts"), ("bundle", "dist/cli.js")):
-            if all((checkout / package / file).exists() for package in (GODOT, BLENDER)):
+            if all(
+                (checkout / package / file).exists() for package in (GODOT, BLENDER)
+            ):
                 found.append((f"{checkout.name} {kind}", checkout, file))
     if not found:
         raise SystemExit("call-overhead: no checkout given holds the tools' packages.")
@@ -123,25 +145,41 @@ def cell(costs: list[Cost]) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    _ = parser.add_argument("--runs", type=int, default=3, help="runs of each call (default 3)")
-    _ = parser.add_argument("--only", default="", help="only the calls whose name holds TEXT")
-    _ = parser.add_argument("checkouts", nargs="*", type=Path, help="default: this checkout")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawTextHelpFormatter
+    )
+    _ = parser.add_argument(
+        "--runs", type=int, default=3, help="runs of each call (default 3)"
+    )
+    _ = parser.add_argument(
+        "--only", default="", help="only the calls whose name holds TEXT"
+    )
+    _ = parser.add_argument(
+        "checkouts", nargs="*", type=Path, help="default: this checkout"
+    )
     options = parser.parse_args()
     here = Path(__file__).resolve().parent.parent
     columns = variants([path.resolve() for path in options.checkouts] or [here])
     bun = program("bun")
-    print("| Call (wall / CPU ms) | " + " | ".join(name for name, _, _ in columns) + " |")
+    print(
+        "| Call (wall / CPU ms) | " + " | ".join(name for name, _, _ in columns) + " |"
+    )
     print("| --- |" + " --- |" * len(columns))
     with tempfile.TemporaryDirectory(prefix="call-overhead.") as folder:
         project = Path(folder).resolve()
         make_project(project)
+        # An engine run refuses a project that was never imported.
+        _ = measure(
+            [program("godot"), "--headless", "--path", folder, "--import"], project
+        )
         for case in cases(project):
             if options.only not in case.name:
                 continue
             if case.package is None:
                 bare = cell([measure(case.args, project) for _ in range(options.runs)])
-                print(f"| {case.name} | {bare} |" + " |" * (len(columns) - 1), flush=True)
+                print(
+                    f"| {case.name} | {bare} |" + " |" * (len(columns) - 1), flush=True
+                )
                 continue
             costs: list[list[Cost]] = [[] for _ in columns]
             for _ in range(options.runs):

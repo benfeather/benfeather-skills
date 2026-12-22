@@ -32,8 +32,10 @@ function quietText(result: Result, root: string): string {
  * What the command line prints of an operation's result, and whether it goes to stderr: as JSON,
  * quiet as the commit hook shows it, or as its text, a failure's on stderr.
  * @param result - The result.
- * @param json - Whether to give it as JSON.
- * @param quiet - Whether to give the commit hook's short text.
+ * @param options - How to give it.
+ * @param options.json - Whether to give it as JSON.
+ * @param options.quiet - Whether to give the commit hook's short text.
+ * @param options.root - The checkout's root, which the text's paths are relative to.
  * @returns What the command line prints of the result, and whether it goes to stderr.
  */
 export function resultOutput(

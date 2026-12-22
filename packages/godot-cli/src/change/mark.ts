@@ -152,11 +152,8 @@ function pathDigest(ws: Workspace, path: string, unpopulated: ReadonlyMap<string
  * @param links - The index's links, and the submodules with no checkout.
  * @returns The paths a mark digests in a checkout.
  */
-function markedPaths(
-  ws: Workspace,
-  head: string | null,
-  { symlinks, unpopulated }: IndexLinks,
-): string[] {
+function markedPaths(ws: Workspace, head: string | null, links: IndexLinks): string[] {
+  const { symlinks, unpopulated } = links
   return [...worktreeChanges(ws, head ?? emptyTree, unpopulated), ...untrackedChanges(ws)]
     .flatMap((change) => (change.from === undefined ? [change.path] : [change.path, change.from]))
     .concat(symlinks)

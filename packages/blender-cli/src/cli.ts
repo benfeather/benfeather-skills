@@ -12,8 +12,7 @@ import {
 
 import { DEFAULT_WAIT_SECONDS, parseArguments, type Command, type Invocation } from './args.ts'
 import { checkout } from './checkout.ts'
-import { check, checkLines, type CheckName } from './checks.ts'
-import { checkHelp } from './checks/arguments.ts'
+import { checkHelp, checkLines, type CheckName } from './checks.ts'
 import { doctor } from './doctor.ts'
 import { asResult, blenderRun, failureResult, runLog, runRequest, type Session } from './execute.ts'
 import { dispatchGui, type GuiCommand } from './gui-command.ts'
@@ -67,8 +66,7 @@ options:
  * @param name - The check.
  * @returns The text.
  */
-const helpText = (name?: CheckName): string =>
-  name === undefined ? help : checkHelp(name, check(name).takes)
+const helpText = (name?: CheckName): string => (name === undefined ? help : checkHelp(name))
 
 type JobCommand = Extract<Command, { kind: `job ${string}` }>
 

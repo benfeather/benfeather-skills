@@ -85,7 +85,9 @@ it("format fails with the formatter's own failure to format", async () => {
 })
 
 it('a formatter whose check fails only on the whole batch names every file as unsettled', async () => {
-  const { f } = withFormatter('[ "$1" = --check ] && [ "$#" -gt 2 ] && exit 1\nexit 0', [], 'fmt')
+  const body =
+    'if [ "$1" = --check ]; then [ "$#" -le 2 ]; exit; fi\nfor file; do echo "# again" >> "$file"; done'
+  const { f } = withFormatter(body, [], 'fmt')
   const result = await execute('format', { files: ['game/a.gd', 'game/b.gd'] }, f.ws.root)
   expect(result.error?.code).toBe('FORMAT_UNSETTLED')
   expect(result.error?.details).toEqual({ files: ['game/a.gd', 'game/b.gd'] })

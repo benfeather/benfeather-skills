@@ -68,7 +68,8 @@ function isRegion(region: string): boolean {
  * @param values - The sheet's arguments.
  * @returns The reason, if there is one.
  */
-function refuse({ focus, focus_from_audit: audit, focus_only: only }: CheckValues) {
+function refuse(values: CheckValues): string | undefined {
+  const { focus, focus_from_audit: audit, focus_only: only } = values
   const regions = Array.isArray(focus) ? focus.map(String) : []
   const unknown = regions.find((region) => !isRegion(region))
   if (unknown !== undefined)
