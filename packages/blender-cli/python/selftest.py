@@ -6,7 +6,6 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from blendkit import cli
 
-
 STATE = {}  # the outputs folder, base()'s file, and objects one test hands to the next
 
 

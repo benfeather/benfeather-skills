@@ -101,20 +101,21 @@ async function pictureSize(file: string): Promise<string> {
  * Shoots a scene of a new project at the resolution, once.
  * @param file - The scene.
  * @param display - The display it asks for, as --display takes it.
- * @returns The run's error, the sizes the scene saw and the PNG's size.
+ * @returns The sizes the scene saw and the PNG's size.
+ * @throws Error with the run's own error, which says why there is nothing to look at.
  */
 async function shoot(file: string, display = 'x11') {
   const { root, seen } = project()
   const drawn = { render: drawnRender, display, resolution, settleFrames: 8 }
   const { error } = await execute('scene shot', { ...drawn, scene: file, out: '.tmp/s' }, root)
-  return { error, sizes: seen(), picture: await pictureSize(join(root, '.tmp/s/01-current.png')) }
+  if (error !== null) throw new Error(`${error.code}: ${error.message}`)
+  return { sizes: seen(), picture: await pictureSize(join(root, '.tmp/s/01-current.png')) }
 }
 
 withDrawing(
   'scene shot presents a small window under a scene and a picture of the size asked for',
   async () => {
-    const { error, sizes, picture } = await shoot('main.tscn')
-    expect(error).toBeNull()
+    const { sizes, picture } = await shoot('main.tscn')
     expect(sizes).toMatchObject({ root: [width, height], current: true })
     expectSmall(sizes.presented)
     expect(picture).toBe(resolution)
@@ -125,8 +126,7 @@ withDrawing(
 withSway(
   'scene shot on a Wayland display presents a small window under a picture of the size asked for',
   async () => {
-    const { error, sizes, picture } = await shoot('main.tscn', 'wayland')
-    expect(error).toBeNull()
+    const { sizes, picture } = await shoot('main.tscn', 'wayland')
     expect(sizes).toMatchObject({ root: [width, height], current: true })
     expectSmall(sizes.presented)
     expect(picture).toBe(resolution)
@@ -137,8 +137,7 @@ withSway(
 withDrawing(
   'scene shot keeps the window small when the game resizes it, and shoots the size the game set',
   async () => {
-    const { error, sizes, picture } = await shoot('resizes.tscn')
-    expect(error).toBeNull()
+    const { sizes, picture } = await shoot('resizes.tscn')
     expect(sizes.root).toEqual([800, 450])
     expectSmall(sizes.presented)
     expect(picture).toBe('800x450')
