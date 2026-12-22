@@ -117,6 +117,18 @@ it('a link to a folder is listed when a file deep in the folder changes', () => 
   expect(paths(between(r.ws, before, mark(r.ws)))).toEqual(['art'])
 })
 
+it('a linked folder’s private folders, and the links in it that lead nowhere, change no mark', () => {
+  const r = repo({ 'game/a.gd': 'a\n', '.gitignore': 'shared/\n' })
+  r.write('shared/kept.txt', 'kept\n')
+  symlinkSync('../shared', join(r.ws.root, 'game/link'))
+  const before = mark(r.ws)
+  r.write('shared/.tmp/jobs/log.txt', 'a run\n')
+  symlinkSync('gone', join(r.ws.root, 'shared/dangling'))
+  expect(mark(r.ws)).toEqual(before)
+  r.write('shared/kept.txt', 'edited since\n')
+  expect(paths(between(r.ws, before, mark(r.ws)))).toEqual(['game/link'])
+})
+
 it('a tracked link is listed when its target outside git changes too', () => {
   const r = repo({ '.gitignore': 'vendor/\n' })
   r.write('vendor/lib/x.gd', 'x\n')

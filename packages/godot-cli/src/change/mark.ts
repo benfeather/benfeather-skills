@@ -86,14 +86,27 @@ function resolved(full: string): Stats | undefined {
 }
 
 /**
+ * The names of what is under folder `real`, its private folders unopened: a checkout's job history
+ * and import cache can hold far more files than its sources.
+ * @param real - The folder's real path.
+ * @param under - The folder of it to list, or none for all of it.
+ * @returns The names, from `real`.
+ */
+function namesUnder(real: string, under = ''): string[] {
+  return readdirSync(join(real, under), { withFileTypes: true }).flatMap((entry) => {
+    const name = join(under, entry.name)
+    if (privatePath(name)) return []
+    return entry.isDirectory() ? namesUnder(real, name) : [name]
+  })
+}
+
+/**
  * The sizes and times of the files under folder `real`, its own private folders aside.
- * @param real - The real.
- * @returns The sizes and times of the files under folder `real`, its own private folders aside.
+ * @param real - The folder's real path.
+ * @returns A line for each file.
  */
 function folderListing(real: string): string {
-  return readdirSync(real, { recursive: true })
-    .map(String)
-    .filter((name) => !privatePath(name))
+  return namesUnder(real)
     .toSorted()
     .map((name) => {
       const stat = resolved(join(real, name))
