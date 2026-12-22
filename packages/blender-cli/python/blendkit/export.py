@@ -54,7 +54,8 @@ def _with_armatures(objects):
 
 def export_glb(objects, path, **overrides):
     """Exports exactly objects (plus their armatures) to a GLB at path with SETTINGS (overrides
-    win); returns path. Meshes with shape keys export without applying modifiers, which would
+    win); returns path. A GLB already at path is overwritten, and Godot's .import beside it, which
+    holds its uid and import settings, left alone. Meshes with shape keys export without applying modifiers, which would
     drop the keys."""
     objects = _with_armatures(objects)
     if not objects:
