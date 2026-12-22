@@ -202,7 +202,7 @@ beforeAll(async () => {
   await writeFile(join(scratch, 'godot'), '#!/bin/sh\necho 4.7.0.stable\n', { mode: 0o755 })
   await mustRun(['bun', 'install', '--silent'], project)
   installed = await realpath(join(project, 'node_modules', NAME))
-}, 60_000)
+})
 
 afterAll(async () => {
   await rm(scratch, { recursive: true, force: true })
@@ -257,7 +257,7 @@ describe('the packed tarball, installed in a project outside this repo', () => {
     const started = await godotCli('job', 'start', 'fixture sweep')
     expect(started).toMatchObject({ exitCode: 0, result: { data: { jobId: expect.any(String) } } })
     const { data } = jobStarted.parse(started.result)
-    const settled = await godotCli('job', 'wait', data.jobId, '--timeout', '20')
+    const settled = await godotCli('job', 'wait', data.jobId)
     expect(settled.result).toMatchObject({
       ok: true,
       data: { state: 'passed', result: { data: 'swept' } },

@@ -8,7 +8,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { checkoutEditors, displayOf, editorPids } from '../../src/core/editors.ts'
 import { processTable } from '../../src/core/process-table.ts'
-import { fixture, poll, scratch } from '../support/fixtures.ts'
+import { fixture, until, scratch } from '../support/fixtures.ts'
 import { onPlatform } from '../support/platform.ts'
 
 const cleanup: (() => void)[] = []
@@ -48,7 +48,7 @@ it('finds an editor started in the checkout with no project named, by its folder
   cleanup.push(() => {
     editor.kill('SIGKILL')
   })
-  await poll(() => checkoutEditors(ws.root).length > 0)
+  await until(() => checkoutEditors(ws.root).length > 0)
   expect(checkoutEditors(ws.root)).toEqual([editor.pid])
   expect(editorPids(ws)).toEqual([editor.pid])
 })

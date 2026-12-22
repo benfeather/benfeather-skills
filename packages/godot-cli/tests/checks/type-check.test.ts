@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { fixture, inIsolation } from '../support/fixtures.ts'
+import { fixture, inIsolation, testLimitMs } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -47,7 +47,7 @@ inIsolation(
       errors: ['The method "x()" is not present on the inferred type "Node".'],
     })
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation('check types fails a script that does not compile', async () => {
@@ -80,5 +80,5 @@ inIsolation(
     )
     expect(failed.error?.details).toMatchObject({ errors: [error] })
   },
-  60_000,
+  testLimitMs,
 )

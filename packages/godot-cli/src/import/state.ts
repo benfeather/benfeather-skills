@@ -152,13 +152,15 @@ function recordChecked(entry: string, checked: Readonly<Date>): void {
 }
 
 /**
- * Marks only the stale assets for reimport in the private project. Godot can skip its hash check
- * when a rewrite preserves the whole-second mtime. The update list drops those index entries and
- * the missing .md5 files make Godot rebuild the artifacts when it rescans them.
+ * Has Godot check each asset's import against its .md5 file when it next scans the private project,
+ * and reimport only those that don't match. Godot can otherwise skip that check when a rewrite
+ * preserves the whole-second mtime; the update list drops those index entries. Godot writes an
+ * asset's .md5 file last, and each file under another name first, so one an import was stopped in
+ * the middle of never matches.
  * @param project - The project.
  * @param assets - The assets.
  */
-export function invalidatePrivateImports(project: string, assets: readonly string[]): void {
+export function recheckPrivateImports(project: string, assets: readonly string[]): void {
   if (assets.length === 0 || !existsSync(join(project, '.godot'))) return
   const editor = join(project, '.godot/editor')
   mkdirSync(editor, { recursive: true })
@@ -166,6 +168,16 @@ export function invalidatePrivateImports(project: string, assets: readonly strin
     join(editor, 'filesystem_update4'),
     assets.map((source) => `res://${source}\n`).join(''),
   )
+}
+
+/**
+ * Marks only the stale assets for reimport in the private project: Godot checks each
+ * (recheckPrivateImports), and rebuilds the artifacts of one whose .md5 file is missing.
+ * @param project - The project.
+ * @param assets - The assets.
+ */
+export function invalidatePrivateImports(project: string, assets: readonly string[]): void {
+  recheckPrivateImports(project, assets)
   for (const source of assets) rmSync(join(project, cacheEntry(source)), { force: true })
 }
 

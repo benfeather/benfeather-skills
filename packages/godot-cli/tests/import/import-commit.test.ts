@@ -14,7 +14,7 @@ import {
   postImportCheckout,
   postImportScript as script,
 } from '../support/post-import-fixture.ts'
-import { inIsolation } from '../support/fixtures.ts'
+import { inIsolation, testLimitMs } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -54,7 +54,7 @@ inIsolation(
     expect(readFileSync(join(f.ws.root, 'legs_import.gd'), 'utf8')).toContain('edited while')
     expect(changedPostImportScripts(f.ws).map((change) => change.script)).toEqual([script])
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -67,7 +67,7 @@ inIsolation(
     })
     expect(changedPostImportScripts(f.ws).map((change) => change.script)).toEqual([script])
   },
-  60_000,
+  testLimitMs,
 )
 
 const scriptReturning = (body: string) =>
@@ -84,7 +84,7 @@ inIsolation(
     expect(readFileSync(join(f.ws.root, 'walk.fbx.import'), 'utf8')).not.toContain('valid=false')
     expect(changedPostImportScripts(f.ws).map((change) => change.script)).toEqual([script])
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -97,7 +97,7 @@ inIsolation(
     expect(error).toMatchObject({ code: 'IMPORT_FAILED' })
     expect(changedPostImportScripts(f.ws).map((change) => change.script)).toEqual([script])
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -110,7 +110,7 @@ inIsolation(
     })
     expect(changedPostImportScripts(f.ws).map((change) => change.script)).toEqual([script])
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -123,5 +123,5 @@ inIsolation(
     })
     expect(changedPostImportScripts(f.ws).map((change) => change.script)).toEqual([script])
   },
-  60_000,
+  testLimitMs,
 )

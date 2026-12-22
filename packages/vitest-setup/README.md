@@ -10,3 +10,14 @@ Their tests start Bun processes, and Bun records no coverage for them: it ignore
 A child killed by a signal writes nothing, so code that only such a child runs stays uncovered.
 
 `tests/coverage-run.test.ts` runs the whole of it on `tests/fixtures/demo`, a package whose suite reaches 100% only through a child process's coverage. The preload and the provider's two files are left out of this package's own coverage: Bun loads a preload before any plugin, and Vitest loads a provider through its own module runner.
+
+## Waits
+
+The gate gives the same result on a loaded machine as on a quiet one, so no test's verdict hangs on how fast it ran. `src/waits.ts` (`@benfeather-skills/vitest-setup/waits`) owns the limits, for every suite:
+
+- **Wait for an event**: `until(probe)` polls for the state the test needs next. A sleep, or a limit of the test's own, is a guess at how fast the machine is.
+- **A limit the test isn't about** is `waitLimitMs`, passed to whatever takes a timeout: it ends what hangs, and no load reaches it. `testLimitMs` is longer, so a hang names what never came.
+- **A deadline the test is about** is brought on once the state it needs is there, by stepping the clock (vitest's fake `Date`, or engine-runtime's `steppedClock`), or is short where nothing else can end the run.
+- **"At once"** is a wait longer than the test that the call must not take, never a number of milliseconds it must beat.
+
+`scripts/under-load.sh COMMAND` runs a command beside 2 busy processes per core, to prove it.

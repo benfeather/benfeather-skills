@@ -8,7 +8,7 @@ import { z } from 'zod'
 
 import { holdSlots } from '../support/admissions.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { defined, inIsolation, useFixtures } from '../support/fixtures.ts'
+import { defined, inIsolation, useFixtures, testLimitMs, until } from '../support/fixtures.ts'
 import { caseNames, mergeFailure, passedTests } from '../support/gut-run.ts'
 import { execute } from '../support/in-process.ts'
 
@@ -105,7 +105,7 @@ inIsolation(
     const narrow = await execute('test', { names: ['p01', 'p02'] }, f.ws.root)
     expect(narrow.data).not.toHaveProperty('shards')
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -122,7 +122,7 @@ inIsolation(
     // A run with a problem keeps no seconds.
     expect(existsSync(join(f.ws.root, '.tmp/godot-cli/gut-times.jsonl'))).toBe(false)
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -142,7 +142,7 @@ inIsolation(
     expect(inside.data).toMatchObject(passedTests(24))
     expect(inside.data).not.toHaveProperty('shards')
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -160,7 +160,7 @@ inIsolation(
     )
     expect(holding).toHaveLength(2)
   },
-  60_000,
+  testLimitMs,
 )
 
 /**
@@ -185,18 +185,14 @@ function shardEnds(problem: string): { stopped: number; unstarted: number } {
 function gatesReached(root: string, count: number): Promise<string[]> {
   const gates = join(root, '.tmp/gut-gates')
   // The gated files reach their gates as their engines start, which the test's own timeout bounds.
-  return vi.waitFor(
-    () => {
-      const reached = existsSync(gates)
-        ? readdirSync(gates)
-            .filter((entry) => entry.endsWith('.reached'))
-            .map((entry) => entry.slice(0, -'.reached'.length))
-        : []
-      if (reached.length < count) throw new Error(`${reached.length} of ${count} gates reached`)
-      return reached
-    },
-    { timeout: 60_000, interval: 10 },
-  )
+  return until(() => {
+    const reached = existsSync(gates)
+      ? readdirSync(gates)
+          .filter((entry) => entry.endsWith('.reached'))
+          .map((entry) => entry.slice(0, -'.reached'.length))
+      : []
+    return reached.length >= count && reached
+  })
 }
 
 inIsolation(
@@ -249,28 +245,36 @@ inIsolation(
       details: { state: 'gate-busy' },
     })
   },
+  testLimitMs,
+)
+
+inIsolation(
+  'a wide run none of whose shards can launch fails as the launch did',
+  async () => {
+    const f = wideRun(24, 2)
+    f.write('.tmp/godot', '#!/bin/sh\necho 3.0.0.stable\n')
+    const wide = await execute('test', {}, f.ws.root)
+    expect(wide.error?.code).toBe('ENGINE_VERSION_UNSUPPORTED')
+    expect(wide.error?.message).not.toContain('shard')
+  },
   60_000,
 )
 
 inIsolation(
-  'a wide run whose every shard is refused its launch fails as the launch did',
+  'a wide run gives the engine it queued for back with its first shard, so the next plays in it',
   async () => {
     const f = wideRun(24, 2)
     ownEnv()['ENGINE_RUNTIME_SLOTS'] = '2'
-    admission.refused = {
-      refuses: (log) => /gut-\d+\.log$/u.test(log),
-      ready: () => Promise.resolve(),
-    }
-    const holder = await holdSlots(f.ws, 2, 'verify')
+    // Held until the run ends: only the first shard's slot can ever serve the second.
+    const holder = await holdSlots(f.ws, 1, 'verify')
     try {
       const wide = await execute('test', {}, f.ws.root)
-      expect(wide.error).toMatchObject({ code: 'RESOURCE_BUSY', retryable: true })
-      expect(wide.error?.message).not.toContain('shard')
+      expect(wide.data).toMatchObject({ ...passedTests(24), shards: 2 })
     } finally {
       await holder.release()
     }
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -290,5 +294,5 @@ inIsolation(
     expect(junit).toContain('name="test_one"')
     expect(junit).not.toContain('name="test_two"')
   },
-  60_000,
+  testLimitMs,
 )

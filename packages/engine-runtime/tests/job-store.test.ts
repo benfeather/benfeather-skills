@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { waitLimitMs } from '@benfeather-skills/vitest-setup/waits'
 import { afterEach, expect, it } from 'vitest'
 
 import {
@@ -62,10 +63,20 @@ it('a wait for a job past its deadline returns it unsettled, and stops when its 
   try {
     expect(await settledJob(ws, job.record.id, 50)).toMatchObject({ state: 'running' })
     const stopped = AbortSignal.abort(new Error('caller stopped'))
-    await expect(settledJob(ws, job.record.id, 50, stopped)).rejects.toThrow('caller stopped')
+    await expect(settledJob(ws, job.record.id, waitLimitMs, stopped)).rejects.toThrow(
+      'caller stopped',
+    )
   } finally {
     job.finish('passed', null)
   }
+})
+
+it('a wait for a job gives it once it settles', async () => {
+  const ws = scratch()
+  const job = new Job(ws, 'render', {})
+  const waiting = settledJob(ws, job.record.id, waitLimitMs)
+  job.finish('passed', null)
+  expect(await waiting).toMatchObject({ state: 'passed' })
 })
 
 it('the job list skips folders with no record and records it cannot read', () => {

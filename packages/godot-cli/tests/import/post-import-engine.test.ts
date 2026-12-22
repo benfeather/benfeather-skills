@@ -7,7 +7,7 @@ import { execute } from '../../src/core/operations.ts'
 import { changedPostImportScripts } from '../../src/import/post-import-scripts.ts'
 import { importReadiness } from '../../src/import/state.ts'
 import { loadOperations } from '../../src/registry.ts'
-import { useFixtures, withGodot } from '../support/fixtures.ts'
+import { useFixtures, withGodot, testLimitMs } from '../support/fixtures.ts'
 import { importedSceneBytes } from '../support/imported-scene.ts'
 
 await loadOperations()
@@ -72,7 +72,7 @@ withGodot(
     expect(importedTags(f.ws.root)).toEqual(['second_tag'])
     expect(importReadiness(f.ws)).toMatchObject({ ready: true })
   },
-  120_000,
+  testLimitMs,
 )
 
 withGodot(
@@ -93,5 +93,5 @@ withGodot(
     expect(importedTags(f.ws.root)).toEqual(['first_tag'])
     expect(changedPostImportScripts(f.ws)).not.toEqual([])
   },
-  180_000,
+  testLimitMs,
 )

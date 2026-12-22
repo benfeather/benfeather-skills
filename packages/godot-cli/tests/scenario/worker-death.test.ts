@@ -7,7 +7,7 @@ import { expect, vi } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import { processTable } from '../../src/core/process-table.ts'
 import { loadOperations } from '../../src/registry.ts'
-import { defined, inIsolation, poll, useFixtures } from '../support/fixtures.ts'
+import { defined, inIsolation, until, useFixtures } from '../support/fixtures.ts'
 
 await loadOperations()
 
@@ -47,7 +47,7 @@ inIsolation('a run whose worker is killed fails with no result of its own', asyn
   vi.stubEnv('GODOT', godot)
   try {
     const running = execute('scenario run', { names: ['doomed'] }, f.ws.root)
-    await poll(() => existsSync(`${godot}.started`))
+    await until(() => existsSync(`${godot}.started`))
     killWorker(f.ws.root)
     const result = await running
     expect(result.error?.code).toBe('SCENARIOS_FAILED')

@@ -60,14 +60,9 @@ it('a command run from a commit hook ends when the process that started it exits
     },
   )
   parents.push(parent)
-  await expect
-    .poll(() => [started, toolPid].every((path) => existsSync(path)), {
-      timeout: 20_000,
-      interval: 50,
-    })
-    .toBe(true)
+  await expect.poll(() => [started, toolPid].every((path) => existsSync(path))).toBe(true)
   const tool = Number(readFileSync(toolPid, 'utf8'))
   parent.kill('SIGKILL')
   await parent.exited
-  await expect.poll(() => alive(tool), { timeout: 15_000, interval: 50 }).toBe(false)
+  await expect.poll(() => alive(tool)).toBe(false)
 })
