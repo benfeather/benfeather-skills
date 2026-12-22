@@ -665,6 +665,30 @@ def test_export(out):
     )
 
 
+def test_rebuild(out):
+    """Exporting onto a model Godot has imported changes the GLB alone: the .import beside it, which
+    holds the uid scenes refer to and the import settings, stays as it was."""
+    from blendkit import export
+
+    folder = os.path.join(out, "imported")
+    path = export.export_glb([base()], os.path.join(folder, "crate.glb"))
+    settings = path + ".import"
+    imported = b'[remap]\n\nuid="uid://cai16x11ltyk3"\n\n[params]\n\nmeshes/generate_lods=false\n'
+    with open(settings, "wb") as file:
+        file.write(imported)
+    with open(path, "rb") as file:
+        built = file.read()
+    export.export_glb([hung()], path)
+    with open(path, "rb") as file:
+        assert file.read() != built, "the rebuild didn't write the GLB"
+    assert sorted(os.listdir(folder)) == ["crate.glb", "crate.glb.import"], (
+        "the rebuild left %s" % sorted(os.listdir(folder))
+    )
+    with open(settings, "rb") as file:
+        assert file.read() == imported, "the rebuild changed the .import"
+    return "the GLB is written anew, its .import untouched"
+
+
 def crouching(name="crouch"):
     """The box skinned to a one-bone rig whose action squashes it to 80% height from frame 1;
     the scene stands at frame 5. Returns (mesh, armature)."""
@@ -1234,6 +1258,7 @@ def main():
     tests += [
         ("bake", lambda: test_bake(out)),
         ("export + re-import", lambda: test_export(out)),
+        ("export over an imported model", lambda: test_rebuild(out)),
         ("export + re-import at rest", lambda: test_export_rest(out)),
         ("export pivot top", lambda: test_export_pivot(out)),
         ("bone shapes", lambda: test_bone_shapes(out)),
