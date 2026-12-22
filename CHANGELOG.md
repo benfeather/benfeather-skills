@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.8.1 (2026-12-22)
+
+- Help works outside a project, and lists the commands in one order (#227) (24d3693c)
+
 ## v0.8.0 (2026-12-22)
 
 - Keep every fresh module load, so its coverage isn't collected with it (#222) (88a8045e)
