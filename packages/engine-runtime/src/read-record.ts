@@ -61,6 +61,7 @@ function recordOf(raw: unknown, named: string): SlotHolder | undefined {
     ...(typeof rest['parent'] === 'string' ? { parent: rest['parent'] } : {}),
     ...(Number.isFinite(amountOf(rest['limit'])) ? { limit: amountOf(rest['limit']) } : {}),
     ...(Number.isFinite(amountOf(rest['of'])) ? { of: amountOf(rest['of']) } : {}),
+    ...(rest['lasting'] === true ? { lasting: true as const } : {}),
     ...(budget.success
       ? {
           budget: {

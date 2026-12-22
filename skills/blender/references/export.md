@@ -18,6 +18,7 @@ Unapplied modifiers (without apply), procedural materials, Blender's lights and 
 
 ## Godot import
 
+- **Rebuilding an imported model**: export over the GLB and leave `<model>.glb.import` where it is. That file holds the uid scenes refer to and the import settings, and Godot keeps both only by reading it: with the file deleted, emptied or left with conflict markers, the next import gives the model a new uid and default settings. So a build script never clears `<model>.glb*`. After the import, `git diff <model>.glb.import` shows the same `uid=` line; if it changed, `git checkout -- <model>.glb.import` (it's committed) and import again, then redo any setting you changed since that commit.
 - **Name suffixes** on Blender objects set what Godot builds:
   - collision: `-colonly` and `-convcolonly` (a collision body only, the mesh dropped); `-col` and `-convcol` (collision beside the mesh);
   - other node types: `-occ` (occluder), `-navmesh`, `-rigid`;

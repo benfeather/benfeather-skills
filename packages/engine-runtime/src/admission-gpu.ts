@@ -104,6 +104,11 @@ export async function takeGpu(step: AdmissionStep): Promise<GpuTurn> {
   const sized = await leaseSize(step)
   const pool = gpuPool(timed ? timedSize(sized) : sized, step.place.root)
   step.caller.checkout?.setDown()
-  const grant = await takeGrant(step.ws, { ...step.request, pool, count: timed ? pool.size : 1 })
+  const grant = await takeGrant(step.ws, {
+    ...step.request,
+    pool,
+    count: timed ? pool.size : 1,
+    lasting: run.holder === 'started',
+  })
   return { held: { token: grant.token, timed }, grant }
 }

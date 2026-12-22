@@ -16,11 +16,11 @@ FOCUS_VIEWS = (
 VIEWS = ("front", "back", "left", "right", "3q_front", "3q_back", "top", "low")
 MODES = ("material", "clay", "wireframe", "uv", "silhouette")
 HELP = """\
-Renders the asset's mesh objects (every mesh outside SRC, or --objects) headless and tiles the
-renders into one PNG: one row per mode, one column per view, in the order given, with 2 px grey
-gaps. A --reference image (a concept or turnaround) takes the first row, fitted to the sheet's
-width and at most two tiles high. Each tile is labelled with its view (and the first with its
-mode), and the tile order is printed.
+Renders the asset's mesh objects (every mesh outside SRC that isn't a bone's custom shape, or
+--objects) headless and tiles the renders into one PNG: one row per mode, one column per view, in
+the order given, with 2 px grey gaps. A --reference image (a concept or turnaround) takes the
+first row, fitted to the sheet's width and at most two tiles high. Each tile is labelled with its
+view (and the first with its mode), and the tile order is printed.
 
 views (camera framing the objects' bounds), named for the subject's own sides as a turnaround
 and Tripo name them, for an asset facing -Y with +Z up (as blendkit.normalize leaves it):
@@ -137,7 +137,10 @@ def main():
     except KeyError as error:
         cli.fail(str(error))
     if not objects:
-        cli.fail("%s has no mesh objects outside SRC" % args.file)
+        cli.fail(
+            "%s has no mesh objects outside SRC and its bones' custom shapes"
+            % args.file
+        )
     focuses = []
     lo, hi = scene.bounds(objects)
     try:
