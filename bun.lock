@@ -50,6 +50,7 @@
         "skill-evals": "dist/cli.js",
       },
       "devDependencies": {
+        "@benfeather-skills/vitest-setup": "workspace:*",
         "@types/bun": "catalog:",
         "@vitest/coverage-v8": "catalog:",
         "typescript": "catalog:",
@@ -92,6 +93,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@benfeather-skills/vitest-setup": "workspace:*",
         "@types/bun": "catalog:",
         "@vitest/coverage-v8": "catalog:",
         "typescript": "catalog:",

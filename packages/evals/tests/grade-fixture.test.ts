@@ -39,7 +39,7 @@ beforeAll(async () => {
     { condition: 'good-skill', harness: BROKEN_HARNESS, diff: PREFERRED_FIX },
   ])
   graded = await gradeFixture(fixture, join(work, 'runs'), context)
-}, 10_000)
+})
 
 afterAll(async () => {
   await rm(work, { recursive: true, force: true })

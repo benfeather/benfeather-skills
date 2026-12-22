@@ -7,7 +7,7 @@ import { afterEach, expect, vi } from 'vitest'
 
 import { holdGpu, holdTurn } from '../support/admissions.ts'
 import { fakes } from '../support/fakes.ts'
-import { defined, inIsolation, useFixtures } from '../support/fixtures.ts'
+import { defined, inIsolation, useFixtures, until } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
 const fixture = useFixtures()
@@ -61,16 +61,6 @@ function project() {
       }),
     )
   return { f, mark, display, shoot }
-}
-
-/**
- * Resolves once `ready` holds, polling, or fails after five seconds.
- * @param ready - Whether it is ready.
- */
-async function until(ready: () => boolean): Promise<void> {
-  // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-  for (let i = 0; i < 500 && !ready(); i++) await Bun.sleep(10)
-  expect(ready()).toBe(true)
 }
 
 inIsolation(

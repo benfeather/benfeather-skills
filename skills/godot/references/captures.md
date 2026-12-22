@@ -34,9 +34,11 @@ A path file names the scene, the hook, the lens, optional `states` and the `segm
 
 Read the output in this order:
 
-1. The text result and `flagged.png`: each flag's peak frame, captioned with its kind.
+1. The text result counts the flags by kind and lists the first 30. The `flagged-NN.png` sheets tile every flag, numbered as in `report.json` and captioned with its kind, frame, place, region, state and segment. Each shows its peak frame. `blink` and `still` put the frame before it first. `run-flicker` adds the repeat's frame and a heatmap of where the two differ (red, then yellow as the change grows).
 2. `sheet-NN.png`: 16 sampled frames each (`--stride-m 2` by default, or `--every N`), captioned with frame, time, place, yaw and pitch.
-3. `report.json` for every flag, and `manifest.json` to place any frame in the world. `frames/NNNNN.png` holds every frame at full size (`image crop` zooms one), and `walk.mp4` is for the human.
+3. `report.json` for every flag, its sheet and its images, and `manifest.json` to place any frame in the world. `walk.mp4` is for the human.
+
+`frames/NNNNN.jpg` keeps, at full size (`image crop` zooms one), the sampled frames and those a flag names or is tiled from. `manifest.json` gives every other frame a null `image`. To see one of those, walk its segment again with `--segment NAME --every 1`, which keeps every frame. A walk of 10,000 frames at 960x540 leaves hundreds of MB, and needs a few GB free while it draws.
 
 The walk draws twice to check for run-to-run flicker. `--repeat=false` halves the cost and skips that check. The engine steps a fixed time per frame, so both runs match frame for frame only when they reach each cut on the same frame. A setup that waits on real time (an asynchronous build or load) takes a different number of frames each run. The first run therefore holds `lead.slack` extra frames at each cut (default 120). When `runs` says `NOT aligned`, the check is skipped: raise `lead.slack` above the frames it names.
 

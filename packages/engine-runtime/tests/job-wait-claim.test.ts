@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { testLimitMs } from '@benfeather-skills/vitest-setup/waits'
 import { afterEach, expect, it } from 'vitest'
 
 import { admit, settledJob, type JobRecord } from '../src/index.ts'
@@ -65,12 +66,13 @@ function insideClaim<T>(ws: ReturnType<typeof withJob>, wait: () => Promise<T>):
 
 it('a wait inside a live memory claim fails RESOURCE_BUSY at once on a job not yet settled', async () => {
   const ws = withJob('queued')
-  const started = performance.now()
-  await expect(insideClaim(ws, () => settledJob(ws, 'render-1', 60_000))).rejects.toMatchObject({
+  // At once: the wait it asks for outlives the test
+  await expect(
+    insideClaim(ws, () => settledJob(ws, 'render-1', 2 * testLimitMs)),
+  ).rejects.toMatchObject({
     code: 'RESOURCE_BUSY',
     retryable: true,
   })
-  expect(performance.now() - started).toBeLessThan(1000)
 })
 
 it('a wait inside a live memory claim returns a settled job at once', async () => {

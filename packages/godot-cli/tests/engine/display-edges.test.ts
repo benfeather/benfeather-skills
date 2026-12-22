@@ -36,7 +36,7 @@ function standIn(script: string): Record<string, string | undefined> {
 const played = () => Promise.resolve('played')
 
 it('a display server that names no display within its wait fails the run', async () => {
-  const env = standIn('#!/bin/sh\nexec sleep 30\n')
+  const env = standIn('#!/bin/sh\nexec sleep 600\n')
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const run = withLinuxDisplay(
     { render: 'software', env, signal: new AbortController().signal },
@@ -55,7 +55,7 @@ it('a display server that cannot start fails the run as unavailable', async () =
 })
 
 it('a run aborted while its display starts stops the server, and fails', async () => {
-  const env = standIn('#!/bin/sh\nexec sleep 30\n')
+  const env = standIn('#!/bin/sh\nexec sleep 600\n')
   const controller = new AbortController()
   const run = withLinuxDisplay({ render: 'software', env, signal: controller.signal }, played)
   controller.abort()
@@ -63,7 +63,7 @@ it('a run aborted while its display starts stops the server, and fails', async (
 })
 
 it('a GPU run on an NVIDIA driver whose library matches draws with that driver', async () => {
-  const env = standIn('#!/bin/sh\necho 99\nexec sleep 30\n')
+  const env = standIn('#!/bin/sh\necho 99\nexec sleep 600\n')
   const driver = join(String(env['GODOT_CLI_VULKAN_SOFTWARE']), '..', 'nvidia_icd.json')
   writeFileSync(driver, '{}')
   const given = await withLinuxDisplay(

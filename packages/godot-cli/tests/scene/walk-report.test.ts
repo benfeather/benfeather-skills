@@ -6,6 +6,7 @@ import { defaultTuning } from '../../src/scene/walk-detect.ts'
 import type { WalkFrame } from '../../src/scene/walk-path.ts'
 import { findAll, flagLines, groupFlags, type Flag } from '../../src/scene/walk-report.ts'
 import { runsText } from '../../src/scene/walk-run.ts'
+import { sparseReader, type FrameReader } from '../../src/scene/walk-streams.ts'
 
 // A walk of six frames at 128x96: a cut, then the camera holding still while the scene brightens.
 const size = [128, 96] as const
@@ -39,21 +40,27 @@ function motion(lifts: readonly number[]): Buffer {
   return Buffer.from(bytes)
 }
 
+const read =
+  (stream: Buffer): FrameReader =>
+  (index, bytes) =>
+    stream.subarray(index * bytes, (index + 1) * bytes)
 const streams = {
-  motion: motion(brighten),
-  detail: Buffer.alloc(size[0] * size[1] * 0.75, 128),
-  mask: Buffer.alloc(width * height * 4, 255),
+  motion: read(motion(brighten)),
+  detail: read(Buffer.alloc(size[0] * size[1] * 0.75, 128)),
+  mask: read(Buffer.alloc(width * height * 4, 255)),
 }
 const walk = { frames, sampled: [0], size, fov: 75 }
 
 describe('scene walk flags', () => {
   it('groups change during a hold into one flag at its peak, and flags a repeat that differs', () => {
-    const repeat = motion([0, 30, 80, 100, 40, 40])
+    // The repeat holds only the two frames that differ, 1 and 2.
+    const repeat = sparseReader(read(motion([30, 80])), [1, 2])
     const flags = groupFlags(findAll(walk, { ...streams, repeat }, defaultTuning), frames)
     const still = flags.filter((flag) => flag.kind === 'still')
     expect(still).toHaveLength(1)
     expect(still[0]?.peak).toBe(3)
-    expect(flags.map((flag) => flag.kind)).toContain('run-flicker')
+    const flicker = flags.filter((flag) => flag.kind === 'run-flicker')
+    expect(flicker.map(({ first, last, peak }) => [first, last, peak])).toEqual([[1, 2, 2]])
     const firsts = flags.map((flag) => flag.first)
     expect(firsts).toEqual(firsts.toSorted((a, b) => a - b))
   })

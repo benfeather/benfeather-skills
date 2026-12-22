@@ -4,7 +4,7 @@ import type { Context } from '../core/operations.ts'
 import { ensureImportCache } from '../engine/godot.ts'
 import type { VerdictData } from '../verdict/verdict.ts'
 import { recordGutTimes } from './gut-times.ts'
-import { playShards } from './play-shards.ts'
+import { playShards, type FirstShard } from './play-shards.ts'
 import { launchFailed, requireTestsPassed } from './report.ts'
 import { type GutPick, type GutRun, requireGut } from './run.ts'
 import { scratchWritten } from './scratch.ts'
@@ -34,6 +34,7 @@ async function recordTimes(ctx: Context, gut: Readonly<GutRun>): Promise<void> {
  * @param options.note - The note.
  * @param options.grep - The grep.
  * @param options.testFunction - The test function.
+ * @param first - Where the import and the first shard run, when the caller took an engine for them.
  * @returns The run's verdict and cases (verdictData), its log and report, beside how it ran.
  * @throws ToolError NO_TESTS when no test declares `testFunction`, naming those they declare;
  *   TESTS_FAILED naming each failed test, or GUT's and the engine's own: a shard's rejected launch
@@ -43,13 +44,18 @@ export async function playTests(
   ctx: Context,
   picked: readonly string[],
   { note: given, grep, testFunction }: Readonly<{ note?: string | undefined } & GutPick>,
+  first?: FirstShard,
 ): Promise<VerdictData & Record<string, unknown>> {
   requireGut(ctx)
   const { tests, note } = chosenTests(ctx.ws, picked, { note: given, testFunction })
-  const importCache = await ensureImportCache(ctx)
+  const importCache = await ensureImportCache(first?.ctx ?? ctx)
   const cache = importCache ? { importCache } : {}
   const shards = planShards(ctx, tests)
-  const { gut, scratch, launch } = await playShards(ctx, tests, shards, { grep, testFunction })
+  const { gut, scratch, launch } = await playShards(ctx, tests, shards, {
+    grep,
+    testFunction,
+    first,
+  })
   await recordTimes(ctx, gut)
   if (launch !== undefined) throw launchFailed(launch, tests, gut, scratchWritten(scratch).scratch)
   const split = shards.length > 1 ? { shards: shards.length } : {}

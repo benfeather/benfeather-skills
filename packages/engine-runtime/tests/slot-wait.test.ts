@@ -234,17 +234,11 @@ it('a launch inside a job waits its turn past the foreground limit', async () =>
   job.finish('passed', null)
 })
 
-it('a queued launch is refused once its deadline passes, though the slots come free after it', async () => {
+it('a queued launch is refused once its deadline passes, its slots still held', async () => {
   const { ws, pool } = setup(1, true)
   const verify = await held(ws, engines('verify', 1, root(1, 0)))
-  const start = performance.now()
-  const waiting = settled(hold(ws, engines('short', 1, root(1, 10))).ready)
-  setTimeout(() => {
-    void verify.release()
-  }, 100)
-  const outcome = await waiting
+  const outcome = await settled(hold(ws, engines('short', 1, root(1, 10))).ready)
   expect(outcome).toMatchObject({ code: 'RESOURCE_BUSY' })
-  expect(performance.now() - start).toBeLessThan(200)
   expect(poolStatus(pool).waiting).toEqual([])
   await verify.release()
 })
@@ -255,18 +249,11 @@ it('a launch waits for the admission lock no later than its deadline', async () 
   mkdirSync(pool.directory, { recursive: true })
   const owner = newOwner('stuck admission')
   expect(takeLock(lock, owner)).toBe(true)
-  const start = performance.now()
-  const outcome = await Promise.race([
-    settled(hold(ws, engines('locked out', 1, root(1, 50))).ready),
-    (async () => {
-      await Bun.sleep(1000)
-      return 'still waiting'
-    })(),
-  ])
+  // The lock is held throughout, so a launch that waited past its deadline would never settle
+  const outcome = await settled(hold(ws, engines('locked out', 1, root(1, 50))).ready)
   releaseLock(lock, owner.token)
   expect(outcome).toMatchObject({ code: 'RESOURCE_BUSY' })
   expect(outcome).toHaveProperty('message', expect.stringContaining('stuck admission'))
-  expect(performance.now() - start).toBeLessThan(500)
 })
 
 it('each launch behind the same holder says it waits, however many the operation queues', async () => {

@@ -5,12 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import type { Context } from '../../src/core/operations.ts'
 import type { ManagedProcess } from '../../src/editor/processes.ts'
-import {
-  awaitAnswer,
-  awaitFirstScan,
-  awaitRegistration,
-  quitEditors,
-} from '../../src/editor/wait.ts'
+import { awaitAnswer, awaitRegistration, quitEditors } from '../../src/editor/wait.ts'
 import { useFixtures } from '../support/fixtures.ts'
 
 vi.mock(import('@benfeather-skills/engine-runtime'), async (original) => ({
@@ -37,8 +32,8 @@ afterEach(() => {
 })
 
 /**
- * A checkout no editor has registered for or scanned, and the new editor's launcher.
- * @returns A checkout no editor has registered for or scanned, and the new editor's launcher.
+ * A checkout no editor has registered for, and the new editor's launcher.
+ * @returns A checkout no editor has registered for, and the new editor's launcher.
  */
 function opening(): { ctx: Context; launcher: ManagedProcess } {
   const f = fixture({ 'project.godot': '[application]\n' })
@@ -56,22 +51,29 @@ function opening(): { ctx: Context; launcher: ManagedProcess } {
   return { ctx, launcher }
 }
 
-it('a new editor that exits before it registers, scans or answers is named as gone', async () => {
+it('a new editor that exits before it registers or answers is named as gone', async () => {
   const { ctx, launcher } = opening()
   vi.mocked(alive).mockReturnValue(false)
   const later = Date.now() + 60_000
   const exited = { code: 'EDITOR_EXITED', details: { log: 'editor.log' } }
   await expect(awaitRegistration(ctx, [], launcher, later)).rejects.toMatchObject(exited)
-  await expect(awaitFirstScan(ctx, launcher, 0, later)).rejects.toMatchObject(exited)
   await expect(awaitAnswer(ctx, launcher, later)).rejects.toMatchObject(exited)
 })
 
-it('a new editor still running past the deadline has not registered, and its first scan stops waiting', async () => {
+it('a new editor still running past the deadline has not registered', async () => {
   const { ctx, launcher } = opening()
   const soon = Date.now() + 20
-  await expect(awaitFirstScan(ctx, launcher, 0, soon)).resolves.toBeUndefined()
   await expect(awaitRegistration(ctx, [], launcher, soon)).rejects.toMatchObject({
     code: 'EDITOR_TIMEOUT',
+  })
+})
+
+it('a new editor that answers no call by its deadline is named as still running, with the last failure', async () => {
+  const { ctx, launcher } = opening()
+  await expect(awaitAnswer(ctx, launcher, Date.now())).rejects.toMatchObject({
+    code: 'EDITOR_NOT_READY',
+    message: expect.stringMatching(/still running.*auth timeout/u) as unknown,
+    details: { tries: 1 },
   })
 })
 

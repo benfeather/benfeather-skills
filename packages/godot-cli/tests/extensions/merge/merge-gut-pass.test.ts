@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { afterEach, expect } from 'vitest'
 
 import { loggedEngine } from '../../support/fake-engine.ts'
-import { inIsolation } from '../../support/fixtures.ts'
+import { inIsolation, testLimitMs } from '../../support/fixtures.ts'
 import { cleanup, commit, land, merge } from '../../support/merge-repos.ts'
 import { testJob, testsOf, withTests } from '../../support/merge-gut.ts'
 import { textOf } from '../../support/text-of.ts'
@@ -35,7 +35,7 @@ inIsolation(
       `Ran no GUT tests: job ${job} passed the same ones (fine_test, peer_test) on this tree; the diff reaches 2 of 3 tests: the other 1 is picked by none of game/net.gd.`,
     )
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -65,7 +65,7 @@ inIsolation(
     expect(testsOf(again.data).reused).toBeDefined()
     expect(gutRuns().length + other.gutRuns().length).toBe(3)
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -98,7 +98,7 @@ inIsolation(
     expect(testsOf(again.data).reused).toBeDefined()
     expect(gutRuns()).toHaveLength(3)
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -113,7 +113,7 @@ inIsolation(
     expect(testsOf(landed.data).reused).toBeUndefined()
     expect(gutRuns()).toHaveLength(2)
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -131,5 +131,5 @@ inIsolation(
     expect(testsOf(clean.data).reused).toBeUndefined()
     expect(gutRuns()).toHaveLength(2)
   },
-  60_000,
+  testLimitMs,
 )

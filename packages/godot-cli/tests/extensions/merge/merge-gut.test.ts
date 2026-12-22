@@ -6,7 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { workspace } from '../../../src/core/context.ts'
-import { defined, inIsolation } from '../../support/fixtures.ts'
+import { defined, inIsolation, testLimitMs } from '../../support/fixtures.ts'
 import { cleanup, commit, land, merge } from '../../support/merge-repos.ts'
 import { testsOf, withTests } from '../../support/merge-gut.ts'
 import { textOf } from '../../support/text-of.ts'
@@ -29,7 +29,7 @@ inIsolation(
     expect(result.error?.retryable).toBe(false)
     expect(result.error?.details).toMatchObject({ state: 'tests-failed' })
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -45,7 +45,7 @@ inIsolation(
     expect(listJobs(workspace(r.wt)).map((job) => job.operation)).not.toContain('verify')
     expect(gutRuns()).toEqual([])
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -76,7 +76,7 @@ inIsolation(
     expect(result.error?.message).toContain('Only 1 GB of memory is available.')
     expect(result.error?.message).not.toContain('Fix it there')
   },
-  60_000,
+  testLimitMs,
 )
 
 inIsolation(
@@ -100,7 +100,7 @@ inIsolation(
     ).toBe(checked)
     expect(git(r.root, ['show', `${checked}:game/clock.gd`])).toContain('tick')
   },
-  60_000,
+  testLimitMs,
 )
 
 it('a branch whose diff reaches no test runs none, and says so', async () => {

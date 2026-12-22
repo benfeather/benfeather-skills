@@ -10,6 +10,7 @@ import { own, ownedOn } from '../src/gui-owned.ts'
 import { stopGui, stopOwned } from '../src/gui-process.ts'
 import { launchGui } from '../src/gui.ts'
 import { freePort, guiSession, scratch, ownedRecord } from './fake.ts'
+import { unhurriedS } from './gui-deadline.ts'
 
 // Whether systemd gives scopes is the machine's: here it does, through a stand-in systemd-run that
 // runs its command and a stand-in systemctl that logs what it was asked to stop.
@@ -73,7 +74,7 @@ const exited = (): number => Bun.spawnSync(['true']).pid
 it('starts its supervisor in a scope of its own, and stops that scope with it', async () => {
   const { s, stops } = systemdSession()
   const port = await freePort()
-  await launchGui(s, checkout(s.cwd), { port, timeoutS: 20 })
+  await launchGui(s, checkout(s.cwd), { port, timeoutS: unhurriedS })
   const unit = ownedOn(s.env, port)?.unit
   expect(unit).toMatch(/^blender-cli-gui-supervisor-.*\.scope$/u)
   await stopGui(s, port)
@@ -109,7 +110,7 @@ it('fails GUI_NOT_STARTED when systemd-run cannot be run', async () => {
   const base = guiSession('listen')
   const s = { ...base, platform: 'darwin' as const, env: { ...base.env, PATH: '/nonexistent' } }
   await expect(
-    launchGui(s, checkout(s.cwd), { port: await freePort(), timeoutS: 5 }),
+    launchGui(s, checkout(s.cwd), { port: await freePort(), timeoutS: unhurriedS }),
   ).rejects.toMatchObject({ code: 'GUI_NOT_STARTED' })
 })
 

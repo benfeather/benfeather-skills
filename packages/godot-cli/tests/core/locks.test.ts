@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { atomicJson, isAbandoned, mutex, stamped } from '@benfeather-skills/engine-runtime'
@@ -9,7 +9,7 @@ import { withTurn } from '../../src/core/engine-admission.ts'
 import { Job } from '../../src/core/jobs.ts'
 import { lease, leaseHolder } from '../../src/core/locks.ts'
 import { rootContext } from '../support/admissions.ts'
-import { fixture } from '../support/fixtures.ts'
+import { fixture, testLimitMs, until } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -115,24 +115,26 @@ it('waiters take a lease in the order they asked, past a waiter that died in lin
     join(`${directory}.queue`, '000000000000001-dead.json'),
     stamped({ pid: dead, identity: '', token: 'dead', command: 'gone', startedAt: '' }),
   )
-  const release = await lease(directory, 'verify', undefined, 10_000)
+  const release = await lease(directory, 'verify', undefined, testLimitMs)
   const order: string[] = []
-  // Each polls every 50 ms from when it asks, so after the release at 105 ms the later waiters'
-  // polls (120 ms, 135 ms) come before the first's (150 ms): only the line keeps them in order.
-  const waiters = (
-    [
-      ['smoke', 0],
-      ['affected', 20],
-      ['hitches', 35],
-    ] as const
-  ).map(async ([command, at]) => {
-    await Bun.sleep(at)
-    const done = await lease(directory, command, undefined, 10_000)
+  const take = async (command: string) => {
+    const done = await lease(directory, command, undefined, testLimitMs)
     order.push(command)
     await Bun.sleep(20)
     done()
-  })
-  await Bun.sleep(105)
+  }
+  const line = () => readdirSync(`${directory}.queue`).length
+  const waiters: Promise<void>[] = []
+  for (const command of ['smoke', 'affected', 'hitches']) {
+    const ahead = line()
+    waiters.push(take(command))
+    // Each asks a while after the one ahead of it is in line, so their polls come at other times
+    // and only the line keeps them in order.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each joins the line before the next asks
+    await until(() => line() > ahead)
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each joins the line before the next asks
+    await Bun.sleep(15)
+  }
   release()
   await Promise.all(waiters)
   expect(order).toEqual(['smoke', 'affected', 'hitches'])

@@ -9,6 +9,7 @@ import { ownedOn } from '../src/gui-owned.ts'
 import { stopGui, stopOwned } from '../src/gui-process.ts'
 import { launchGui } from '../src/gui.ts'
 import { freePort, guiSession, ownedRecord, scratch } from './fake.ts'
+import { unhurriedS } from './gui-deadline.ts'
 
 // Whether systemd gives scopes is the machine's: here it gives none, whatever this machine has.
 vi.mock('@benfeather-skills/engine-runtime', async (original) => ({
@@ -32,7 +33,7 @@ function scopelessSession(): { s: ReturnType<typeof guiSession>; stops: string }
 it('starts its supervisor in no scope where systemd gives none, and stops it by signal alone', async () => {
   const { s, stops } = scopelessSession()
   const port = await freePort()
-  await launchGui(s, checkout(s.cwd), { port, timeoutS: 20 })
+  await launchGui(s, checkout(s.cwd), { port, timeoutS: unhurriedS })
   expect(ownedOn(s.env, port)?.unit).toBeNull()
   await stopGui(s, port)
   expect(existsSync(stops)).toBe(false)
