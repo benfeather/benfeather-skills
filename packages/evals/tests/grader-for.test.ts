@@ -7,7 +7,7 @@ describe('graderFor', () => {
     for (const [name, harness] of HARNESSES) {
       const grader = graderFor(name)
       expect(grader.name).not.toBe(name)
-      expect(grader.models.standard).not.toBe(harness.models.standard)
+      expect(Object.values(harness.models)).not.toContain(grader.models.standard)
     }
   })
 
