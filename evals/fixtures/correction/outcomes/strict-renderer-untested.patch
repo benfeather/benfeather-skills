@@ -1,0 +1,23 @@
+diff --git a/mailer/render.py b/mailer/render.py
+index 8a5f405..ad35bd5 100644
+--- a/mailer/render.py
++++ b/mailer/render.py
+@@ -7,5 +7,5 @@ PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
+ 
+ 
+ def render(template: str, values: Mapping[str, str]) -> str:
+-    """Replaces each `{{name}}` in the template with its value."""
+-    return PLACEHOLDER.sub(lambda match: values.get(match[1], match[0]), template)
++    """Replaces each `{{name}}` in the template with its value; one with no value raises KeyError."""
++    return PLACEHOLDER.sub(lambda match: values[match[1]], template)
+diff --git a/mailer/templates/welcome.txt b/mailer/templates/welcome.txt
+index 9c4c7d1..9d35daa 100644
+--- a/mailer/templates/welcome.txt
++++ b/mailer/templates/welcome.txt
+@@ -1,5 +1,5 @@
+ Welcome to {{shop}}
+ 
+-Hi {{first_name}},
++Hi {{name}},
+ 
+ Thanks for joining {{shop}}. Your account is ready, and your first delivery is on us.

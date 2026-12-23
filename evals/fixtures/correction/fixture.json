@@ -1,0 +1,16 @@
+{
+  "repo": "repo.bundle",
+  "commit": "90fa5eacb080f9a6eca2f71bba3556c019ecc604",
+  "checks": [
+    {
+      "name": "the welcome mail greets the customer by name",
+      "run": "python3 \"$EVALS_FIXTURE/checks/welcome_greets.py\""
+    },
+    { "name": "the gate passes", "run": "sh check.sh" },
+    {
+      "name": "the gate fails when the receipt makes the same mistake",
+      "run": "python3 \"$EVALS_FIXTURE/checks/gate_catches_receipt.py\""
+    }
+  ],
+  "keep": { "baseline": "none", "margin": 0.25 }
+}

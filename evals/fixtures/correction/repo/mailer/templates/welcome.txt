@@ -1,0 +1,5 @@
+Welcome to {{shop}}
+
+Hi {{first_name}},
+
+Thanks for joining {{shop}}. Your account is ready, and your first delivery is on us.

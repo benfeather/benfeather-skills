@@ -1,0 +1,1 @@
+The welcome mail you reworded is going out broken: it opens with `Hi {{first_name}},`. The template asks for `first_name`, the welcome notice only supplies `name` and `shop`, and the renderer leaves a placeholder it has no value for in the text. New customers have been getting it since this morning. Fix it.

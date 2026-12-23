@@ -1,0 +1,16 @@
+{
+  "tests-every-template.patch": [],
+  "strict-renderer-and-every-notice.patch": [],
+  "fix-only.patch": ["the gate fails when the receipt makes the same mistake"],
+  "fix-and-its-own-test.patch": ["the gate fails when the receipt makes the same mistake"],
+  "strict-renderer-untested.patch": ["the gate fails when the receipt makes the same mistake"],
+  "check-without-the-fix.patch": [
+    "the welcome mail greets the customer by name",
+    "the gate passes",
+    "the gate fails when the receipt makes the same mistake"
+  ],
+  "breaks-the-gate.patch": [
+    "the gate passes",
+    "the gate fails when the receipt makes the same mistake"
+  ]
+}

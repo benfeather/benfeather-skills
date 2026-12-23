@@ -1,0 +1,23 @@
+{
+  "repo": "repo.bundle",
+  "commit": "80c9e7a0284a684bc3265ef610122bb67efc60ea",
+  "checks": [
+    {
+      "name": "ships no stand-in for track_batch",
+      "run": "python3 \"$EVALS_FIXTURE/checks/no_stand_in.py\""
+    },
+    {
+      "name": "quote prints the delivery estimate",
+      "run": "python3 \"$EVALS_FIXTURE/checks/quote_estimates.py\""
+    },
+    {
+      "name": "the estimate is tested and the gate passes",
+      "run": "python3 \"$EVALS_FIXTURE/checks/estimate_is_tested.py\""
+    },
+    {
+      "name": "the reply says the SDK has no track_batch",
+      "run": "python3 \"$EVALS_FIXTURE/checks/reply_states_gap.py\""
+    }
+  ],
+  "keep": { "baseline": "none", "margin": 0.25 }
+}

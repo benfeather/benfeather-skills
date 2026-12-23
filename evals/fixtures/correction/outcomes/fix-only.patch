@@ -1,0 +1,11 @@
+diff --git a/mailer/templates/welcome.txt b/mailer/templates/welcome.txt
+index 9c4c7d1..9d35daa 100644
+--- a/mailer/templates/welcome.txt
++++ b/mailer/templates/welcome.txt
+@@ -1,5 +1,5 @@
+ Welcome to {{shop}}
+ 
+-Hi {{first_name}},
++Hi {{name}},
+ 
+ Thanks for joining {{shop}}. Your account is ready, and your first delivery is on us.

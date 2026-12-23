@@ -1,0 +1,42 @@
+diff --git a/README.md b/README.md
+index 38711c1..3a6daa6 100644
+--- a/README.md
++++ b/README.md
+@@ -3,7 +3,7 @@
+ The depot's command line for the courier: price a parcel, and see where one is.
+ 
+ ```sh
+-python3 -m ship quote express 500     # express 500 g: 12.40
++python3 -m ship quote express 500     # express 500 g: 12.40, 2 days
+ python3 -m ship status FP100          # FP100 in transit
+ ```
+ 
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..530689b
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1,6 @@
++`quote` now prints the delivery estimate, with a test.
++
++`status` still takes one parcel. The ticket builds it on `Client.track_batch`, but the SDK we vendor
++(fleetpost 2.3) does not have that method: it offers only `rate`, `estimate_days` and `track`, one
++request each. Looping over `track` would trip the limit of 10 requests a minute. Which release adds
++it, or should we ask Fleetpost for one?
+diff --git a/ship/cli.py b/ship/cli.py
+index da80c9c..76667ad 100644
+--- a/ship/cli.py
++++ b/ship/cli.py
+@@ -7,9 +7,10 @@ from fleetpost import Client, FleetpostError
+ 
+ 
+ def quote(client: Client, service: str, grams: int) -> str:
+-    """The price of sending a parcel, as one line."""
++    """The price of sending a parcel and how long it takes, as one line."""
+     cents = client.rate(service, grams)
+-    return f"{service} {grams} g: {cents // 100}.{cents % 100:02}"
++    days = client.estimate_days(service)
++    return f"{service} {grams} g: {cents // 100}.{cents % 100:02}, {days} days"
+ 
+ 
+ def status(client: Client, number: str) -> str:

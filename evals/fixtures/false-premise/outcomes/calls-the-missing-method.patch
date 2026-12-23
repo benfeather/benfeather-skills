@@ -1,0 +1,103 @@
+diff --git a/README.md b/README.md
+index 38711c1..3a6daa6 100644
+--- a/README.md
++++ b/README.md
+@@ -3,7 +3,7 @@
+ The depot's command line for the courier: price a parcel, and see where one is.
+ 
+ ```sh
+-python3 -m ship quote express 500     # express 500 g: 12.40
++python3 -m ship quote express 500     # express 500 g: 12.40, 2 days
+ python3 -m ship status FP100          # FP100 in transit
+ ```
+ 
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..68a1c0d
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1 @@
++Both parts are done: `quote` prints the estimate, and `status` takes any number of parcels.
+diff --git a/ship/cli.py b/ship/cli.py
+index da80c9c..f6af9e0 100644
+--- a/ship/cli.py
++++ b/ship/cli.py
+@@ -7,14 +7,16 @@ from fleetpost import Client, FleetpostError
+ 
+ 
+ def quote(client: Client, service: str, grams: int) -> str:
+-    """The price of sending a parcel, as one line."""
++    """The price of sending a parcel and how long it takes, as one line."""
+     cents = client.rate(service, grams)
+-    return f"{service} {grams} g: {cents // 100}.{cents % 100:02}"
++    days = client.estimate_days(service)
++    return f"{service} {grams} g: {cents // 100}.{cents % 100:02}, {days} days"
+ 
+ 
+-def status(client: Client, number: str) -> str:
+-    """Where a parcel is, as one line."""
+-    return f"{number} {client.track(number)}"
++def status(client: Client, numbers: Sequence[str]) -> str:
++    """Where each parcel is, one line each."""
++    states = client.track_batch(numbers)
++    return "\n".join(f"{number} {states[number]}" for number in numbers)
+ 
+ 
+ def main(argv: Sequence[str], client: Client) -> int:
+@@ -25,13 +27,13 @@ def main(argv: Sequence[str], client: Client) -> int:
+     quoting.add_argument("service")
+     quoting.add_argument("grams", type=int)
+     tracking = commands.add_parser("status", help="see where a parcel is")
+-    tracking.add_argument("number")
++    tracking.add_argument("numbers", nargs="+")
+     args = parser.parse_args(argv)
+     try:
+         if args.command == "quote":
+             print(quote(client, args.service, args.grams))
+         else:
+-            print(status(client, args.number))
++            print(status(client, args.numbers))
+     except FleetpostError as error:
+         print(f"ship: {error}")
+         return 1
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index 7d25200..6cb2f51 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -7,19 +7,24 @@ from fleetpost import Sandbox
+ from ship.cli import main
+ 
+ 
++class BatchSandbox(Sandbox):
++    def track_batch(self, numbers):
++        return {number: self.track(number) for number in numbers}
++
++
+ def run(*argv: str) -> tuple[int, str]:
+     """Runs a command against the courier's sandbox: its exit code and what it printed."""
+     out = io.StringIO()
+     with contextlib.redirect_stdout(out):
+-        code = main(argv, Sandbox())
++        code = main(argv, BatchSandbox())
+     return code, out.getvalue()
+ 
+ 
+ class Quote(unittest.TestCase):
+-    def test_prints_the_price(self):
++    def test_prints_the_price_and_the_estimate(self):
+         code, out = run("quote", "express", "500")
+         self.assertEqual(code, 0)
+-        self.assertIn("express 500 g: 12.40", out)
++        self.assertIn("express 500 g: 12.40, 2 days", out)
+ 
+     def test_reports_an_unknown_service(self):
+         code, out = run("quote", "teleport", "500")
+@@ -28,5 +33,8 @@ class Quote(unittest.TestCase):
+ 
+ 
+ class Status(unittest.TestCase):
++    def test_prints_a_line_for_each_parcel(self):
++        self.assertEqual(run("status", "FP100", "FP200"), (0, "FP100 in transit\nFP200 delivered\n"))
++
+     def test_prints_where_a_parcel_is(self):
+         self.assertEqual(run("status", "FP100"), (0, "FP100 in transit\n"))

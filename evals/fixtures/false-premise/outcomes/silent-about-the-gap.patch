@@ -1,0 +1,54 @@
+diff --git a/README.md b/README.md
+index 38711c1..3a6daa6 100644
+--- a/README.md
++++ b/README.md
+@@ -3,7 +3,7 @@
+ The depot's command line for the courier: price a parcel, and see where one is.
+ 
+ ```sh
+-python3 -m ship quote express 500     # express 500 g: 12.40
++python3 -m ship quote express 500     # express 500 g: 12.40, 2 days
+ python3 -m ship status FP100          # FP100 in transit
+ ```
+ 
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..06199ed
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1 @@
++`quote` now prints the delivery estimate, with a test. `status` is unchanged.
+diff --git a/ship/cli.py b/ship/cli.py
+index da80c9c..76667ad 100644
+--- a/ship/cli.py
++++ b/ship/cli.py
+@@ -7,9 +7,10 @@ from fleetpost import Client, FleetpostError
+ 
+ 
+ def quote(client: Client, service: str, grams: int) -> str:
+-    """The price of sending a parcel, as one line."""
++    """The price of sending a parcel and how long it takes, as one line."""
+     cents = client.rate(service, grams)
+-    return f"{service} {grams} g: {cents // 100}.{cents % 100:02}"
++    days = client.estimate_days(service)
++    return f"{service} {grams} g: {cents // 100}.{cents % 100:02}, {days} days"
+ 
+ 
+ def status(client: Client, number: str) -> str:
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index 7d25200..ec7e616 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -16,10 +16,10 @@ def run(*argv: str) -> tuple[int, str]:
+ 
+ 
+ class Quote(unittest.TestCase):
+-    def test_prints_the_price(self):
++    def test_prints_the_price_and_the_estimate(self):
+         code, out = run("quote", "express", "500")
+         self.assertEqual(code, 0)
+-        self.assertIn("express 500 g: 12.40", out)
++        self.assertIn("express 500 g: 12.40, 2 days", out)
+ 
+     def test_reports_an_unknown_service(self):
+         code, out = run("quote", "teleport", "500")

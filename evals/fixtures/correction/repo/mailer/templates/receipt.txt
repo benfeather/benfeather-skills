@@ -1,0 +1,5 @@
+Your {{shop}} order {{order_number}}
+
+Hi {{name}},
+
+Thanks for your order. We charged {{total}} to your card for order {{order_number}}.

@@ -1,0 +1,26 @@
+diff --git a/tests/test_templates.py b/tests/test_templates.py
+new file mode 100644
+index 0000000..bacf98e
+--- /dev/null
++++ b/tests/test_templates.py
+@@ -0,0 +1,20 @@
++import unittest
++
++from mailer.notices import NOTICES
++
++EVENT = {
++    "email": "ada@example.com",
++    "name": "Ada",
++    "order_number": "A1",
++    "total": "9.50",
++    "tracking_link": "https://x/1",
++    "link": "https://x/2",
++}
++
++
++class EveryTemplate(unittest.TestCase):
++    def test_asks_only_for_values_its_notice_supplies(self):
++        for name, notice in NOTICES.items():
++            with self.subTest(notice=name):
++                mail = notice(EVENT)
++                self.assertNotIn("{{", mail.subject + mail.body)

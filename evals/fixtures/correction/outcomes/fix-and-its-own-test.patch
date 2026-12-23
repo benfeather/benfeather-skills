@@ -1,0 +1,30 @@
+diff --git a/mailer/templates/welcome.txt b/mailer/templates/welcome.txt
+index 9c4c7d1..9d35daa 100644
+--- a/mailer/templates/welcome.txt
++++ b/mailer/templates/welcome.txt
+@@ -1,5 +1,5 @@
+ Welcome to {{shop}}
+ 
+-Hi {{first_name}},
++Hi {{name}},
+ 
+ Thanks for joining {{shop}}. Your account is ready, and your first delivery is on us.
+diff --git a/tests/test_notices.py b/tests/test_notices.py
+index fffcf9c..d24ef24 100644
+--- a/tests/test_notices.py
++++ b/tests/test_notices.py
+@@ -1,6 +1,13 @@
+ import unittest
+ 
+-from mailer.notices import password_reset
++from mailer.notices import password_reset, welcome
++
++
++class Welcome(unittest.TestCase):
++    def test_greets_the_customer_by_name(self):
++        mail = welcome({"email": "ada@example.com", "name": "Ada"})
++        self.assertIn("Hi Ada,", mail.body)
++        self.assertNotIn("{{", mail.body)
+ 
+ 
+ class PasswordReset(unittest.TestCase):
