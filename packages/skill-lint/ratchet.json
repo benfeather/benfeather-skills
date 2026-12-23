@@ -95,10 +95,6 @@
     "unslop-13": ["-", "-"],
     "unslop-33": ["i.e."]
   },
-  "to-tickets": {
-    "unslop-13": ["–"],
-    "unslop-33": ["→", "→"]
-  },
   "triage": {
     "harness-names": ["Skill tool"],
     "unslop-33": ["vs"]
