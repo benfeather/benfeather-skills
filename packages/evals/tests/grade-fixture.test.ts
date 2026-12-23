@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { gradeFixture, type GradedFixture } from '../src/grade-fixture.ts'
 import type { Fixture } from '../src/load-fixture.ts'
 import { RUN_FILES } from '../src/run-record.ts'
-import { fakeGrader, fakeGradingContext, PREFERRED } from './fake-grader.ts'
+import { fakeGrader, fakeGradingContext, inProcessExec, PREFERRED } from './fake-grader.ts'
 import { writeFakeRuns } from './fake-runs.ts'
 import { GREET_FIX, loadGreet } from './harness-fixtures.ts'
 
@@ -45,6 +45,18 @@ beforeAll(async () => {
 afterAll(async () => {
   await rm(work, { recursive: true, force: true })
 })
+
+/**
+ * Writes the diff that adds a file.
+ *
+ * @param path - The file.
+ * @param lines - Its lines.
+ * @returns The diff.
+ */
+function newFile(path: string, lines: readonly string[]): string {
+  const header = `diff --git a/${path} b/${path}\nnew file mode 100644\n--- /dev/null\n+++ b/${path}\n`
+  return `${header}@@ -0,0 +1,${lines.length} @@\n${lines.map((line) => `+${line}\n`).join('')}`
+}
 
 /**
  * Finds the cohort of a harness's runs.
@@ -123,10 +135,24 @@ describe('gradeFixture', () => {
     }
   })
 
-  it('shows the grader no condition or skill name', () => {
-    for (const { input } of cohort('fake').judgements) {
-      expect(input).not.toContain('good-skill')
-      expect(input).not.toContain('tidy-shell')
+  it('shows the grader code that holds a condition’s name as written, and no skill or run name', async () => {
+    const code = ['var current = get_tree().current_scene', 'return None  # none left, nonexistent']
+    const runsDir = join(work, 'named')
+    await writeFakeRuns(runsDir, fixture!, [
+      { condition: 'none', diff: newFile('scene.gd', code) },
+      {
+        condition: 'current',
+        skills: ['tidy-shell'],
+        diff: newFile('notes.md', ['Per tidy-shell, on fake-standard']),
+      },
+    ])
+    const offline = fakeGradingContext(() => fakeGrader(), undefined, inProcessExec)
+    const { scorecard } = await gradeFixture(fixture!, runsDir, offline)
+    const { judgements } = scorecard.cohorts[0]!
+    expect(judgements.length).toBeGreaterThan(0)
+    for (const { input, a, b } of judgements) {
+      for (const line of code) expect(input).toContain(`+${line}\n`)
+      for (const label of ['tidy-shell', 'fake-standard', a, b]) expect(input).not.toContain(label)
     }
   })
 

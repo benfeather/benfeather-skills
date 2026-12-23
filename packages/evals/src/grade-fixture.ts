@@ -35,8 +35,9 @@ function cohortsOf(runs: readonly StoredRun[]): CohortRuns[] {
 }
 
 /**
- * Everything that names a run or its condition: folder names, conditions, harnesses, models
- * and skills.
+ * Everything a run's diff could hold that names the run: folder names, harnesses, models and
+ * skills. A condition's own name is left out: the agent is never told it, and `none` and
+ * `current` are ordinary words in code.
  *
  * @param runs - Every run of the fixture.
  * @returns The labels.
@@ -44,7 +45,6 @@ function cohortsOf(runs: readonly StoredRun[]): CohortRuns[] {
 function labelsOf(runs: readonly StoredRun[]): string[] {
   const labels = runs.flatMap(({ id, record }) => [
     id,
-    record.condition,
     record.harness,
     record.model,
     ...record.skills,
