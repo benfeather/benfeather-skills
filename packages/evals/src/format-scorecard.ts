@@ -35,6 +35,7 @@ function row(summary: ConditionSummary): string {
   const cells = [
     summary.condition,
     String(summary.runs),
+    summary.words === null ? NONE : String(summary.words),
     score(summary.medianScore),
     score(summary.spread),
     percent(summary.checkPassRate),
@@ -71,8 +72,8 @@ function section(cohort: Cohort): string {
   return [
     `## ${cohort.harness} ${cohort.model} (${cohort.effort}), graded by ${cohort.grader}`,
     '',
-    '| Condition | Runs | Score | Spread | Checks | Turns | Tokens in / out | Activation |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| Condition | Runs | Words | Score | Spread | Checks | Turns | Tokens in / out | Activation |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...cohort.conditions.map(row),
     '',
     ...cohort.verdicts.map(verdictLine),
@@ -86,7 +87,7 @@ function section(cohort: Cohort): string {
 }
 
 /**
- * Formats a scorecard for a reader: per cohort, a table of conditions (median score with its
+ * Formats a scorecard for a reader: per cohort, a table of conditions (word count, median score with its
  * spread, check pass rate, median turns and tokens, activation rate) and each keep verdict.
  *
  * @param scorecard - The scorecard.

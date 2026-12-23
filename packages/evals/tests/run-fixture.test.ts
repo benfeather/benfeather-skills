@@ -61,6 +61,7 @@ describe('runFixture', () => {
       commit: request?.fixture.commit,
       condition: 'greeting-style',
       skills: ['shell-style'],
+      words: request?.condition.words,
       revisions: { 'greeting-source': 'f'.repeat(40) },
       harness: 'fake',
       tier: 'standard',

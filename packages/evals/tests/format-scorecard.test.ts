@@ -14,6 +14,7 @@ function summary(condition: string, medianScore: number | null): ConditionSummar
   return {
     condition,
     runs: 3,
+    words: medianScore === null ? null : 1234,
     scores: medianScore === null ? [] : [medianScore],
     medianScore,
     spread: medianScore === null ? null : 0,
@@ -60,6 +61,11 @@ describe('formatScorecard', () => {
     for (const { condition } of SCORECARD.cohorts[0]!.conditions) {
       expect(text).toMatch(new RegExp(`^\\| ${condition} \\|`, 'mu'))
     }
+  })
+
+  it('gives each condition its word count, and a dash without one', () => {
+    expect(text).toMatch(/^\| mine \| 3 \| 1234 \|/mu)
+    expect(text).toMatch(/^\| theirs \| 3 \| – \|/mu)
   })
 
   it('states each verdict', () => {

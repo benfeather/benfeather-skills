@@ -37,6 +37,11 @@ export interface RunChecks {
 export interface ConditionSummary {
   readonly condition: string
   readonly runs: number
+  /**
+   * The words of its skill text, or null when its runs don't share one count: one was recorded
+   * without it, or the text changed between them.
+   */
+  readonly words: number | null
   /** Each scored run's grader score: its share of pairwise wins, ties counting half. */
   readonly scores: readonly number[]
   /** The median score, or null when no run has a readable verdict. */
@@ -149,6 +154,17 @@ function share<T>(items: readonly T[], test: (item: T) => boolean): number | nul
   return items.length === 0 ? null : items.filter((item) => test(item)).length / items.length
 }
 
+/**
+ * The value every item holds.
+ *
+ * @param values - The items' values.
+ * @returns The value, or null when they differ or lack one.
+ */
+function shared(values: readonly (number | undefined)[]): number | null {
+  const [first] = values
+  return first !== undefined && values.every((value) => value === first) ? first : null
+}
+
 /** What a verdict scores for change A; change B scores one less this. */
 const A_POINTS: Readonly<Record<Exclude<Better, null>, number>> = { A: 1, B: 0, tie: 0.5 }
 
@@ -195,6 +211,7 @@ export function summarise(
     return {
       condition,
       runs: group.length,
+      words: shared(records.map(({ words }) => words)),
       scores,
       medianScore: scores.length === 0 ? null : median(scores),
       spread: scores.length === 0 ? null : Math.max(...scores) - Math.min(...scores),

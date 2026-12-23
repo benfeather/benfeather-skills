@@ -28,6 +28,7 @@ function summary(
   return {
     condition,
     runs: 3,
+    words: 0,
     scores: [],
     medianScore,
     spread: 0,
