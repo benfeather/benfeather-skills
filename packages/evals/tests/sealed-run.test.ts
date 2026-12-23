@@ -98,12 +98,14 @@ describe.skipIf(process.platform !== 'linux')('a sealed run', () => {
       await Promise.all([mkdir(join(sibling, 'repo')), writeFile(temp, 'x')])
       const entries = await readdir(homedir(), { withFileTypes: true })
       const file = entries.find((entry) => entry.isFile())
+      // A temp folder inside the home (CI's) leaves the home showing the way down to the run's own
+      // folders and no more: its files, the checkout and the sibling run stay hidden either way
       const hidden = {
         fixture: join(TASKS, 'synthetic-greet'),
         rubric: join(TASKS, 'synthetic-greet', 'rubric.md'),
         sibling,
         checkout: join(FIXTURES, '../../..'),
-        home: homedir(),
+        ...(!tmpdir().startsWith(`${homedir()}/`) && { home: homedir() }),
         ...(file && { homeFile: join(homedir(), file.name) }),
         temp,
       }
