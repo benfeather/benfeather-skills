@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import type { Activation } from '../src/activation-log.ts'
 import type { Fixture } from '../src/load-fixture.ts'
 import { registrationOf } from '../src/registration.ts'
 import { type RunRecord, writeRun } from '../src/run-record.ts'
@@ -14,6 +15,8 @@ export interface FakeRun {
   readonly skills?: readonly string[]
   readonly words?: number
   readonly turns?: number
+  /** Its activation log; by default it opened each of its skills. */
+  readonly activation?: readonly Activation[]
 }
 
 /**
@@ -58,11 +61,11 @@ export async function writeFakeRuns(
         tokens: { input: 10, output: 5, cacheRead: 100, cacheWrite: 0 },
         registration: registrationOf(fixture),
       }
-      const activation = skills.map((skill) => ({ skill, file: 'SKILL.md', tool: 'sh' }))
+      const opened = skills.map((skill) => ({ skill, file: 'SKILL.md', tool: 'sh' }))
       const name = `${startedAt.replaceAll(':', '-')}-${harness}-${condition}`
       await writeRun(join(runsDir, fixture.name, name), {
         record,
-        activation,
+        activation: run.activation ?? opened,
         transcript: '',
         stderr: '',
         diff,
