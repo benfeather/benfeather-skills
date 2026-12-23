@@ -1,3 +1,4 @@
+// fallow-ignore-file unused-file -- hashes_once.py and notices_changes.py start it
 // What `godot-cli engine run` does about the import cache before it starts Godot, in a process of
 // its own, as each run is. Prints `current` when Godot could start at once and `stale` when the run
 // went on to import first, which fails here as there is no job to import in.

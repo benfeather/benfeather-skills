@@ -1,3 +1,4 @@
+// fallow-ignore-file unused-file -- watch_looks_less.py and watch_still_guards.py start it
 // Runs the worktree's memory watchdog over a made-up /proc and prints what it did there as JSON
 // (Report). The run it watches is a leader and one child, among strangers. After `seconds`, with
 // `late` given, the leader starts a process past the run's memory limit.
@@ -69,6 +70,14 @@ function addProcess(pid: number, parent: number, heldGb: number): void {
 }
 
 /**
+ * Counts one read of a file of the made-up /proc.
+ * @param file - Its path in there.
+ */
+function countRead(file: string): void {
+  reads.set(file, (reads.get(file) ?? 0) + 1)
+}
+
+/**
  * The same functions, each reading the made-up /proc for the real one and counting what it read.
  * @param functions - A file system module.
  * @returns Its stand-in.
@@ -80,7 +89,7 @@ function redirected(functions: Readonly<Record<string, unknown>>): Record<string
       const inner = /^\/proc(?:\/(\d+.*))?$/u.exec(String(path))
       if (!inner) return Reflect.apply(value, functions, [path, ...rest]) as unknown
       const file = inner[1] ?? ''
-      reads.set(file, (reads.get(file) ?? 0) + 1)
+      countRead(file)
       return Reflect.apply(value, functions, [join(folder, file), ...rest]) as unknown
     }
     return [name, Object.assign(redirect, value)] as const
