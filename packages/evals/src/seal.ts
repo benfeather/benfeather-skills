@@ -3,7 +3,7 @@ import { realpath } from 'node:fs/promises'
 import type { Exec } from './exec.ts'
 
 /** The Nix store. It can hold copies of repos and skills, so a sealed command sees only the parts it needs. */
-const STORE = '/nix/store'
+export const STORE = '/nix/store'
 
 /** Folders holding the system's own programs and libraries. */
 const SYSTEM_DIRS = ['/usr', '/bin', '/sbin', '/lib', '/lib64']
@@ -38,7 +38,7 @@ const SYSTEM_FILES = [
 ]
 
 /** Variables naming a file of TLS roots. */
-const CERT_VARS = ['SSL_CERT_FILE', 'NIX_SSL_CERT_FILE']
+export const CERT_VARS = ['SSL_CERT_FILE', 'NIX_SSL_CERT_FILE']
 
 /** What a seal is built for. */
 export interface SealRequest {
@@ -61,7 +61,7 @@ export type Sealing = { readonly exec: Exec } | { readonly refusal: string }
 export type Seal = (request: SealRequest) => Promise<Sealing>
 
 /** A path a command uses, and the file it leads to. */
-interface Shown {
+export interface Followed {
   readonly path: string
   readonly real: string
 }
@@ -73,7 +73,7 @@ interface Shown {
  * @param folder - The folder.
  * @returns Whether it does.
  */
-function isWithin(path: string, folder: string): boolean {
+export function isWithin(path: string, folder: string): boolean {
   return path === folder || path.startsWith(`${folder}/`)
 }
 
@@ -83,7 +83,7 @@ function isWithin(path: string, folder: string): boolean {
  * @param paths - The paths, or undefined for an unset one.
  * @returns Each path once, with its file.
  */
-async function follow(paths: readonly (string | undefined)[]): Promise<Shown[]> {
+export async function follow(paths: readonly (string | undefined)[]): Promise<Followed[]> {
   const present = [...new Set(paths)].filter((path) => path !== undefined)
   const found = await Promise.all(
     present.map(async (path) => {
@@ -101,7 +101,7 @@ async function follow(paths: readonly (string | undefined)[]): Promise<Shown[]> 
  * @param exec - Runs `nix-store`.
  * @returns The folders, or why they can't be listed.
  */
-async function storeClosure(
+export async function storeClosure(
   files: readonly string[],
   exec: Exec,
 ): Promise<readonly string[] | { readonly refusal: string }> {
@@ -124,7 +124,7 @@ async function storeClosure(
  * @param env - The environment.
  * @returns Its `PATH`, empty when unset.
  */
-function pathOf(env: SealRequest['env']): string {
+export function pathOf(env: SealRequest['env']): string {
   return env['PATH'] ?? ''
 }
 
@@ -173,6 +173,44 @@ async function viewFor(
   return { flags, path: path.join(':') }
 }
 
+/** A machine's own way to seal, once it knows what to show. */
+interface Wrapping {
+  /** Makes a command into one that runs sealed, in a folder. */
+  readonly wrap: (command: readonly string[], cwd: string) => readonly string[]
+  /** Variables that differ inside the seal. */
+  readonly seen: Readonly<Record<string, string>>
+  /** The folder a command runs in when it names none. */
+  readonly cwd: string
+  /** The program that seals, for a refusal. */
+  readonly name: string
+  /** The file of the program the seal is for. */
+  readonly file: string
+  readonly request: SealRequest
+}
+
+/**
+ * Runs commands through a machine's way to seal, after trying it on git and a shell: no agent can
+ * work without them, so a `PATH` that loses them is found before one starts.
+ *
+ * @param wrapping - The way to seal, and what it is for.
+ * @returns How to run commands sealed, or why the trial failed.
+ */
+export async function sealedExec(wrapping: Wrapping): Promise<Sealing> {
+  const { wrap, seen, name, file, request } = wrapping
+  const sealed: Exec = (command, options = {}) => {
+    // The program is run by its file, since its folder on PATH may be hidden
+    const inside = command.map((part, at) => (at === 0 && part === request.program ? file : part))
+    const { cwd = wrapping.cwd, env = request.env } = options
+    return request.exec(wrap(inside, cwd), { ...options, cwd, env: { ...env, ...seen } })
+  }
+  // The request's HOME may be the machine's own, and git stops at a config it's refused
+  const home = { ...request.env, HOME: wrapping.cwd }
+  const trial = await sealed(['sh', '-c', 'git --version'], { env: home })
+  return trial.exitCode === 0
+    ? { exec: sealed }
+    : { refusal: `${name} can’t run git here, so run in \`nix develop\`: ${trial.stderr.trim()}` }
+}
+
 /**
  * Seals commands with bubblewrap, in a mount and process namespace that starts empty. They see the
  * folders, a `/tmp` of their own, the system's programs, and from the Nix store only what the
@@ -184,8 +222,10 @@ async function viewFor(
  */
 export function bubblewrapSeal(platform: NodeJS.Platform): Seal {
   return async (request) => {
-    if (platform !== 'linux') return { refusal: `only Linux can seal an agent, not ${platform}` }
-    const { folders, tmpDir, env, program, exec } = request
+    if (platform !== 'linux') {
+      return { refusal: `only Linux and macOS can seal an agent, not ${platform}` }
+    }
+    const { folders, tmpDir, env, program } = request
     const which = (name: string): string | null => Bun.which(name, { PATH: pathOf(env) })
     const [bwrap, found] = [which('bwrap'), which(program)]
     if (bwrap === null || found === null || which('nix-store') === null) {
@@ -214,20 +254,13 @@ export function bubblewrapSeal(platform: NodeJS.Platform): Seal {
       '--remount-ro',
       '/',
     ]
-    const seen = { PATH: view.path, TMPDIR: '/tmp', ...(shell && { SHELL: shell.real }) }
-    const sealed: Exec = (command, options = {}) => {
-      // The program is run by its file, since its folder on PATH may be hidden
-      const inside = command.map((part, at) => (at === 0 && part === program ? file : part))
-      const { cwd = folders[0], env: given = env } = options
-      return exec([bwrap, ...flags, '--chdir', cwd, '--', ...inside], {
-        ...options,
-        env: { ...given, ...seen },
-      })
-    }
-    // No agent can work without git and a shell, so a PATH that loses them is found before one starts
-    const trial = await sealed(['sh', '-c', 'git --version'])
-    return trial.exitCode === 0
-      ? { exec: sealed }
-      : { refusal: `bwrap can’t run git here, so run in \`nix develop\`: ${trial.stderr.trim()}` }
+    return sealedExec({
+      wrap: (command, cwd) => [bwrap, ...flags, '--chdir', cwd, '--', ...command],
+      seen: { PATH: view.path, TMPDIR: '/tmp', ...(shell && { SHELL: shell.real }) },
+      cwd: folders[0],
+      name: 'bwrap',
+      file,
+      request,
+    })
   }
 }

@@ -23,20 +23,25 @@
           # godot-cli's GDScript. The rest are what the tests run, so none skips for want of a
           # program: ffmpeg and ImageMagick encode and draw, fontconfig finds a sheet's font, git-lfs
           # fills a worktree, Python unzips the editor add-on and runs blendkit's tests, and Node runs
-          # the MCP server
+          # the MCP server. A sealed eval run's agent sees no program from outside this shell, so curl,
+          # jq, ripgrep and which are here for it
           everywhere = with pkgs; [
             basedpyright
             bun
+            curl
             ffmpeg
             fontconfig
             gdtoolkit_4
             git
             git-lfs
             imagemagick
+            jq
             nodejs
             (python3.withPackages (ps: [ ps.numpy ]))
+            ripgrep
             ruff
             uv
+            which
           ];
           # Godot runs the engine tests. On macOS it is the official build, as nixpkgs' crashes drawing
           # with Metal: its shader compiler calls MoltenVK's copy of SPIRV-Cross, of another version
@@ -62,21 +67,20 @@
             else
               pkgs.godot_4_7;
           # For running blender-cli by hand: the gate's tests use a stand-in Blender, and only CI's
-          # selftests job fetches one on Linux
-          macOnly = [ pkgs.blender ];
+          # selftests job fetches one on Linux. macOS's own ps is setuid, which its sandbox refuses to
+          # run, so a sealed eval run's agent gets this one
+          macOnly = [
+            pkgs.blender
+            pkgs.unixtools.ps
+          ];
           # unshare and ip give each engine test a network of its own, Xvfb a display to record and
-          # sway a Wayland one. bubblewrap seals an eval run's agent, which sees no program from
-          # outside this shell, so curl, jq, ps, ripgrep and which are here for it
+          # sway a Wayland one. bubblewrap seals an eval run's agent, and procps gives it ps
           linuxOnly = with pkgs; [
             bubblewrap
-            curl
             iproute2
-            jq
             procps
-            ripgrep
             sway-unwrapped
             util-linux
-            which
             xvfb
           ];
         in

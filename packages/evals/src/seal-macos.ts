@@ -1,0 +1,191 @@
+import { realpath } from 'node:fs/promises'
+import { dirname } from 'node:path'
+
+import {
+  CERT_VARS,
+  type Followed,
+  follow,
+  isWithin,
+  pathOf,
+  type Seal,
+  sealedExec,
+  type SealRequest,
+  STORE,
+  storeClosure,
+} from './seal.ts'
+
+/** macOS's own sandbox launcher. It runs a command under a profile, in the same process. */
+const SANDBOX_EXEC = '/usr/bin/sandbox-exec'
+
+/** Folders holding the system's own programs and libraries. `/usr/local` isn't the system's. */
+const SYSTEM_DIRS = [
+  '/bin',
+  '/sbin',
+  '/usr/bin',
+  '/usr/lib',
+  '/usr/libexec',
+  '/usr/sbin',
+  '/usr/share',
+  '/System/Library',
+  '/System/Cryptexes',
+  '/System/Volumes/Preboot/Cryptexes',
+]
+
+/** What programs read of the system besides {@link SYSTEM_DIRS}: users, name lookup, TLS roots, and which shell `sh` is. */
+const SYSTEM_FILES = [
+  '/etc/group',
+  '/etc/hosts',
+  '/etc/passwd',
+  '/etc/protocols',
+  '/etc/resolv.conf',
+  '/etc/services',
+  '/etc/ssl/cert.pem',
+  '/etc/ssl/certs/ca-certificates.crt',
+  '/etc/ssl/openssl.cnf',
+  '/var/select/sh',
+]
+
+/**
+ * Variables naming a temp folder. A profile can't show one folder at another's path, so `/tmp` is
+ * hidden, and Claude Code, which would keep its shells' state there, is told of the run's own.
+ */
+const TEMP_VARS = ['TMPDIR', 'TMP', 'TEMP', 'CLAUDE_CODE_TMPDIR']
+
+/** What a sealed command may do with a file it may read. */
+const READ = 'file-read* file-test-existence file-map-executable process-exec*'
+
+/**
+ * The rules that hold for every seal. Everything is refused, then macOS's own base rules allow
+ * what any program needs to start. `/System/Volumes` leads to every other volume, so it is hidden
+ * again. Processes see and signal only the sealed ones, and of the machine's services they reach
+ * name lookup and certificate checks: not Spotlight, the keychain, the clipboard or other apps.
+ */
+const BASE_RULES = `(version 1)
+(deny default)
+(import "system.sb")
+(system-network)
+(deny file-read* file-test-existence (subpath "/System/Volumes"))
+(allow process-fork)
+(allow process-info* signal (target same-sandbox))
+(allow ipc-posix-shm* ipc-posix-sem* pseudo-tty system-info system-socket)
+(allow network-outbound (remote ip) (literal "/private/var/run/mDNSResponder"))
+(allow network-bind network-inbound (local ip))
+(allow mach-lookup
+  (global-name "com.apple.SystemConfiguration.configd")
+  (global-name "com.apple.TrustEvaluationAgent"))
+(allow file-read* file-write-data file-ioctl (literal "/dev/tty") (literal "/dev/ptmx"))`
+
+/** What sealed commands see of the machine, by real path. */
+interface View {
+  /** Folders they read and run programs from. */
+  readonly dirs: readonly string[]
+  /** Files they read and run, and the links that lead to some. */
+  readonly files: readonly string[]
+  /** Folders they also write. */
+  readonly writable: readonly string[]
+}
+
+/**
+ * Writes filters that match paths.
+ *
+ * @param kind - The filter: a folder and all in it, one path, or the folders that hold it.
+ * @param paths - The paths.
+ * @returns A line for each.
+ */
+function filters(kind: 'subpath' | 'literal' | 'path-ancestors', paths: readonly string[]): string {
+  return [...new Set(paths)].map((path) => `\n  (${kind} ${JSON.stringify(path)})`).join('')
+}
+
+/**
+ * Writes the profile that shows a view and nothing else. A folder on the way to something shown
+ * can be passed through, but not listed.
+ *
+ * @param view - What to show.
+ * @returns The profile, in the sandbox's own language.
+ */
+function profileFor({ dirs, files, writable }: View): string {
+  const shown = [...dirs, ...files, ...writable]
+  return `${BASE_RULES}
+(allow ${READ}${filters('subpath', [...dirs, ...writable])}${filters('literal', files)})
+(allow file-write* file-ioctl network-bind network-inbound network-outbound${filters('subpath', writable)})
+(allow file-read-metadata file-test-existence${filters('path-ancestors', shown)})`
+}
+
+/**
+ * Where a followed path and the link it starts from lie, by real path: a profile names a link by
+ * the real path of the folder that holds it.
+ *
+ * @param followed - The path and its file.
+ * @returns The link's place, or the file itself, and the file.
+ */
+async function places({ path, real }: Followed): Promise<string[]> {
+  return [path.replace(dirname(path), await realpath(dirname(path))), real]
+}
+
+/**
+ * Finds what sealed commands need to see of the machine: the system's own files, the folders on
+ * `PATH` in the store or the system, the programs, and all those refer to in the store.
+ *
+ * @param request - The folders and environment.
+ * @param programs - More programs to show, by their files.
+ * @returns The view and the `PATH` folders among it, or why it can't be found.
+ */
+async function viewFor(
+  request: SealRequest,
+  programs: readonly string[],
+): Promise<(View & { readonly path: string }) | { readonly refusal: string }> {
+  const { folders, tmpDir, env, exec } = request
+  const [files, writable] = await Promise.all([
+    follow([...SYSTEM_FILES, ...CERT_VARS.map((name) => env[name])]),
+    Promise.all([...folders, tmpDir].map((dir) => realpath(dir))),
+  ])
+  const visible = [STORE, ...SYSTEM_DIRS, ...folders]
+  const path = pathOf(env)
+    .split(':')
+    .filter((dir) => visible.some((folder) => isWithin(dir, folder)))
+  const store = await storeClosure([...path, ...files.map(({ real }) => real), ...programs], exec)
+  if ('refusal' in store) return store
+  const linked = await Promise.all(files.map(places))
+  return {
+    dirs: [...SYSTEM_DIRS, ...store],
+    files: [...linked.flat(), ...programs],
+    writable,
+    path: path.join(':'),
+  }
+}
+
+/**
+ * Seals commands with macOS's sandbox, under a profile that refuses what it doesn't name. They see
+ * the folders, a temp folder of their own that `TMPDIR` names, the system's programs, and from the
+ * Nix store only what the programs on `PATH` need. A `PATH` entry that leads elsewhere, such as a
+ * profile in a home, is dropped. The network is the machine's. A sealed command can't put another
+ * under a sandbox of its own: macOS refuses to nest them.
+ *
+ * @param request - The folders, environment and program.
+ * @returns How to run commands sealed, or why this machine can't.
+ */
+export const sandboxExecSeal: Seal = async (request) => {
+  const { folders, tmpDir, env, program } = request
+  const which = (name: string): string | null => Bun.which(name, { PATH: pathOf(env) })
+  const found = which(program)
+  if (found === null || which('nix-store') === null) {
+    return { refusal: `a seal needs nix-store and ${program} on PATH: run in \`nix develop\`` }
+  }
+  const file = await realpath(found)
+  const [shell] = await follow([env['SHELL']])
+  const view = await viewFor(request, shell === undefined ? [file] : [file, shell.real])
+  if ('refusal' in view) return view
+  const [temp, profile] = [await realpath(tmpDir), profileFor(view)]
+  return sealedExec({
+    wrap: (command) => [SANDBOX_EXEC, '-p', profile, ...command],
+    seen: {
+      PATH: view.path,
+      ...Object.fromEntries(TEMP_VARS.map((name) => [name, temp])),
+      ...(shell && { SHELL: shell.real }),
+    },
+    cwd: folders[0],
+    name: 'sandbox-exec',
+    file,
+    request,
+  })
+}
