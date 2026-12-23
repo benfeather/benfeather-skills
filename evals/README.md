@@ -29,17 +29,18 @@ After editing `repo/`, run `build-repo.sh` and put the id it prints in `fixture.
 `scripts/cohort.py` runs a fixture's cohort and grades it, the same way on every machine:
 
 ```sh
-evals/scripts/cohort.py evals/fixtures/false-premise --runs <runs>
+nix develop --command evals/scripts/cohort.py evals/fixtures/false-premise --runs <runs>
 ```
 
 `cohorts.json` says what each fixture's cohort holds: `none`; `current`, our skills at its `current` commit; and a condition per rewrite, at the commit its branch stood at. A rewrite whose `commit` is null waits for one. `instruct` is a line of user-level instruction every skill condition gets and `none` doesn't. `start` can only be invoked by a user (`disable-model-invocation`), and the Skill tool refuses it, so its line names the file to read. The fixture is a folder, in this repo or another, listed under its folder's name.
 
 - **Runs**: Claude, deep tier, medium effort; `--count` of each condition (6), a round of every condition at a time, `--at-once` together (2; 1 on a machine with little memory). The token comes from the environment, or from an `.env` at the root of the checkout.
+- **Linux only**: runs are made only where the agent can be sealed off from the machine's files (`packages/evals/README.md`, Seal). Elsewhere the driver starts none and says why; `--grade` works on any machine.
 - **Resuming**: rerun the same command. It makes only the runs and judgements that aren't recorded. After a failure it starts nothing more, since a usage limit would fail every run after it. A failed run stays recorded and is graded, so delete its folder first if the cause wasn't the agent's.
 - **Grading**: `current` against `none` by the keep rule, and each rewrite against `current` by the tie rule, each pair once both sides have `--count` runs, so no verdict rests on a part of the cohort. Each pair has its own `scorecard-<one>-vs-<other>.md` beside the runs.
 - **Several machines**: `--runs-only` on a machine that makes runs, each with its share as `--count`; then copy the run folders into one `<runs>/<fixture>/` and run `--grade` there, so one machine replays every check. Each needs the rewrites' commits: fetch their branches.
 - **One cohort a folder**: a run made from another commit, without the line, or by another agent stops the driver, which names it. Move it out: when a rewrite's commit changes, its old runs go.
-- **Blinding defects**: `scripts/blinding_audit.py` searches each diff for skill names and each tool call for paths outside the run's sandbox. The summary lists each hit by run; judge each one, since an ordinary phrase can match.
+- **Blinding defects**: `scripts/blinding_audit.py` reports each run whose agent wasn't sealed, and searches each diff for skill names and each tool call for paths outside the run's sandbox. A sealed run can name any path, so its call is a hit only when it got one back. The summary lists each hit by run; judge each one, since an ordinary phrase can match.
 
 The summary ends with what is left. The exit code is 0 when nothing is, 1 when something is, and 2 when the folder or `cohorts.json` is wrong.
 
