@@ -4,4 +4,6 @@ export const EVALS_VARS = {
   worktree: 'EVALS_WORKTREE',
   /** The fixture folder, to checks only, so the agent can't find the checks and rubric. */
   fixture: 'EVALS_FIXTURE',
+  /** The folder of the run being checked, to checks only: it is written once the agent is done. */
+  run: 'EVALS_RUN',
 } as const
