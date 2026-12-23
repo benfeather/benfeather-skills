@@ -16,18 +16,21 @@ const TIERS: readonly Tier[] = ['fast', 'standard', 'deep']
 const EFFORTS: readonly Effort[] = ['low', 'medium', 'high']
 
 const USAGE = `Usage: skill-evals run --fixture <dir> --condition <${BUILT_CONDITIONS.join('|')}|dir>
-                       --harness <${[...HARNESSES.keys()].join('|')}> --runs <dir> [--skills <dir>]
-                       [--plant <skill-dir>]... [--tier <${TIERS.join('|')}>] [--effort <${EFFORTS.join('|')}>]
+                       --harness <${[...HARNESSES.keys()].join('|')}> --runs <dir>
+                       [--skills <dir>] [--commit <rev>] [--as <name>] [--plant <skill-dir>]...
+                       [--tier <${TIERS.join('|')}>] [--effort <${EFFORTS.join('|')}>]
 
 Runs the fixture's prompt once, headlessly, in a clone of its repo at the pinned
 commit, with a HOME holding only the condition's skills and instructions. Writes
 a run folder under <runs>/<fixture>/ and prints its path. Tier defaults to
 standard, effort to medium. none and upstream are built from the pinned sources
 this package ships in conditions/; ours from --skills, a committed skills folder
-at its repo's HEAD (default: skills/ at the root of the current repo). --plant
-adds a skill folder to one; any other --condition is a condition folder. The
-harness's credential comes from the environment: CLAUDE_CODE_OAUTH_TOKEN
-(claude setup-token) or ANTHROPIC_API_KEY for claude, CODEX_API_KEY or
+at its repo's HEAD (default: skills/ at the root of the current repo), or at
+--commit. --as names that build, so one cohort can hold two: --as current
+--commit <rev>, and --as rewritten. --plant adds a skill folder to a built
+condition; any other --condition is a condition folder. The harness's
+credential comes from the environment: CLAUDE_CODE_OAUTH_TOKEN (claude
+setup-token) or ANTHROPIC_API_KEY for claude, CODEX_API_KEY or
 CODEX_ACCESS_TOKEN for codex.
 
        skill-evals scorecard --fixture <dir> --runs <dir>
@@ -71,6 +74,8 @@ const { values, positionals } = parseArgs({
     runs: { type: 'string' },
     plant: { type: 'string', multiple: true, default: [] },
     skills: { type: 'string' },
+    commit: { type: 'string' },
+    as: { type: 'string' },
     tier: { type: 'string', default: 'standard' },
     effort: { type: 'string', default: 'medium' },
     help: { type: 'boolean', default: false },
@@ -112,13 +117,9 @@ try {
     const fixture = await loadFixture(values.fixture, spawnExec)
     const tier = oneOf<Tier>('tier', values.tier, TIERS)
     const effort = oneOf<Effort>('effort', values.effort, EFFORTS)
-    const { runs, skills } = values
+    const { condition: chosen, plant, runs, skills, commit, as } = values
     const { dir, run } = await withCondition(
-      {
-        condition: values.condition,
-        plant: values.plant,
-        ...(skills === undefined ? {} : { skills }),
-      },
+      { condition: chosen, plant, skills, commit, as },
       (condition) =>
         runFixture(
           {

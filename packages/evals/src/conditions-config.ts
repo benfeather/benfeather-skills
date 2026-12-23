@@ -33,7 +33,8 @@ export interface ConditionsConfig {
   readonly ours: { readonly name: string }
 }
 
-const NAME = z.string().regex(/^[a-z0-9-]+$/u, 'lowercase letters, digits and hyphens')
+/** A source's or a named condition's name: safe in a skill prefix and a run folder's name. */
+export const NAME = z.string().regex(/^[a-z0-9-]+$/u, 'lowercase letters, digits and hyphens')
 
 const DIR = z.strictObject({ dir: z.string().min(1) })
 

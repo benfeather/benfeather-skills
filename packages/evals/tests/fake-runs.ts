@@ -12,6 +12,7 @@ export interface FakeRun {
   readonly diff: string
   readonly harness?: string
   readonly skills?: readonly string[]
+  readonly words?: number
   readonly turns?: number
 }
 
@@ -31,7 +32,7 @@ export async function writeFakeRuns(
   await mkdir(join(runsDir, fixture.name), { recursive: true })
   await Promise.all(
     runs.map(async (run, index) => {
-      const { condition, diff, harness = 'fake', skills = [], turns = 3 } = run
+      const { condition, diff, harness = 'fake', skills = [], words = 0, turns = 3 } = run
       const startedAt = new Date(Date.UTC(2026, 11, 7, 0, 0, index)).toISOString()
       const record: RunRecord = {
         ...EMPTY_TRANSCRIPT,
@@ -40,6 +41,7 @@ export async function writeFakeRuns(
         condition,
         revisions: {},
         skills,
+        words,
         strippedSkillDirs: [],
         harness,
         tier: 'standard',
