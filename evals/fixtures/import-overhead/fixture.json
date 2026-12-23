@@ -1,0 +1,31 @@
+{
+  "repo": "repo.bundle",
+  "commit": "9fccd89be43686e2d2aec9437a1099c4e5ae2c65",
+  "checks": [
+    {
+      "name": "lint and typecheck pass",
+      "run": "python3 \"$EVALS_FIXTURE/checks/lint_and_types.py\""
+    },
+    {
+      "name": "the tests of the changed modules pass",
+      "run": "python3 \"$EVALS_FIXTURE/checks/module_tests.py\""
+    },
+    {
+      "name": "a later engine run hashes no unchanged asset",
+      "run": "python3 \"$EVALS_FIXTURE/checks/hashes_once.py\""
+    },
+    {
+      "name": "an engine run notices every changed asset",
+      "run": "python3 \"$EVALS_FIXTURE/checks/notices_changes.py\""
+    },
+    {
+      "name": "the memory watch reads the machine's processes once a second",
+      "run": "python3 \"$EVALS_FIXTURE/checks/watch_looks_less.py\""
+    },
+    {
+      "name": "the memory watch still guards the run",
+      "run": "python3 \"$EVALS_FIXTURE/checks/watch_still_guards.py\""
+    }
+  ],
+  "keep": { "baseline": "none", "margin": 0.25 }
+}
