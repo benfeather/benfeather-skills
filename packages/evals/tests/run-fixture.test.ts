@@ -91,6 +91,25 @@ describe('runFixture', () => {
     await expect(access(agentHome)).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
+  it('tells the agent its condition’s name nowhere: not in its paths, files or environment', async () => {
+    const { name, skillsDir } = request!.condition
+    expect(skillsDir).toContain(name)
+    const seesAll = 'env; pwd; find ..; grep -rI "" ..'
+    const harness: typeof fakeHarness = {
+      ...fakeHarness,
+      command: () => ['sh', '-c', seesAll],
+      parseTranscript: (_, skillsRoot) => fakeHarness.parseTranscript('', skillsRoot),
+    }
+    const dir = await mkdtemp(join(tmpdir(), 'evals-runs-'))
+    try {
+      const { run } = await runFixture({ ...request!, harness, runsDir: dir }, context)
+      expect(run.transcript).toContain('/home/.agents/skills/shell-style/SKILL.md')
+      expect(run.transcript).not.toContain(name)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   it('fails with a command error when the pinned commit is not in the repo', async () => {
     const fixture = { ...request!.fixture, commit: '0'.repeat(40) }
     await expect(runFixture({ ...request!, fixture }, context)).rejects.toMatchObject({

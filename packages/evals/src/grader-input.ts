@@ -37,7 +37,7 @@ const RUN_WORK_PLACEHOLDER = '<workdir>'
  * case-insensitively.
  *
  * @param diff - The run's diff.
- * @param labels - Condition names, skill names, harness and model names, and run folder names.
+ * @param labels - Skill, harness, model and run folder names.
  * @returns The diff with each removed or replaced by a placeholder.
  */
 function blind(diff: string, labels: readonly string[]): string {

@@ -1,11 +1,9 @@
 import type { Unreadable } from './judge.ts'
-import type { KeepRule } from './keep-rule.ts'
+import { alphaOf, type KeepRule } from './keep-rule.ts'
 import {
   type Cohort,
   type ConditionSummary,
   type KeepVerdict,
-  MAX_SPREAD,
-  RUNS_PAST_MAX_SPREAD,
   type Scorecard,
   type Skipped,
   type TieVerdict,
@@ -34,6 +32,19 @@ function score(value: number | null): string {
   return value === null ? NONE : value.toFixed(2)
 }
 
+/** The smallest p-value shown as a number; a smaller one reads as under it, never as zero. */
+const SMALLEST_P = 0.001
+
+/**
+ * Formats a p-value to three places.
+ *
+ * @param value - A p-value.
+ * @returns The text, such as `p 0.015`.
+ */
+function pValue(value: number): string {
+  return value < SMALLEST_P ? `p < ${SMALLEST_P}` : `p ${value.toFixed(3)}`
+}
+
 /**
  * Formats one condition's row.
  *
@@ -46,7 +57,7 @@ function row(summary: ConditionSummary): string {
     summary.condition,
     String(summary.runs),
     summary.words === null ? NONE : String(summary.words),
-    score(summary.medianScore),
+    score(summary.meanScore),
     score(summary.spread),
     percent(summary.checkPassRate),
     String(summary.medianTurns),
@@ -66,7 +77,7 @@ function verdictLine(verdict: KeepVerdict): string {
   if (verdict.keep === null) {
     return `- ${verdict.condition}: **no verdict**: ${verdict.withheld}`
   }
-  return `- ${verdict.condition}: **${verdict.keep ? 'keep' : 'cut'}** (margin ${score(verdict.margin)} over ${verdict.baseline})`
+  return `- ${verdict.condition}: **${verdict.keep ? 'keep' : 'cut'}** (margin ${score(verdict.margin)} over ${verdict.baseline}, ${pValue(verdict.p)})`
 }
 
 /**
@@ -79,18 +90,7 @@ function tieLine(verdict: TieVerdict): string {
   const head = `- ${verdict.pair.join(' against ')}:`
   return verdict.winner === null
     ? `${head} **no winner**: ${verdict.withheld}`
-    : `${head} **${verdict.winner}** wins on ${verdict.by} (margin ${score(verdict.margin)})`
-}
-
-/**
- * Asks for more runs of a condition whose spread is too wide.
- *
- * @param summary - The condition's summary.
- * @returns A Markdown list item.
- */
-function moreRunsLine(summary: ConditionSummary): string {
-  const { condition, spread, runs } = summary
-  return `- ${condition}: **needs ${RUNS_PAST_MAX_SPREAD} runs**, has ${runs}: its spread, ${score(spread)}, passes ${MAX_SPREAD}`
+    : `${head} **${verdict.winner}** wins on ${verdict.by} (margin ${score(verdict.margin)}, ${pValue(verdict.p)})`
 }
 
 /**
@@ -101,10 +101,11 @@ function moreRunsLine(summary: ConditionSummary): string {
  */
 function ruleText(rule: KeepRule): string {
   const { baseline, margin, tie } = rule
-  const keep = `Keep: checks no worse than ${baseline}, median score ${margin} above it.`
+  const ahead = `at least ${margin} ahead in mean score between the two, with p at most ${alphaOf(rule)}`
+  const keep = `Keep: checks no worse than ${baseline}, and ${ahead}. p: the share of ways to relabel the two conditions' runs that put one as far ahead.`
   return tie === undefined
     ? keep
-    : `${keep} ${tie.join(' against ')}: the better check rate wins, then a median score ${margin} above the other's, then fewer words.`
+    : `${keep} ${tie.join(' against ')}: the better check rate wins, then the one ahead by the same rule, then fewer words.`
 }
 
 /**
@@ -126,9 +127,6 @@ function section(cohort: Cohort): string {
     '',
     ...cohort.verdicts.map(verdictLine),
     ...(cohort.tie === null ? [] : [tieLine(cohort.tie)]),
-    ...cohort.conditions
-      .filter(({ needsMoreRuns }) => needsMoreRuns)
-      .map((each) => moreRunsLine(each)),
     `- ${cohort.judgements.length} pairwise judgements: ${count('failed')} failed (the grader gave no verdict), ${count('malformed')} malformed, ${count('skipped')} skipped`,
     ...(cohort.stopped === null
       ? []
@@ -139,9 +137,9 @@ function section(cohort: Cohort): string {
 }
 
 /**
- * Formats a scorecard for a reader: per cohort, a table of conditions (word count, median score with its
- * spread, check pass rate, median turns and tokens, activation rate), each keep verdict, the tie
- * pair's, and each condition that needs more runs.
+ * Formats a scorecard for a reader: per cohort, a table of conditions (word count, mean score
+ * with its spread, check pass rate, median turns and tokens, activation rate), each keep verdict
+ * and the tie pair's, with the margin and p-value it rests on.
  *
  * @param scorecard - The scorecard.
  * @returns Markdown.
