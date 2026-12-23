@@ -15,8 +15,11 @@ export const runFolderVariable = 'GODOT_CLI_TESTS_FOLDER'
 /** Names the test file a process was started by. */
 export const testFileVariable = 'GODOT_CLI_TESTS_FILE'
 
-/** How long a process already told to stop has to be gone. */
-const goneWithinMs = 2000
+/** How long a process on its way out has: a lease's keeper ends within 5 s of what it watches. */
+const goneWithinMs = 7000
+
+/** How much of a command line the failure shows. */
+const shownCharacters = 200
 
 /** A process of a run, still alive. */
 export interface Leftover {
@@ -64,8 +67,9 @@ export function processesOf(folder: string): Leftover[] {
   const started = environments()
   return (processTable() ?? []).flatMap(({ pid, command, parent }) => {
     const environment = started.get(pid) ?? ''
-    const line = command.join(' ')
-    if (!`${line} ${environment}`.includes(folder)) return []
+    const whole = command.join(' ')
+    if (!`${whole} ${environment}`.includes(folder)) return []
+    const line = whole.replaceAll(/\s+/gu, ' ').slice(0, shownCharacters)
     const file = new RegExp(`${testFileVariable}=(\\S+)`, 'u').exec(environment)?.[1]
     try {
       return [{ pid, parent: parent(), line: file === undefined ? line : `${line} (${file})` }]

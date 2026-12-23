@@ -304,17 +304,19 @@ function stopNaming(dir: string): void {
 }
 
 /**
- * Kills the shell that keeps a started process's grants held (engine-runtime's keep-held), which
- * would look for that process once more, up to 5 s on, before it ends.
- * @param pid - The started process.
+ * Kills each shell that keeps a started editor's grants held (engine-runtime's keep-held) in this
+ * test's own pools (support/pools.ts): left alone, it ends up to 5 s after its editor.
  */
-function stopKeeper(pid: number): void {
-  for (const { pid: keeper, command } of processTable() ?? [])
-    if (command[command.indexOf('keep-held') + 1] === String(pid)) kill(-keeper)
+function stopKeepers(): void {
+  const pools = ownEnv()['ENGINE_RUNTIME_STATE_DIR']
+  if (pools === undefined || pools === '') return
+  for (const { pid, command } of processTable() ?? [])
+    if (command.includes('keep-held') && command.some((word) => word.startsWith(pools))) kill(-pid)
 }
 
 /**
- * Kills every editor on the checkout and the toolkit's own editor launcher and display there.
+ * Kills every editor on the checkout and the toolkit's own editor launcher and display there, with
+ * what keeps their grants.
  * @param root - The root folder.
  */
 export function stopEditors(root: string): void {
@@ -326,9 +328,9 @@ export function stopEditors(root: string): void {
       .looseObject({ pid: z.number(), command: z.array(z.string()) })
       .parse(JSON.parse(readFileSync(record, 'utf8')))
     kill(-pid)
-    stopKeeper(pid)
     releaseXvfb({ pid, command })
   }
+  stopKeepers()
 }
 
 /**
