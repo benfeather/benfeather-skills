@@ -8,7 +8,7 @@ A lookup changes nothing and keeps no state, so only [Blockers](#blockers) and [
 
 T3 Code starts a worker in its own worktree, on a branch it named. Keep that name: T3 goes on reporting it after a rename.
 
-- **Start**: load the skills the brief names and read its rules. When the brief's base isn't your HEAD's commit, `git reset --hard <base>` before any change. Run the install it names. Your first checkpoint names your worktree's path and branch.
+- **Start**: when the brief's base isn't your HEAD's commit, `git reset --hard <base>` before any change. Run the install it names. Your first checkpoint names your worktree's path and branch.
 - **Resume**: a predecessor's worktree in the brief means an earlier agent held this task. A harness can mark an agent failed while it still writes, so run the **liveness check** first:
 
   ```sh

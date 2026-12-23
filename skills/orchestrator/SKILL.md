@@ -16,7 +16,7 @@ A project's own orchestration doc (its AGENTS.md points to it) wins where it dif
 
 ## The record
 
-The record is the run's single source of truth: [references/record.md](references/record.md) says where it lives and what it holds. Write each launch, report, decision, landing, question and environment issue as it happens. After a compaction, a usage-limit reset or a restart, re-read it and `git worktree list` before acting, and trust it over your memory.
+The record is the run's single source of truth: [references/record.md](references/record.md) says where it lives and what it holds. Write each launch, report, decision, landing, question and environment issue as it happens. After a compaction, a usage-limit reset or a restart, re-read it and `git worktree list` before acting, and trust it over your memory. A task it shows running whose delegate is gone is a [crash](#reports).
 
 ## Plan
 
@@ -35,7 +35,7 @@ A task launches when its blockers have landed, the worker cap has a slot, its ex
 Fetch and put your checkout at the base's tip, since T3 Code branches the worker's worktree from your checkout's commit: `git merge --ff-only <remote>/<base>` on the base, or `git checkout --detach <remote>/<base>` in a checkout of your own. Write the brief by [references/brief.md](references/brief.md), start the delegate, record it with the task id and thread its launch returned (its worktree and branch come with its first checkpoint), and tell the user.
 
 - **Target**: a worker runs on the deep tier, a repo lookup on the fast tier, outside research on the standard tier, each at effort `high`. The user's global instructions map a tier to a model (a project's `docs/agents/` may override). Near your provider's usage limit, use the other provider's model of the same tier.
-- **Checkout**: a worker gets `isolation: "worktree"`; a lookup or a reviewer shares yours.
+- **Checkout**: a worker gets `isolation: "worktree"`; a lookup or a reviewer shares yours. A task in another repo runs in a [worktree you make](references/brief.md#another-repo).
 - **Another machine** (`target.environmentId` with that machine's `projectId`): the worker gets its own worktree there, which you cannot read, so its brief has it push its branch. The launch returns no `next`; its completion still wakes you, and its thread is read with `t3_thread_read` and that `environmentId`. Each machine has its own worker cap.
 - **Waiting**: start delegates async, and `mode: "wait"` only one whose result your next step needs. Each completion wakes this thread, so with nothing else to do, end your turn; a poll or a sleep loop only spends context.
 - **Fresh, or the same thread**: a retry, a fix round, a review or a re-check is a new delegate, briefed with the original brief, each later directive, and the prior report and branch: an agent that stalled or failed and is told to "continue" builds on the context that went wrong. A worker's question is the exception, answered in its thread (`t3_thread_send`). A second opinion is the same brief on the other provider at the same tier.

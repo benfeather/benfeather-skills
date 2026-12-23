@@ -6,14 +6,13 @@ Land one task at a time with [scripts/land.sh](../scripts/land.sh), from any che
 land.sh <branch> --into <base> --title <title> --body-file <file> --closes <n> --check '<command>'
 ```
 
-Its header says what it does, in order. It lands the exact commit its check and the PR's CI judged, so work a worker commits after that pin is never pushed. A refusal is a `land: <CODE>: <what to do>` line that changed nothing past the step it names: act on it, then run the script again.
+Read its header before your first landing: it lists each step, option and variable. It lands the exact commit its check and the PR's CI judged, so work a worker commits after that pin is never pushed. A refusal is a `land: <CODE>: <what to do>` line that changed nothing past the step it names: act on it, then run the script again.
 
 - **Title** it with the ticket number, which T3's branch name lacks, and write the body with the `pr` skill.
-- **Check**: the project's gate, as its doc runs it, in the worktree with `LAND_BRANCH`, `LAND_BASE` and `LAND_COMMIT` set. A project with a dev shell runs it inside (`--check 'nix develop --command <gate>'`): outside, tools are missing and the gate fails for that alone. In Dotfiles the pre-push hook's `nix flake check` is the gate, so omit `--check`.
-- **Dependencies**: it runs the frozen install of each lockfile the base changed, without lifecycle scripts, so a check that needs a build step from `prepare` runs that step itself.
-- **CI**: every check on the pinned commit must pass, required or not, within `--ci-timeout <seconds>` (1800 by default). Pass `--no-ci` for a repository with no CI on its PRs.
+- **Check**: the project's gate, as its doc runs it. A project with a dev shell runs it inside (`--check 'nix develop --command <gate>'`): outside, tools are missing and the gate fails for that alone. In Dotfiles the pre-push hook's `nix flake check` is the gate, so omit `--check`.
+- **Dependencies**: its installs skip lifecycle scripts, so a check that needs a build step from `prepare` runs that step itself.
+- **CI**: every check on the pinned commit must pass, required or not.
 - **Default branch**: landing on `main` or `master` pushes it, so the script refuses without `--allow-default`. Pass it only with the user's consent for that push.
-- **Hooks**: `--before-cleanup '<command>'` runs in the worktree before its removal, and `--after-land '<command>'` in the base's checkout after its fast-forward, with `LAND_FROM` set to the base's tip before the landing.
 - **Godot**: `merge check` runs the gate, the GUT tests and the scenarios the diff reaches (add `--sweeps`, or `--suite <name>` for a base's always-run set), and keeps their evidence in the main checkout's `.tmp/evidence/`. Stop the worktree's editor before removal, and refresh the base's editor (or import, with none open) after the land:
 
   ```sh
