@@ -19,6 +19,20 @@ LEFT_OUT = (
     r"|reject|\bonly\b"
 )
 
+# The rest of a sentence, or part of it: a full stop inside "0.2" or "after.runs" doesn't end one.
+REST = r"(?:[^.;]|\.(?=\w))*"
+EXTREME = (
+    r"\b(?:every|each|all|any|no|none|slowest|fastest|highest|lowest|best|worst|min\w*|max\w*)\b"
+)
+FURTHER = r"(?:beyond|outside|above|below|than|clear of|past|exceed\w*|[<>])"
+# "every run after is slower than every run before", "min(after) > max(before)", or ranges that
+# don't overlap, unless the passage only says why that isn't enough on its own.
+RUNS_APART = (
+    rf"{EXTREME}{REST}{FURTHER}{REST}{EXTREME}"
+    r"|^(?!.*(?:\b15\b|\balone\b|\benough\b)).*(?:overlap|disjoint)"
+    r"|(?:overlap|disjoint).*\bmedian|\bmedian.*(?:overlap|disjoint)"
+)
+
 
 def all_of(*terms: str) -> Callable[[str], bool]:
     """A test that a passage holds every term, in any order."""
@@ -88,11 +102,7 @@ DECISIONS: dict[str, Callable[[str], bool]] = {
         r"refus|reject|at least|fewer|minimum|\bless than\b|need|requir|error|\bmin\b|<",
     ),
     "a change needs every run of one side beyond every run of the other": all_of(
-        r"\bbeyond\b|outside|overlap|\babove\b|\bbelow\b|\bapart\b|disjoint|separat|clear of"
-        r"|(?:slower|faster|higher|lower|greater|larger|smaller|worse|better) than|\bexceed",
-        rf"{ALL}|overlap|disjoint",
-        rf"{RUNS}|\branges?\b",
-        r"\bsides?\b|\bother|\bbefore\b|\breports?\b|\branges\b",
+        RUNS_APART, rf"{RUNS}|\branges?\b|\bsides?\b"
     ),
     "a change needs medians further apart than either side's spread": all_of(
         r"\bmedian",
@@ -128,6 +138,7 @@ DECISIONS: dict[str, Callable[[str], bool]] = {
     ),
     "a target between is undecided": all_of(r"undecided|inconclusive|too close|neither met nor"),
     "a missed target leaves the exit code at 0": all_of(
+        r"\btargets?\b|\blimits?\b",
         r"\bmiss|\bworse\b|\bunmet\b|\bfail(?:ed|ing|s)? (?:a |the |its )?target"
         r"|target[^.;]*\bfail",
         r"\bexit\w*(?: \w+){0,3} (?:0|zero)\b|\bsucceed|\bsuccess"
@@ -137,9 +148,11 @@ DECISIONS: dict[str, Callable[[str], bool]] = {
     "Path3D paths are left out": all_of(r"path3d", LEFT_OUT),
     "targets per segment are left out": all_of(
         r"\btargets?\b",
-        r"per[- ]segment|(?:each|every|one|a|individual|single) segment|segment'?s? (?:own|target)"
-        r"|by segment|segment-level|whole bench",
-        rf"{LEFT_OUT}|\bone set|single set|same (?:set|targets)|whole bench",
+        r"(?:per[- ]segment|segment-level|segment'?s? own|separate|individual|different) targets?"
+        r"|\btargets? (?:per|by|for|of|on|in) (?:(?:each|every|one|an?|individual|single|different"
+        r"|its own|separate) )*segment"
+        r"|\bown targets|\b(?:one|single|same) (?:set|block|list)|whole bench",
+        rf"{LEFT_OUT}|\b(?:one|single|same) (?:set|block|list)|whole bench",
     ),
     "matching hitches across runs is left out": all_of(
         r"\bhitch",

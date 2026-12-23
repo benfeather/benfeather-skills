@@ -36,7 +36,9 @@ STATED = {
         "`runs < 4` in either report is an `INVALID_ARGUMENT`.",
     ],
     "a change needs every run of one side beyond every run of the other": [
-        "The slowest run after is faster than the fastest run before, whole sets apart.",
+        "The slowest run after is faster than the fastest run before.",
+        "`min(after.runs) > max(before.runs)`, or the reverse.",
+        "The two ranges don't overlap and the medians are apart; the first alone isn't enough.",
         "- Changed when:\n  - no run of one side overlaps the other's\n  - and the medians differ",
     ],
     "a change needs medians further apart than either side's spread": [
@@ -99,6 +101,8 @@ NOT_STATED = {
     ],
     "a change needs every run of one side beyond every run of the other": [
         "A metric changed when its median moves by more than 5%.",
+        "The medians are further apart than the runs of either side, past each side's own range.",
+        "Ranges that don't overlap aren't enough: 6 of 15 unchanged pairs passed.",
     ],
     "a change needs medians further apart than either side's spread": [
         "A metric changed when the runs' ranges don't overlap.",
@@ -110,6 +114,7 @@ NOT_STATED = {
     "a missed target leaves the exit code at 0": [
         "The command exits non-zero when a target is missed.",
         "A missed target fails the command, so an agent can't ignore it.",
+        "A compare that says worse exits 0.",
     ],
     "Path3D paths are left out": [
         "A camera path is keyframes or the path of a `Path3D` node.",
@@ -117,6 +122,7 @@ NOT_STATED = {
     ],
     "targets per segment are left out": [
         "Each segment can set its own targets.",
+        "## Measured per segment\n\n- A GPU target is not measured on macOS.",
     ],
     "matching hitches across runs is left out": [
         "List each hitch with its time in the segment.",
