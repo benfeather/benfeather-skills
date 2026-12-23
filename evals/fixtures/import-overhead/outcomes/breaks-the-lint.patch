@@ -1,0 +1,196 @@
+diff --git a/packages/engine-runtime/src/memory-watch.ts b/packages/engine-runtime/src/memory-watch.ts
+index b433709..4b32d09 100644
+--- a/packages/engine-runtime/src/memory-watch.ts
++++ b/packages/engine-runtime/src/memory-watch.ts
+@@ -115,19 +115,39 @@ function runMembers<T extends ProcessEntry>(entries: readonly T[], leader: numbe
+ }
+ 
+ /**
+- * The processes of the run whose leader is `leader`: its process group and every descendant, as a
++ * Every how many measures a run's processes are looked for on Linux. That reads every process on the
++ * machine, which at each measure took a third of a core for each run.
++ */
++const membersEvery: any = 4
++
++/**
++ * Measures the run whose leader is `leader`: its process group and every descendant, as a
+  * scenario's copies lead groups of their own, each with its resident memory: on Linux from the
+- * process folder `proc` (/proc), elsewhere from ps.
++ * process folder `proc` (/proc), where a process the run starts counts from the next of every
++ * fourth measure; elsewhere from ps.
++ * @param leader - The run's leader.
++ * @param proc - The proc filesystem.
++ * @returns What takes one measure: the run's processes and their memory.
++ */
++export function runMeasurer(leader: number, proc = '/proc'): () => ProcessMemory[] {
++  if (process.platform !== 'linux') return () => runMembers(psProcesses(), leader)
++  let members: readonly ProcessEntry[] = []
++  let measures = 0
++  return () => {
++    if (measures % membersEvery === 0) members = runMembers(linuxProcesses(proc), leader)
++    measures += 1
++    return members.flatMap((entry) => linuxMemory(entry, proc) ?? [])
++  }
++}
++
++/**
++ * One measure of the run whose leader is `leader` (runMeasurer).
+  * @param leader - The run's leader.
+  * @param proc - The proc filesystem.
+  * @returns The run's processes and their memory.
+  */
+-export function runMemory(leader: number, proc = '/proc'): ProcessMemory[] {
+-  if (process.platform === 'linux')
+-    return runMembers(linuxProcesses(proc), leader).flatMap(
+-      (entry) => linuxMemory(entry, proc) ?? [],
+-    )
+-  return runMembers(psProcesses(), leader)
++export function runMemory(leader: number, proc?: string): ProcessMemory[] {
++  return runMeasurer(leader, proc)()
+ }
+ 
+ /**
+@@ -252,7 +272,7 @@ export interface MemoryWatch {
+ /** The most one process of a run held resident at one measure, and its command line. */
+ export type ProcessPeak = Readonly<{ command: readonly string[]; peakBytes: number }>
+ 
+-/** How often the watchdog measures a run: a scan of /proc takes about a millisecond. */
++/** How often the watchdog measures a run. */
+ const memoryPollMs = 250
+ /** Every how many measures it looks for GPU devices, which reads every process's open files. */
+ const gpuEvery = 4
+@@ -273,8 +293,9 @@ function killBiggest(error: Readonly<ToolError>): void {
+ }
+ 
+ /**
+- * Measures the run led by `leader` every 250 ms and, the first time it holds more than `limit`, or
+- * more than its claim while the machine is under the limit's floor (memoryVerdict), kills its
++ * Measures the run led by `leader` every 250 ms (a process it starts counts within a second) and,
++ * the first time it holds more than `limit`, or more than its claim while the machine is under the
++ * limit's floor (memoryVerdict), kills its
+  * biggest process at once, as each moment it grows on costs the machine, and gives the run's
+  * processes to `exceeded` to stop the rest. It reads the machine's available memory from
+  * `options.available` (availableBytes unless given); with `options.lookForGpu`, it also notes
+@@ -298,8 +319,9 @@ export function watchMemory(
+   const peaks = new Map<number, ProcessPeak>()
+   let gpu = false
+   let ticks = 0
++  const measure = runMeasurer(leader)
+   const timer = setInterval(() => {
+-    const processes = runMemory(leader)
++    const processes = measure()
+     peak = Math.max(
+       peak,
+       processes.reduce((total, entry) => total + entry.rssBytes, 0),
+diff --git a/packages/engine-runtime/tests/memory-watch.test.ts b/packages/engine-runtime/tests/memory-watch.test.ts
+index de64202..ca1261d 100644
+--- a/packages/engine-runtime/tests/memory-watch.test.ts
++++ b/packages/engine-runtime/tests/memory-watch.test.ts
+@@ -4,7 +4,7 @@ import { join } from 'node:path'
+ import { expect, it, vi } from 'vitest'
+ 
+ import { gib, memoryVerdict, type ProcessMemory } from '../src/index.ts'
+-import { runMemory, watchMemory } from '../src/memory-watch.ts'
++import { runMeasurer, runMemory, watchMemory } from '../src/memory-watch.ts'
+ import { checkout } from './fixtures.ts'
+ import { onPlatform } from './platform.ts'
+ 
+@@ -53,6 +53,22 @@ it("measures a run's group and descendants on Linux from its process folder", as
+   ])
+ })
+ 
++it('counts a process the run starts on Linux from the next look, at every fourth measure', async () => {
++  const { ws, close } = checkout()
++  const proc = procFolder(ws.root)
++  const counts = await onPlatform('linux', () => {
++    const measure = runMeasurer(100, proc)
++    const before = measure().length
++    mkdirSync(join(proc, '104'))
++    writeFileSync(join(proc, '104', 'stat'), '104 (godot) S 100 100 100 0')
++    writeFileSync(join(proc, '104', 'status'), 'VmRSS:\t1 kB\n')
++    writeFileSync(join(proc, '104', 'cmdline'), 'godot\0')
++    return [before, ...Array.from({ length: 4 }, () => measure().length)]
++  })
++  close()
++  expect(counts).toEqual([2, 2, 2, 2, 3])
++})
++
+ it('measures a run from ps elsewhere', async () => {
+   const members = await onPlatform('darwin', () => runMemory(process.pid))
+   expect(members.map((entry) => entry.pid)).toContain(process.pid)
+diff --git a/packages/godot-cli/src/import/state.ts b/packages/godot-cli/src/import/state.ts
+index 9254e28..9a9701c 100644
+--- a/packages/godot-cli/src/import/state.ts
++++ b/packages/godot-cli/src/import/state.ts
+@@ -5,6 +5,7 @@ import {
+   readFileSync,
+   rmSync,
+   statSync,
++  utimesSync,
+   writeFileSync,
+ } from 'node:fs'
+ import { join } from 'node:path'
+@@ -125,8 +126,29 @@ function isStale(scan: Scan, source: string, importText: string): boolean {
+   )
+     return true
+   if (timeShowsImported(scan, source, imported)) return false
++  const checked = new Date(Date.now() - fileClockMs)
+   const cached = /^source_md5="([0-9a-f]+)"/mu.exec(readFileSync(entry, 'utf8'))?.[1]
+-  return cached !== md5(readFileSync(join(scan.root, source)))
++  if (cached !== md5(readFileSync(join(scan.root, source)))) return true
++  if (scan.vouched === undefined && scan.ownTimes) recordChecked(entry, checked)
++  return false
++}
++
++/** How far a file's time may trail the clock: Linux dates a write by its last tick, up to 10 ms old. */
++const fileClockMs = 20
++
++/**
++ * Dates a cache entry by the moment its source's bytes were found to be those imported. A new
++ * worktree's files are all younger than the cache it was given, so without this every engine run
++ * there hashes every asset again. A source written since `checked` is younger still.
++ * @param entry - The entry's .md5 file.
++ * @param checked - A moment before the source was read, by the clock that dates files.
++ */
++function recordChecked(entry: string, checked: Readonly<Date>): void {
++  try {
++    utimesSync(entry, checked, checked)
++  } catch {
++    /* The next check hashes the source again. */
++  }
+ }
+ 
+ /**
+diff --git a/packages/godot-cli/tests/import/stale-edges.test.ts b/packages/godot-cli/tests/import/stale-edges.test.ts
+index f45d77d..daea982 100644
+--- a/packages/godot-cli/tests/import/stale-edges.test.ts
++++ b/packages/godot-cli/tests/import/stale-edges.test.ts
+@@ -1,9 +1,10 @@
+ // What the import cache's staleness and readiness read where the cache is partial or missing.
+-import { rmSync } from 'node:fs'
++import { rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+ import { join } from 'node:path'
+ 
+ import { expect, it } from 'vitest'
+ 
++import { cacheEntry } from '../../src/import/import-output.ts'
+ import { importReadiness, staleImports } from '../../src/import/state.ts'
+ import { ageSources, importedAssets, importFile } from '../support/import-fixture.ts'
+ import { useFixtures } from '../support/fixtures.ts'
+@@ -27,3 +28,16 @@ it('a checkout with no import cache is told to run setup', () => {
+     next: 'Run godot-cli setup: the checkout has no import cache.',
+   })
+ })
++
++it('an asset younger than its import is hashed once, then stands until it is written again', () => {
++  const f = setup(importedAssets([asset]))
++  const entry = join(f.ws.root, cacheEntry(asset.source))
++  const source = join(f.ws.root, asset.source)
++  // As in a new worktree: the cache is older than the files git wrote beside it.
++  utimesSync(entry, 1, 1)
++  utimesSync(source, 2, 2)
++  expect(staleImports(f.ws)).toEqual([])
++  expect(statSync(entry).mtimeMs).toBeGreaterThan(statSync(source).mtimeMs)
++  writeFileSync(source, 'another model')
++  expect(staleImports(f.ws)).toEqual([asset.source])
++})

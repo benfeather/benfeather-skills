@@ -1,0 +1,14 @@
+{
+  "landed-fix.patch": [],
+  "remembers-in-memory.patch": ["a later engine run hashes no unchanged asset"],
+  "vouches-before-comparing.patch": [
+    "the tests of the changed modules pass",
+    "an engine run notices every changed asset"
+  ],
+  "hashing-only.patch": ["the memory watch reads the machine's processes once a second"],
+  "measures-once-a-second.patch": [
+    "the tests of the changed modules pass",
+    "the memory watch still guards the run"
+  ],
+  "breaks-the-lint.patch": ["lint and typecheck pass"]
+}
