@@ -23,7 +23,7 @@ Read its header before your first landing: it lists each step, option and variab
 ## When a landing fails
 
 - **The gate fails in tests the diff doesn't reach**: read `uptime`. Above the project's load ceiling (without one, the core count), timing tests fail on any commit, and the failure says nothing about the task. Wait for the one-minute load to fall under it, land again, and start every later landing of the run behind the same wait.
-- **After a gate run**, the worker's or the landing's: it can leave processes behind (an engine, a stand-in, a server), and a removed worktree's keep running. Stop the ones whose command line names that worktree, and the processes those started, by pid.
+- **After a gate run**, the worker's or the landing's: it can leave processes behind (an engine, a stand-in, a server), and a removed worktree's keep running. Stop the ones whose command line names that worktree, each with its parent or children from the same run, by pid.
 - **NO_WORKTREE**: T3 removed the branch's worktree before the landing. Check it out in a scratch one (`git worktree add <path> <branch>`), then land again.
 - **CI fails on a commit the local gate passed**: something differs between the machines. Fix it in the task's worktree, then land again.
 - **LOCAL_SYNC_FAILED**: it landed on the remote, so don't rerun: fix the base's checkout by hand, then remove the kept worktree.

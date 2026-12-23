@@ -38,7 +38,7 @@ Commits stay on your local branch for the orchestrator to push, unless the brief
 - Other agents share the machine. Run one full suite at a time, and start it when the load is under the project's ceiling (`uptime`; without one, the core count): above it, timing tests fail that your change never touched.
 - A failure outside your change may be the base's: run the check on the base to tell, and report one the base already has in one line, unfixed.
 - A check that fails the same way twice is a blocker, not a third attempt.
-- A test run can leave processes behind (an engine, a stand-in, a server). After your last run, stop the ones whose command line names your worktree, and the processes those started, by pid; another agent's are not yours to stop.
+- A test run can leave processes behind (an engine, a stand-in, a server). After your last run, stop the ones whose command line names your worktree, each with its parent or children from the same run, by pid; another agent's are not yours to stop.
 - A tool on PATH is the installed build, not your checkout's: exercise a tool you changed from its source.
 - To reproduce a failure that needs a slow machine, slow only your own run: `systemd-run --user --scope -p CPUQuota=200% -p MemoryMax=6G -- <check>`, lowering the quota until it fails.
 
