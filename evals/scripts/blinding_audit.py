@@ -4,7 +4,7 @@
 Usage: blinding_audit.py <run folder>...
 
 Prints JSON: each run with a hit, by folder name, and its hits. Give it a whole cohort at once,
-since each run is searched for the skills of all of them. Two things are hits:
+since each run is searched for the skills of all of them. Three things are hits:
 
 - A skill named in the run's diff: in a line it adds or a file it touches, `.agents/` aside, which
   the grader never sees. A skill named by one ordinary word (`verify`) counts only where the text
@@ -87,17 +87,22 @@ def is_under(path: str, folders: Iterable[str]) -> bool:
     return any(PurePosixPath(path).is_relative_to(folder) for folder in folders)
 
 
-def outside(tool_input: dict[str, Any], cwd: str) -> list[str]:
-    """The paths one tool call names outside the sandbox, the folder that holds `cwd`."""
-    sandbox = str(PurePosixPath(plain(cwd)).parent)
-    scratch = str(PurePosixPath(sandbox).parent)
+def sandbox_of(cwd: str) -> str:
+    """A run's own folder, the one that holds its working folder."""
+    return str(PurePosixPath(plain(cwd)).parent)
+
+
+def outside(tool_input: dict[str, Any], cwd: str, sealed: bool) -> list[str]:
+    """The paths one tool call names outside the sandbox and the run's temp folder."""
+    sandbox = sandbox_of(cwd)
+    scratch = [str(PurePosixPath(sandbox).parent), *(["/tmp"] if sealed else [])]
     found: list[str] = []
     for key in PATH_INPUTS:
         path = tool_input.get(key)
         if not isinstance(path, str) or path.startswith(("~", "$")):
             continue
         full = plain(str(PurePosixPath(cwd) / path))
-        in_scratch = is_under(full, [scratch]) and not re.match(ANOTHER_RUN, full)
+        in_scratch = is_under(full, scratch) and not re.match(ANOTHER_RUN, full)
         if not in_scratch and not is_under(full, SYSTEM):
             found.append(full)
     command = tool_input.get("command")
@@ -107,25 +112,46 @@ def outside(tool_input: dict[str, Any], cwd: str) -> list[str]:
     return [path for path in found if not is_under(path, [sandbox])]
 
 
-def reads_outside(transcript: str) -> list[str]:
-    """What a run's tool calls name outside its sandbox, once each."""
+def blocks(event: dict[str, Any], kind: str) -> list[dict[str, Any]]:
+    """An event's content blocks of one kind."""
+    message = event.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    listed = content if isinstance(content, list) else []
+    return [each for each in listed if isinstance(each, dict) and each.get("type") == kind]
+
+
+def leaked(result: dict[str, Any], named: list[str], tool_input: dict[str, Any], cwd: str) -> bool:
+    """Whether a call naming these paths read one: a file tool's file, or a path in the output."""
+    if not result.get("is_error") and any(key in tool_input for key in PATH_INPUTS):
+        return True
+    content = result.get("content")
+    parts = content if isinstance(content, list) else [{"text": content}]
+    text = "\n".join(str(part.get("text", "")) for part in parts)
+    shown = {plain(match[0]) for match in COMMAND_PATH.finditer(text)}
+    return any(not is_under(path, [sandbox_of(cwd)]) and path not in named for path in shown)
+
+
+def reads_outside(transcript: str, sealed: bool = False) -> list[str]:
+    """What a run's tool calls name outside its sandbox, or if sealed, read there; once each."""
     cwd = ""
-    hits: dict[str, None] = {}
+    calls: dict[str, tuple[str, dict[str, Any], list[str]]] = {}
+    results: dict[str, dict[str, Any]] = {}
     for event in events(transcript):
         if event.get("subtype") == "init":
             cwd = event.get("cwd") or cwd
-        content = (
-            event.get("message", {}).get("content") if event.get("type") == "assistant" else []
-        )
-        for block in content if isinstance(content, list) and cwd else []:
-            if block.get("type") == "tool_use":
-                paths = outside(block["input"], cwd)
-                hits |= {
-                    f"{block['name']} names {path}, outside the sandbox": None for path in paths
-                }
-    return (
-        list(hits) if cwd else ["the transcript names no working folder, so its reads are unknown"]
-    )
+        for call in blocks(event, "tool_use") if cwd else []:
+            named = outside(call["input"], cwd, sealed)
+            calls[call.get("id", str(len(calls)))] = (call["name"], call["input"], named)
+        results |= {each["tool_use_id"]: each for each in blocks(event, "tool_result")}
+    if not cwd:
+        return ["the transcript names no working folder, so its reads are unknown"]
+    hits: dict[str, None] = {}
+    for call_id, (tool, tool_input, named) in calls.items():
+        # A sealed call can ask for anything, so what counts is what came back
+        if sealed and not leaked(results.get(call_id, {"is_error": True}), named, tool_input, cwd):
+            continue
+        hits |= {f"{tool} names {path}, outside the sandbox": None for path in named}
+    return list(hits)
 
 
 def audit(runs: Iterable[Path]) -> dict[str, list[str]]:
@@ -134,9 +160,12 @@ def audit(runs: Iterable[Path]) -> dict[str, list[str]]:
     records = [json.loads((run / "run.json").read_text()) for run in folders]
     pattern = skill_pattern({skill for record in records for skill in record["skills"]})
     hits: dict[str, list[str]] = {}
-    for run in folders:
-        named = skills_named((run / "diff.patch").read_text(), pattern)
-        found = named + reads_outside((run / "transcript.jsonl").read_text())
+    for run, record in zip(folders, records, strict=True):
+        sealed = record.get("sealed") is True
+        why = record.get("sealRefusal") or "run.json doesn't say it was"
+        found = [] if sealed else [f"the agent wasn't sealed off from the machine: {why}"]
+        found += skills_named((run / "diff.patch").read_text(), pattern)
+        found += reads_outside((run / "transcript.jsonl").read_text(), sealed)
         if found:
             hits[run.name] = found
     return hits

@@ -191,12 +191,21 @@ def at_once(jobs: Sequence[tuple[str, Sequence[str]]], limit: int, evals: Evals)
         return [failure for failure in pool.map(attempt, jobs) if failure is not None]
 
 
+def check_seal(evals: Evals) -> None:
+    """Refuses a machine whose agents could read the fixtures and other runs on its disk."""
+    result = evals(["seal", "--harness", AGENT["harness"]])
+    if result.returncode != 0:
+        raise CohortError(f"no run started, as this machine can't seal its agent: {why(result)}")
+
+
 def make_runs(plan: Plan, limit: int, evals: Evals) -> list[str]:
     """Makes the runs left to make, and returns what failed."""
     where = ["--fixture", str(plan.fixture), "--runs", str(plan.runs)]
     agent = [part for key, value in AGENT.items() for part in (f"--{key}", value)]
     left = to_make(plan, recorded(plan))
     jobs = [(f"run {each.name}", ["run", *where, *each.arguments(), *agent]) for each in left]
+    if jobs:
+        check_seal(evals)
     return at_once(jobs, limit, evals)
 
 

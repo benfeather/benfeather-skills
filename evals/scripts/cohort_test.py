@@ -31,12 +31,16 @@ class FakeEvals:
     def __init__(self) -> None:
         self.calls: list[dict[str, str]] = []
         self.failing: str | None = None
+        self.unsealable: str | None = None
         self.most_at_once = 0
         self.under_way = 0
         self.started = 0
         self.lock = threading.Lock()
 
     def __call__(self, arguments: Sequence[str]) -> "subprocess.CompletedProcess[str]":
+        if arguments[0] == "seal":
+            refusal = self.unsealable
+            return subprocess.CompletedProcess(arguments, int(refusal is not None), refusal, "")
         flags = dict(zip(arguments[1::2], arguments[2::2], strict=True))
         with self.lock:
             self.calls.append(flags)
@@ -66,6 +70,7 @@ class FakeEvals:
             "exitCode": int(fails),
             "completed": not fails,
             "durationMs": 3000,
+            "sealed": True,
         }
         folder.mkdir(parents=True)
         (folder / "run.json").write_text(json.dumps(record))
@@ -188,6 +193,18 @@ class CohortDriver(unittest.TestCase):
         code, output = self.drive("--count", "1", "--at-once", "1")
         self.assertEqual(code, 1)
         self.assertIn("  grade current against none", output)
+
+    def test_starts_no_run_on_a_machine_that_cannot_seal(self) -> None:
+        self.evals.unsealable = "only Linux can seal an agent, not darwin"
+        code, output = self.drive("--count", "1")
+        self.assertEqual((code, self.evals.calls), (2, []))
+        self.assertIn("only Linux can seal", output)
+
+    def test_grades_on_a_machine_that_cannot_seal(self) -> None:
+        self.drive("--count", "1", "--runs-only")
+        self.evals.unsealable = "only Linux can seal an agent, not darwin"
+        code, output = self.drive("--count", "1", "--grade")
+        self.assertEqual(code, 0, output)
 
     def test_refuses_runs_that_are_not_this_cohorts(self) -> None:
         for changes in (

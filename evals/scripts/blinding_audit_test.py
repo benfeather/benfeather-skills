@@ -59,6 +59,18 @@ class SkillsNamed(unittest.TestCase):
         self.assertEqual(skills_named(diff("a skill, to-spec"), skill_pattern([])), [])
 
 
+def answered(command: str, result: str) -> str:
+    """A transcript of one shell command and what it printed."""
+    call = {"type": "tool_use", "id": "c1", "name": "Bash", "input": {"command": command}}
+    answer = {"type": "tool_result", "tool_use_id": "c1", "content": result}
+    events = [
+        {"type": "system", "subtype": "init", "cwd": SANDBOX},
+        {"type": "assistant", "message": {"content": [call]}},
+        {"type": "user", "message": {"content": [answer]}},
+    ]
+    return "\n".join(map(json.dumps, events))
+
+
 class ReadsOutside(unittest.TestCase):
     """Paths outside the sandbox in a run's tool calls."""
 
@@ -99,15 +111,56 @@ class ReadsOutside(unittest.TestCase):
         self.assertEqual(len(reads_outside("")), 1)
 
 
+class SealedReads(unittest.TestCase):
+    """What a sealed run's tool calls got back from outside the sandbox."""
+
+    def test_passes_a_search_that_found_only_the_runs_own_files(self) -> None:
+        for command, result in (
+            ("find / -name '*post*'", f"{SANDBOX}/vendor/post"),
+            ("find / -name '*post*'", ""),
+            ("ls /home/someone", "ls: cannot access '/home/someone': No such file or directory"),
+        ):
+            with self.subTest(command, result=result):
+                self.assertEqual(reads_outside(answered(command, result), sealed=True), [])
+
+    def test_finds_a_search_the_seal_did_not_hold(self) -> None:
+        for path in ("/home/someone/skills/post", "/tmp/evals-run-Zz9/repo/post"):
+            with self.subTest(path):
+                found = answered("find / -name '*post*'", f"{SANDBOX}/post\n{path}")
+                self.assertEqual(len(reads_outside(found, sealed=True)), 1)
+
+    def test_passes_a_file_in_its_own_temp_folder(self) -> None:
+        nested = "/tmp/nix-shell.x/evals-run-aB3/repo"
+        call = transcript("Read", nested, file_path="/tmp/out.txt")
+        self.assertEqual(reads_outside(call, sealed=True), [])
+
+
 class Audit(unittest.TestCase):
     """Whole run folders."""
+
+    def test_reports_a_run_whose_agent_was_not_sealed(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            records = {
+                "sealed": {"sealed": True, "sealRefusal": None},
+                "refused": {"sealed": False, "sealRefusal": "no bwrap here"},
+                "older": {},
+            }
+            for name, record in records.items():
+                folder = Path(scratch) / name
+                folder.mkdir()
+                (folder / "run.json").write_text(json.dumps({"skills": [], **record}))
+                (folder / "diff.patch").write_text(diff("x"))
+                (folder / "transcript.jsonl").write_text(transcript("Bash", command="true"))
+            hits = audit(Path(scratch) / name for name in records)
+            self.assertEqual(list(hits), ["refused", "older"])
+            self.assertIn("no bwrap here", hits["refused"][0])
 
     def test_searches_each_run_for_every_runs_skills(self) -> None:
         with tempfile.TemporaryDirectory() as scratch:
             for name, skills in (("one", []), ("two", ["ours:to-spec"])):
                 folder = Path(scratch) / name
                 folder.mkdir()
-                (folder / "run.json").write_text(json.dumps({"skills": skills}))
+                (folder / "run.json").write_text(json.dumps({"skills": skills, "sealed": True}))
                 (folder / "diff.patch").write_text(diff("to-spec") if name == "one" else diff("x"))
                 (folder / "transcript.jsonl").write_text(transcript("Bash", command="true"))
             self.assertEqual(list(audit(Path(scratch).iterdir())), ["one"])
