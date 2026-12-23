@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The evals' part of the gate: ruff's format and lint, basedpyright's types, the tests of the choice below,
-# then, for each fixture the branch can have broken (changed_fixtures.py), the tests of its check
-# scripts and its self-test. No agent runs and no credential is read. The root `eval-fixtures`
-# script runs it; EVALS_SELF_TESTS=all tests every fixture, as CI does.
+# The evals' part of the gate: ruff's format and lint, and basedpyright's types; then, for each
+# fixture the branch can have broken (changed_fixtures.py, tested here first), the tests of its
+# check scripts and its self-test. No agent runs and no credential is read. The root
+# `eval-fixtures` script runs it; EVALS_SELF_TESTS=all tests every fixture, as CI does.
 set -euo pipefail
 shopt -s nullglob
 
