@@ -10,7 +10,7 @@
     "builtins": true,
     "node": true
   },
-  "ignorePatterns": [".agents", ".library", ".tmp", "**/.tmp", "node_modules"],
+  "ignorePatterns": [".agents", ".library", ".tmp", "**/.tmp", "node_modules", "skills/*/assets"],
   "options": {
     "reportUnusedDisableDirectives": "error",
     "typeAware": true,

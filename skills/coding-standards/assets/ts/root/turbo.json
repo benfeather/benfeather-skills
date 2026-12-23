@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/turbo/schema.json",
+  "globalDependencies": ["tsconfig.base.json", "vitest.config.ts"],
+  "futureFlags": {
+    "errorsOnlyShowHash": true
+  },
+  "tasks": {
+    "//#fmt": {
+      "outputLogs": "errors-only"
+    },
+    "//#lint": {
+      "outputLogs": "errors-only"
+    },
+    "typecheck": {
+      "outputLogs": "errors-only"
+    },
+    "test": {
+      "outputs": [".tmp/coverage/**"],
+      "outputLogs": "errors-only"
+    }
+  }
+}
