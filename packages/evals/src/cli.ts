@@ -6,14 +6,22 @@ import { BUILT_CONDITIONS, withCondition } from './build-condition.ts'
 import { EvalsError } from './evals-error.ts'
 import { spawnExec } from './exec.ts'
 import { gradeFixture } from './grade-fixture.ts'
-import type { Effort, Tier } from './harness.ts'
-import { GRADER_TIMEOUT_MS, graderFor, HARNESSES } from './harnesses/all.ts'
+import type { Effort, Harness, Tier } from './harness.ts'
+import { GRADER_TIMEOUT_MS, graderFor, HARNESSES, namedGrader } from './harnesses/all.ts'
 import { loadFixture } from './load-fixture.ts'
 import { runFixture } from './run-fixture.ts'
 
 const TIERS: readonly Tier[] = ['fast', 'standard', 'deep']
 
 const EFFORTS: readonly Effort[] = ['low', 'medium', 'high']
+
+/** Who grades each harness's runs by default, a line each. */
+const GRADER_LINES = [...HARNESSES.keys()]
+  .map(
+    (name) =>
+      `${name} runs are graded by ${graderFor(name).name} on ${graderFor(name).models.standard}`,
+  )
+  .join(',\n')
 
 const USAGE = `Usage: skill-evals run --fixture <dir> --condition <${BUILT_CONDITIONS.join('|')}|dir>
                        --harness <${[...HARNESSES.keys()].join('|')}> --runs <dir>
@@ -33,13 +41,16 @@ credential comes from the environment: CLAUDE_CODE_OAUTH_TOKEN (claude
 setup-token) or ANTHROPIC_API_KEY for claude, CODEX_API_KEY or
 CODEX_ACCESS_TOKEN for codex.
 
-       skill-evals scorecard --fixture <dir> --runs <dir>
+       skill-evals scorecard --fixture <dir> --runs <dir> [--grader <harness>:<model>]
 
 Grades every run of the fixture under <runs>/<fixture>/: replays the fixture's
-checks on each run's diff, has the other provider's standard-tier model judge
-each cross-condition pair of runs blind, in both orders, and writes
-scorecard.json and scorecard.md there. Prints the scorecard. Refuses runs made
-under another rubric, keep rule, checks or check scripts. Needs the grader's credential.
+checks on each run's diff, has a grader judge each cross-condition pair of runs
+blind, at medium effort, in both orders, and writes scorecard.json and
+scorecard.md there. Prints the scorecard. Refuses runs made under another
+rubric, keep rule, checks or check scripts. Needs the grader's credential.
+${GRADER_LINES},
+unless --grader names one for every run, such as codex:gpt-6.3-astra. Verdicts
+are kept per grader, so changing it asks for them all again.
 A grader that fails 3 judgements in a row, as on a usage limit, is stopped and its
 remaining judgements skipped; the other grader's cohorts are still graded, and the
 command exits 1. Rerun it later to ask only for the skipped and failed judgements.`
@@ -65,6 +76,22 @@ function oneOf<T extends string>(
 /** The command line is wrong. */
 class UsageError extends Error {}
 
+/**
+ * Chooses who grades: the grader `--grader` names, for every run, else each harness's default.
+ *
+ * @param name - The flag's value.
+ * @returns Picks a harness's grader.
+ */
+function chosenGrader(name: string | undefined): (harness: string) => Harness {
+  if (name === undefined) return graderFor
+  const grader = namedGrader(name)
+  if (grader === undefined) {
+    const harnesses = [...HARNESSES.keys()].join('|')
+    throw new UsageError(`--grader must be <${harnesses}>:<model>`)
+  }
+  return () => grader
+}
+
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
@@ -76,6 +103,7 @@ const { values, positionals } = parseArgs({
     skills: { type: 'string' },
     commit: { type: 'string' },
     as: { type: 'string' },
+    grader: { type: 'string' },
     tier: { type: 'string', default: 'standard' },
     effort: { type: 'string', default: 'medium' },
     help: { type: 'boolean', default: false },
@@ -96,7 +124,7 @@ try {
         exec: spawnExec,
         now: () => new Date(),
         parentEnv: process.env,
-        graderFor,
+        graderFor: chosenGrader(values.grader),
         graderTimeoutMs: GRADER_TIMEOUT_MS,
       },
     )

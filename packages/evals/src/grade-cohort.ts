@@ -14,7 +14,7 @@ import { type Cohort, keepVerdicts, summarise, tieVerdict } from './scorecard.ts
  * grades each harness's runs.
  */
 export interface GradingContext extends JudgeContext {
-  /** The grader for a harness's runs: a model from the other provider. */
+  /** The grader for a harness's runs: its harness, whose standard tier is the model it judges on. */
   readonly graderFor: (harness: string) => Harness
 }
 
