@@ -61,7 +61,7 @@ export type Sealing = { readonly exec: Exec } | { readonly refusal: string }
 export type Seal = (request: SealRequest) => Promise<Sealing>
 
 /** A path a command uses, and the file it leads to. */
-export interface Followed {
+interface Followed {
   readonly path: string
   readonly real: string
 }
@@ -203,9 +203,7 @@ export async function sealedExec(wrapping: Wrapping): Promise<Sealing> {
     const { cwd = wrapping.cwd, env = request.env } = options
     return request.exec(wrap(inside, cwd), { ...options, cwd, env: { ...env, ...seen } })
   }
-  // The request's HOME may be the machine's own, and git stops at a config it's refused
-  const home = { ...request.env, HOME: wrapping.cwd }
-  const trial = await sealed(['sh', '-c', 'git --version'], { env: home })
+  const trial = await sealed(['sh', '-c', 'git --version'])
   return trial.exitCode === 0
     ? { exec: sealed }
     : { refusal: `${name} can’t run git here, so run in \`nix develop\`: ${trial.stderr.trim()}` }

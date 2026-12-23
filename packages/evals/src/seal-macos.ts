@@ -1,9 +1,8 @@
-import { realpath } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { readlink, realpath } from 'node:fs/promises'
+import { join } from 'node:path'
 
 import {
   CERT_VARS,
-  type Followed,
   follow,
   isWithin,
   pathOf,
@@ -55,15 +54,24 @@ const TEMP_VARS = ['TMPDIR', 'TMP', 'TEMP', 'CLAUDE_CODE_TMPDIR']
 const READ = 'file-read* file-test-existence file-map-executable process-exec*'
 
 /**
- * The rules that hold for every seal. Everything is refused, then macOS's own base rules allow
- * what any program needs to start. `/System/Volumes` leads to every other volume, so it is hidden
- * again. A process signals only the sealed ones, and of the machine's services it reaches name
- * lookup and certificate checks: not Spotlight, the keychain, the clipboard or other apps. No rule
- * hides the arguments and environment of the user's other processes from a program that asks the
- * kernel for them (`KERN_PROCARGS2`). macOS's `ps` is setuid, so it is refused, and the dev shell has none.
+ * Where `bun --bun` keeps the links that make `node` mean Bun: always in the machine's `/tmp`. Its
+ * scripts run on the wrong runtime without them, so they are shown, and made where missing.
+ */
+const BUN_NODE = '(regex #"^/private/tmp/bun-node-[0-9a-f-]+(/(node|bun))?$")'
+
+/**
+ * The rules that hold for every seal. Everything is refused, and a hidden file reads as missing, since
+ * programs take a refused one for a fault. Then macOS's own base rules allow what any program needs
+ * to start. `/System/Volumes` leads to every other volume, so it is hidden again.
+ *
+ * A process signals only the sealed ones, and of the machine's services it reaches name lookup and
+ * certificate checks: not Spotlight, the keychain, the clipboard or other apps. No rule hides the
+ * arguments and environment of the user's other processes from a program that asks the kernel for
+ * them (`KERN_PROCARGS2`). macOS's `ps` is setuid, so it is refused, and the dev shell has none.
  */
 const BASE_RULES = `(version 1)
 (deny default)
+(deny file-read* (with errno ENOENT))
 (import "system.sb")
 (system-network)
 (deny file-read* file-test-existence (subpath "/System/Volumes"))
@@ -71,11 +79,16 @@ const BASE_RULES = `(version 1)
 (allow process-info* signal (target same-sandbox))
 (allow ipc-posix-shm* ipc-posix-sem* pseudo-tty system-info system-socket)
 (allow network-outbound (remote ip) (literal "/private/var/run/mDNSResponder"))
+(allow file-test-existence (literal "/var/run/mDNSResponder") (literal "/private/var/run/mDNSResponder"))
 (allow network-bind network-inbound (local ip))
 (allow mach-lookup
   (global-name "com.apple.SystemConfiguration.configd")
   (global-name "com.apple.TrustEvaluationAgent"))
-(allow file-read* file-write-data file-ioctl (literal "/dev/tty") (literal "/dev/ptmx"))`
+(allow file-read* file-test-existence (literal "/dev") (subpath "/dev/fd"))
+(allow file-read* file-write-data file-ioctl (literal "/dev/tty") (literal "/dev/ptmx"))
+(allow ${READ} ${BUN_NODE})
+(allow file-write-create
+  (require-all ${BUN_NODE} (require-any (vnode-type DIRECTORY) (vnode-type SYMLINK))))`
 
 /** What sealed commands see of the machine, by real path. */
 interface View {
@@ -100,7 +113,7 @@ function filters(kind: 'subpath' | 'literal' | 'path-ancestors', paths: readonly
 
 /**
  * Writes the profile that shows a view and nothing else. A folder on the way to something shown
- * can be passed through, but not listed.
+ * can be passed through, but not listed: that is refused rather than missing, or Bun won't start.
  *
  * @param view - What to show.
  * @param view.dirs - Folders to read and run programs from.
@@ -113,20 +126,34 @@ function profileFor({ dirs, files, writable }: View): string {
   return `${BASE_RULES}
 (allow ${READ}${filters('subpath', [...dirs, ...writable])}${filters('literal', files)})
 (allow file-write* file-ioctl network-bind network-inbound network-outbound${filters('subpath', writable)})
-(allow file-read-metadata file-test-existence${filters('path-ancestors', shown)})`
+(allow file-read-metadata file-test-existence${filters('path-ancestors', shown)})
+(deny file-read-data${filters('path-ancestors', writable)})
+(allow file-read-data (literal "/"))`
 }
 
 /**
- * Where a followed path and the link it starts from lie, by real path: a profile names a link by
- * the real path of the folder that holds it.
+ * Finds every link a path leads through, since a sealed command follows only those it is shown.
  *
- * @param followed - The path and its file.
- * @param followed.path - The path.
- * @param followed.real - The file.
- * @returns The link's place, or the file itself, and the file.
+ * @param path - The path of a file that is there.
+ * @returns The path as given, which macOS asks about before following it, its links, and its file.
  */
-async function places({ path, real }: Followed): Promise<string[]> {
-  return [path.replace(dirname(path), await realpath(dirname(path))), real]
+async function trail(path: string): Promise<string[]> {
+  const passed = [path]
+  const rest = path.split('/')
+  let at = '/'
+  for (let part = rest.shift(); part !== undefined; part = rest.shift()) {
+    const next = join(at, part)
+    // Each link says where the next part is looked for, so they can't be read together
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one step decides the next
+    const target = await readlink(next).catch(() => undefined)
+    if (target === undefined) at = next
+    else {
+      passed.push(next)
+      rest.unshift(...target.split('/'))
+      if (target.startsWith('/')) at = '/'
+    }
+  }
+  return [...passed, at]
 }
 
 /**
@@ -152,7 +179,7 @@ async function viewFor(
     .filter((dir) => visible.some((folder) => isWithin(dir, folder)))
   const store = await storeClosure([...path, ...files.map(({ real }) => real), ...programs], exec)
   if ('refusal' in store) return store
-  const linked = await Promise.all(files.map((file) => places(file)))
+  const linked = await Promise.all(files.map((file) => trail(file.path)))
   return {
     dirs: [...SYSTEM_DIRS, ...store],
     files: [...linked.flat(), ...programs],

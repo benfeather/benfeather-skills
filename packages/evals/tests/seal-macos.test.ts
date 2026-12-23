@@ -79,6 +79,8 @@ describe.skipIf(process.platform !== 'darwin')('sandboxExecSeal on macOS', () =>
       byInode: `/.vol/${dev}/${ino}`,
       store: '/nix/store',
     }
+    const { stderr } = await sealed(['cat', home ?? ''])
+    expect(stderr).toContain('No such file or directory')
     const args = Object.entries(hidden).map(([name, path]) => `${name}=${path}`)
     const look = ['sh', '-c', LOOK, 'agent', ...args]
     expect((await spawnExec(look)).stdout).not.toContain('hidden')
@@ -114,6 +116,13 @@ describe.skipIf(process.platform !== 'darwin')('sandboxExecSeal on macOS', () =>
     await writeFile(join(bin, 'tool'), script, { mode: 0o755 })
     const exec = await sealFor('tool', `${bin}:${PATH}`)
     expect((await exec(['tool'])).stdout).toBe('ran\n')
+  })
+
+  it('runs a Bun script’s node as Bun, through links Bun keeps in the hidden /tmp', async () => {
+    const scripts = { runtime: 'node -p process.versions.bun' }
+    await writeFile(join(folder, 'package.json'), JSON.stringify({ scripts }))
+    const { stdout } = await sealed(['bun', '--bun', '--silent', 'run', 'runtime'])
+    expect(stdout.trim()).toBe(Bun.version)
   })
 
   it('leaves another process running, and has no ps to read its arguments with', async () => {
