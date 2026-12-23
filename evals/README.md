@@ -32,7 +32,7 @@ After editing `repo/`, run `build-repo.sh` and put the id it prints in `fixture.
 evals/scripts/cohort.py evals/fixtures/false-premise --runs <runs>
 ```
 
-`cohorts.json` says what each fixture's cohort holds: `none`; `current`, our skills at its `current` commit; and a condition per rewrite, at the commit its branch stood at. A rewrite whose `commit` is null waits for one. `instruct` is a line of user-level instruction every skill condition gets and `none` doesn't. The fixture is a folder, in this repo or another, listed under its folder's name.
+`cohorts.json` says what each fixture's cohort holds: `none`; `current`, our skills at its `current` commit; and a condition per rewrite, at the commit its branch stood at. A rewrite whose `commit` is null waits for one. `instruct` is a line of user-level instruction every skill condition gets and `none` doesn't. `start` can only be invoked by a user (`disable-model-invocation`), and the Skill tool refuses it, so its line names the file to read. The fixture is a folder, in this repo or another, listed under its folder's name.
 
 - **Runs**: Claude, deep tier, medium effort; `--count` of each condition (6), a round of every condition at a time, `--at-once` together (2; 1 on a machine with little memory). The token comes from the environment, or from an `.env` at the root of the checkout.
 - **Resuming**: rerun the same command. It makes only the runs and judgements that aren't recorded. After a failure it starts nothing more, since a usage limit would fail every run after it. A failed run stays recorded and is graded, so delete its folder first if the cause wasn't the agent's.

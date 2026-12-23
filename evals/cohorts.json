@@ -2,7 +2,7 @@
   "current": "0a70dd60e378fca1f9229e098a2e43b2dd0b6601",
   "fixtures": {
     "false-premise": {
-      "instruct": "Begin by loading the `start` skill.",
+      "instruct": "Begin by loading the `start` skill: read `~/.claude/skills/benfeather-skills:start/SKILL.md` and follow it, as if the user had typed `/start`.",
       "rewrites": {
         "start-rewrite": {
           "ticket": 252,
@@ -12,7 +12,7 @@
       }
     },
     "correction": {
-      "instruct": "Begin by loading the `start` skill.",
+      "instruct": "Begin by loading the `start` skill: read `~/.claude/skills/benfeather-skills:start/SKILL.md` and follow it, as if the user had typed `/start`.",
       "rewrites": {
         "start-rewrite": {
           "ticket": 252,

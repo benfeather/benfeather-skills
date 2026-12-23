@@ -124,7 +124,7 @@ def misfit(run: Run, plan: Plan) -> str | None:
     lines = run.record.get("instructions", "").splitlines()
     told = {each.instruct for each in plan.conditions if each.instruct in lines}
     if told != ({condition.instruct} if condition.instruct else set()):
-        return f"its instructions hold {sorted(map(str, told))}, not {condition.instruct!r}"
+        return "its instructions don't match the line cohorts.json gives its condition"
     return None
 
 
