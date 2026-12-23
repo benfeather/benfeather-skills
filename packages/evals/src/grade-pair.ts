@@ -4,7 +4,7 @@ import type { Fixture } from './load-fixture.ts'
 import type { StoredRun } from './read-runs.ts'
 
 /** Two conditions to grade alone, by name. */
-export type Pair = readonly [string, string]
+type ConditionPair = readonly [string, string]
 
 /** What a pair's grading covers: its runs, and the fixture with the rule that settles them. */
 export interface PairGrading {
@@ -20,8 +20,23 @@ export interface PairGrading {
  * @param pair - The two conditions.
  * @returns The rule for grading them.
  */
-function ruleForPair(rule: KeepRule, pair: Pair): KeepRule {
+function ruleForPair(rule: KeepRule, pair: ConditionPair): KeepRule {
   return pair.includes(rule.baseline) ? rule : { ...rule, tie: pair }
+}
+
+/**
+ * Reads a pair from the names a caller gave.
+ *
+ * @param names - The conditions' names.
+ * @returns The pair.
+ * @throws EvalsError `bad-condition` unless they are two different names.
+ */
+function pairOf(names: readonly string[]): ConditionPair {
+  const [one, other, ...rest] = names
+  if (one === undefined || other === undefined || rest.length > 0 || one === other) {
+    throw new EvalsError('bad-condition', `a pair is two different conditions, not ${names.join()}`)
+  }
+  return [one, other]
 }
 
 /**
@@ -30,15 +45,17 @@ function ruleForPair(rule: KeepRule, pair: Pair): KeepRule {
  *
  * @param fixture - The fixture as it stands.
  * @param runs - Every run of it.
- * @param pair - The two conditions.
+ * @param names - The two conditions' names.
  * @returns Their runs, and the fixture with the rule that settles them.
- * @throws EvalsError `no-runs` naming a condition that has none.
+ * @throws EvalsError `bad-condition` unless they are two different names, and `no-runs` naming a
+ *   condition that has none.
  */
 export function narrowToPair(
   fixture: Fixture,
   runs: readonly StoredRun[],
-  pair: Pair,
+  names: readonly string[],
 ): PairGrading {
+  const pair = pairOf(names)
   const missing = pair.find((name) => runs.every(({ record }) => record.condition !== name))
   if (missing !== undefined) throw new EvalsError('no-runs', `${missing} has no runs`)
   return {

@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 
 import { type CohortRuns, gradeCohort, type GradingContext } from './grade-cohort.ts'
-import { narrowToPair, type Pair } from './grade-pair.ts'
+import { narrowToPair } from './grade-pair.ts'
 import { inSequence } from './in-sequence.ts'
 import { JUDGEMENT_LOG_FILE, openJudgementLog } from './judgement-log.ts'
 import type { Fixture } from './load-fixture.ts'
@@ -68,7 +68,8 @@ function labelsOf(runs: readonly StoredRun[]): string[] {
  * @param context - Commands, clock, parent environment and graders.
  * @param pair - Two conditions to grade alone, or undefined for every condition.
  * @returns The scorecard and its Markdown report.
- * @throws EvalsError `no-runs` when the fixture or either of the pair has none, `bad-run` when a run folder is
+ * @throws EvalsError `no-runs` when the fixture or either of the pair has none, `bad-condition`
+ *   when the pair isn't two different names, `bad-run` when a run folder is
  *   malformed, and `not-registered` when a run was made under another rubric, keep rule,
  *   checks or check scripts.
  */
@@ -76,7 +77,7 @@ export async function gradeFixture(
   fixture: Fixture,
   runsDir: string,
   context: GradingContext,
-  pair?: Pair,
+  pair?: readonly string[],
 ): Promise<GradedFixture> {
   const dir = join(runsDir, fixture.name)
   const runs = await readRuns(dir)

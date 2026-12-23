@@ -2,7 +2,6 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { formatScorecard } from './format-scorecard.ts'
-import type { Pair } from './grade-pair.ts'
 import type { Scorecard } from './scorecard.ts'
 
 /**
@@ -18,7 +17,7 @@ import type { Scorecard } from './scorecard.ts'
 export async function writeScorecard(
   dir: string,
   scorecard: Scorecard,
-  pair: Pair | undefined,
+  pair: readonly string[] | undefined,
 ): Promise<string> {
   const name = pair === undefined ? 'scorecard' : `scorecard-${pair.join('-vs-')}`
   const report = formatScorecard(scorecard)
