@@ -31,6 +31,7 @@ class FakeEvals:
     def __init__(self) -> None:
         self.calls: list[dict[str, str]] = []
         self.failing: str | None = None
+        self.errors = ""
         self.unsealable: str | None = None
         self.most_at_once = 0
         self.under_way = 0
@@ -57,7 +58,8 @@ class FakeEvals:
             self.write_scorecard(folder, flags["--pair"].split(","))
         with self.lock:
             self.under_way -= 1
-        return subprocess.CompletedProcess(arguments, int(fails), f"{name} fell over\n", "")
+        printed = "" if self.errors else f"{name} fell over\n"
+        return subprocess.CompletedProcess(arguments, int(fails), printed, self.errors)
 
     def write_run(self, folder: Path, flags: dict[str, str], fails: bool) -> None:
         commit = flags.get("--commit")
@@ -187,6 +189,13 @@ class CohortDriver(unittest.TestCase):
         self.assertEqual(self.conditions(), ["none", "current"])
         self.assertRegex(output, r"002-claude-current: exit 1, incomplete after 3 s")
         self.assertIn("run current: current fell over", output)
+
+    def test_a_crash_shows_the_end_of_its_errors(self) -> None:
+        self.evals.failing = "current,none"
+        self.evals.errors = "started\n" * 1000 + 'code: "E2BIG"\nerror: "evals" exited with code 1\n'
+        _, output = self.drive("--count", "1", "--at-once", "1")
+        self.assertRegex(output, r'grade current against none: exit 1\n[^$]*    code: "E2BIG"\n')
+        self.assertLess(output.count("started"), 1000)
 
     def test_a_grader_that_stops_leaves_its_pair_to_grade(self) -> None:
         self.evals.failing = "current,none"

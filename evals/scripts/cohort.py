@@ -26,6 +26,8 @@ BASELINE = "none"
 CURRENT = "current"
 # The agent every run is made with, as `evals run` takes it and run.json records it.
 AGENT = {"harness": "claude", "tier": "deep", "effort": "medium"}
+# How much of a failed step's stderr to show: enough for a Bun crash's error, code and stack.
+ERROR_LINES = 25
 
 # Runs `evals` with these arguments, and returns how it ended.
 Evals = Callable[[Sequence[str]], "subprocess.CompletedProcess[str]"]
@@ -163,10 +165,10 @@ def to_make(plan: Plan, runs: Iterable[Run]) -> list[Condition]:
 
 
 def why(result: "subprocess.CompletedProcess[str]") -> str:
-    """What `evals` said went wrong: its own error, else the last thing it printed."""
-    refusal = re.search(r"^skill-evals could not run.*", result.stderr, re.MULTILINE)
-    printed = (result.stdout.strip() or result.stderr.strip()).splitlines()
-    return refusal[0] if refusal else printed[-1] if printed else f"exit {result.returncode}"
+    """How `evals` failed: the last line it printed, or its exit code, then its last errors."""
+    printed = result.stdout.strip().splitlines()
+    errors = result.stderr.strip().splitlines()[-ERROR_LINES:]
+    return "\n    ".join([printed[-1] if printed else f"exit {result.returncode}", *errors])
 
 
 def at_once(jobs: Sequence[tuple[str, Sequence[str]]], limit: int, evals: Evals) -> list[str]:
