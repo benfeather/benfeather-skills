@@ -104,6 +104,8 @@ red 'an unformatted line' 'Failed: +//#fmt' "$test" \
   's/^  expect(clamp(5/  expect( clamp(5/'
 red 'a lint suppression with no reason' 'eslint-comments\(require-description\)' "$source" \
   's|^  return Math|  // oxlint-disable-next-line eslint/no-console\n  return Math|'
+red 'a function past the parameter cap' 'eslint\(max-params\)' "$test" \
+  's/^it(/const sum = (a: number, b: number, c: number, d: number, e: number): number => a + b + c + d + e\n\nit(/;s/^})$/  expect(sum(1, 1, 1, 1, 1)).toBe(5)\n})/'
 red 'a coverage-ignore comment' 'eslint\(no-warning-comments\)' "$source" \
   's|^  return Math|  /* v8 ignore next */\n  return Math|'
 red 'a type error' 'TS2322' "$source" \
@@ -116,4 +118,4 @@ red 'a fallow suppression with no reason' '^stale-suppression:.*missing a reason
   's|^export function|// fallow-ignore-next-line unused-export\nexport function|'
 
 ((failed == 0)) || exit 1
-echo 'scratch-repo: green as shipped, red on each of 7 planted faults'
+echo 'scratch-repo: green as shipped, red on each of 8 planted faults'

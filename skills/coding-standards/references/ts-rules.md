@@ -19,7 +19,6 @@ Strict TypeScript on Bun, where the gate's lint, compiler and coverage settle ev
 ## Cost
 
 - An entry point's static imports are paid by every call, `--help` included: a command loads its own module with `await import()`. _Every godot-cli call loaded every command._
-- A probe (git, a version, the filesystem) is made once and its answer passed down. _Each layer asked git for the checkout again._
 
 ## Tests
 
