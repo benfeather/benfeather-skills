@@ -21,14 +21,14 @@ Look in the project's `docs/gotcha/` first. On a matching **gotcha**, apply its 
 
 Build each worker's brief from [the verify brief](#the-verify-brief) or [references/fix.md](references/fix.md), adding the bug's clean facts, so every step below reaches a worker.
 
-1. **Verify.** Start a fresh `worker` delegate with the brief below. Its verdict is one of: `confirmed`, `ours`, `known <link>`, `human only` (confirmed in a human-only repo), `not allowed` (the repo's rules forbid the report), or `fixed in <version>`.
+1. **Verify.** Start a fresh worker delegate with the brief below. Its verdict is one of: `confirmed`, `ours`, `known <link>`, `human only` (confirmed in a human-only repo), `not allowed` (the repo's rules forbid the report), or `fixed in <version>`.
    - `ours` or `fixed in`: record the finding beside the workaround and stop.
    - `not allowed`: write a [gotcha](#gotchas) and stop.
    - `human only`: hand Ben the worker's facts and the policy's link. He writes and posts the report himself; go to step 5 with his link.
    - `known`: post one comment only when the worker found new evidence (a smaller repro, an unlisted affected version). In a human-only repo, Ben writes that comment from the facts. Then go to step 4 when the issue has no open PR, else step 5.
 2. **Approve.** Show Ben the drafted issue, the verdict and whether a fix is in reach. Post nothing before he approves; that approval covers both the issue and the PR. Standing consent he gave for the run ("you can post upstream") is that approval: go straight to step 3.
 3. **File** the issue as the draft stands: `gh issue create -R <owner/repo> --title ... --body-file ...`.
-4. **Fix.** Start a fresh `worker` delegate, briefed with the filed issue alone (no project context), by [references/fix.md](references/fix.md). Rule the fix out of reach only for a reason the verify report names (it outgrows one session, or the rules bar AI-assisted code), and record that reason beside the workaround.
+4. **Fix.** Start a fresh worker delegate, briefed with the filed issue alone (no project context), by [references/fix.md](references/fix.md). Rule the fix out of reach only for a reason the verify report names (it outgrows one session, or the rules bar AI-assisted code), and record that reason beside the workaround.
 5. **Track.** Put the issue or PR link at the workaround, in a code comment and in the project's notes, so a later agent removes the workaround once a release ships the fix.
 
 Done when the verdict is recorded beside the workaround and, for `confirmed`, the pair is up: the issue filed and its PR open, or the issue alone with its out-of-reach reason recorded; for `human only`, Ben has the facts; for `not allowed`, the gotcha is in the project's repo.

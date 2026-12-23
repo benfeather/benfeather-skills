@@ -7,7 +7,7 @@ argument-hint: '[deadline, e.g. 10m]'
 The user is about to hit a usage limit or shut the environment down. Bring the run to a clean stop by the deadline (the argument, or 5 minutes): every worker checkpointed, the record current, nothing lost. Work by the `orchestrator` skill's record, landing and worker terms.
 
 1. **Stop launching.** Record the wrap-up and its deadline in the log.
-2. **Message each running worker** "wrap up" with `t3_thread_send` to the delegate's thread in the record. The `worker` skill says what that means.
+2. **Message each running worker** "wrap up" with `t3_thread_send` to the delegate's thread in the record. The `orchestrator` skill's contract reference says what that means.
 3. **Handle each report** as it arrives, waiting for completion notifications:
    - Land the task only if its gate passed on its head and it fast-forwards onto the base with no rebase.
    - Otherwise mark it `stopped`, and write in its row its branch and what comes next. Its worker committed what was left as `WIP:` on that branch, which outlives the worktree T3 may clean up; a successor resets onto it, by the orchestrator's brief reference (Where).
