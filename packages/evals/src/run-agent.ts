@@ -160,6 +160,7 @@ export async function runAgent(
   const result = await exec([program, ...args], {
     cwd,
     env: sandbox.env,
+    input: request.prompt,
     timeoutMs,
   })
   const durationMs = context.now().getTime() - started

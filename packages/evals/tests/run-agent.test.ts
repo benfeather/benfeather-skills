@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { spawnExec } from '../src/exec.ts'
 import { AGENT_TIMEOUT_MS, type AgentOutcome, runAgent } from '../src/run-agent.ts'
 import type { Seal } from '../src/seal.ts'
-import { fakeHarness } from './fake-harness.ts'
+import { fakeHarness, LARGE_PROMPT, running } from './fake-harness.ts'
 import { loadGreet } from './harness-fixtures.ts'
 
 let work = ''
@@ -20,16 +20,17 @@ afterEach(async () => {
  * Runs the fake agent, which opens the condition's shell-style skill, on a prompt.
  *
  * @param prompt - The prompt.
+ * @param harness - The harness whose agent to run instead.
  * @returns What the session showed.
  */
-async function runPrompt(prompt: string): Promise<AgentOutcome> {
+async function runPrompt(prompt: string, harness = fakeHarness): Promise<AgentOutcome> {
   work = await mkdtemp(join(tmpdir(), 'evals-agent-'))
   const cwd = join(work, 'repo')
   await mkdir(cwd)
   const { condition } = await loadGreet()
   return runAgent(
     {
-      harness: fakeHarness,
+      harness,
       condition,
       request: { prompt, model: 'fake-fast', effort: 'low' },
       cwd,
@@ -48,6 +49,16 @@ async function runPrompt(prompt: string): Promise<AgentOutcome> {
 }
 
 describe('runAgent', () => {
+  it('gives the agent a prompt too large for an argument, whole and unchanged', async () => {
+    const { result } = await runPrompt(LARGE_PROMPT, running('cat'))
+    expect(result).toEqual({ exitCode: 0, stdout: LARGE_PROMPT, stderr: '' })
+  })
+
+  it('reports how an agent ended that left its prompt unread', async () => {
+    const { result } = await runPrompt(LARGE_PROMPT, running('exit 3'))
+    expect(result.exitCode).toBe(3)
+  })
+
   it('logs a skill the prompt invoked as opened by the prompt, before any tool opens it', async () => {
     const { activation } = await runPrompt('/shell-style Fix greet.sh.')
     expect(activation).toEqual([{ skill: 'shell-style', file: 'SKILL.md', tool: 'prompt' }])

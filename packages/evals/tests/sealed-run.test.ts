@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { machine } from '../src/machine.ts'
 import { runFixture } from '../src/run-fixture.ts'
-import { fakeHarness } from './fake-harness.ts'
+import { type fakeHarness, LARGE_PROMPT, running } from './fake-harness.ts'
 import { git, makeRepo } from './git-repo.ts'
 import { FIXTURES, loadGreet, TASKS } from './harness-fixtures.ts'
 
@@ -30,21 +30,6 @@ echo "network:$(readlink /proc/self/ns/net)"
 echo "home:$HOME"
 `
 
-/**
- * The fake harness with a script for its agent.
- *
- * @param script - The script.
- * @param args - Its arguments.
- * @returns The harness.
- */
-function running(script: string, args: readonly string[] = []): typeof fakeHarness {
-  return {
-    ...fakeHarness,
-    command: () => ['sh', '-c', script, 'agent', ...args],
-    parseTranscript: (_, skillsRoot) => fakeHarness.parseTranscript('', skillsRoot),
-  }
-}
-
 let scratch = ''
 
 beforeAll(async () => {
@@ -63,13 +48,14 @@ describe.skipIf(process.platform !== 'linux')('a sealed run', () => {
    * Runs an agent script through `runFixture`, sealed, on a repo that borrows its objects.
    *
    * @param harness - The harness whose agent to run.
+   * @param prompt - What to ask it.
    * @returns The run.
    */
-  async function sealedRun(harness: typeof fakeHarness) {
+  async function sealedRun(harness: typeof fakeHarness, prompt = 'Fix greet.sh.') {
     const { fixture, condition } = await loadGreet()
     const { run } = await runFixture(
       {
-        fixture: { ...fixture, repo: borrowing, commit },
+        fixture: { ...fixture, repo: borrowing, commit, prompt },
         condition,
         harness,
         tier: 'fast',
@@ -121,6 +107,12 @@ describe.skipIf(process.platform !== 'linux')('a sealed run', () => {
     } finally {
       await Promise.all([sibling, temp].map((path) => rm(path, { recursive: true, force: true })))
     }
+  })
+
+  it('gives the agent a prompt too large for an argument, whole and unchanged', async () => {
+    const run = await sealedRun(running('cat'), LARGE_PROMPT)
+    expect(run.record).toMatchObject({ sealed: true, exitCode: 0 })
+    expect(run.transcript).toBe(LARGE_PROMPT)
   })
 
   it('leaves the agent its worktree and git, its HOME, a temp folder and the network', async () => {

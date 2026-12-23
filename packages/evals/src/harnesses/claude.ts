@@ -40,13 +40,13 @@ function builtinsOffSettings(builtins: ClaudeBuiltins): object {
 }
 
 /**
- * The command line that runs a request through `claude -p`.
+ * The command line that runs a request through `claude -p`, which reads the prompt from standard input.
  *
- * @param request - The prompt, model and effort.
+ * @param request - The model and effort.
  * @returns The command.
  */
 function command(request: AgentRequest): ReturnType<Harness['command']> {
-  const { prompt, model, effort } = request
+  const { model, effort } = request
   return [
     'claude',
     '--print',
@@ -60,15 +60,16 @@ function command(request: AgentRequest): ReturnType<Harness['command']> {
     '--no-session-persistence',
     '--dangerously-skip-permissions',
     '--strict-mcp-config',
-    '--',
-    prompt,
   ]
 }
 
 /**
  * A run that stops at its init event: without a login, the CLI prints it and stops before calling a model.
  */
-const PROBE_COMMAND = command({ prompt: 'Reply with OK.', model: MODELS.fast, effort: 'low' })
+const PROBE_COMMAND = [
+  ...command({ prompt: '', model: MODELS.fast, effort: 'low' }),
+  'Reply with OK.',
+]
 
 /**
  * Reads what an uncredentialed run of {@link PROBE_COMMAND} reported loading.

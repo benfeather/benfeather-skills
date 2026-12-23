@@ -38,7 +38,8 @@ export const codex: Harness = {
   loginFile: 'auth.json',
   // `codex exec --json` doesn't name the skills it loads.
   skillsListing: codexSkillsListing,
-  command: ({ prompt, model, effort }) => [
+  // Without a prompt argument, `codex exec` reads the prompt from standard input.
+  command: ({ model, effort }) => [
     'codex',
     'exec',
     '--json',
@@ -48,8 +49,6 @@ export const codex: Harness = {
     '--config',
     `model_reasoning_effort="${effort}"`,
     '--dangerously-bypass-approvals-and-sandbox',
-    '--',
-    prompt,
   ],
   parseTranscript: (text) => parseCodexTranscript(text),
 }
