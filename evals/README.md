@@ -18,7 +18,9 @@ A fixture is `fixtures/<name>/`:
 
 `python3 evals/scripts/self_test.py evals/fixtures/<name>` needs no agent and no credential. It rebuilds the bundle and compares commit ids, runs the checks on each outcome as the harness does, and wants at least one outcome that passes them all and one that fails each check. A real run's `diff.patch` can be dropped into `outcomes/` as it is.
 
-`bun run eval-fixtures`, part of `bun run check`, runs every fixture's self-test after ruff and basedpyright. A synthetic repo's Python is linted with the rest.
+`bun run eval-fixtures`, part of `bun run check`, runs ruff and basedpyright, then the self-test of each fixture the branch changed: a file in its folder, committed or not, differs from the merge-base with `origin/master`. A change under `evals/scripts/` or `packages/evals/` runs them all, and so does `EVALS_SELF_TESTS=all`, which CI sets. A synthetic repo's Python is linted with the rest.
+
+A self-test runs four outcomes at once, so a check has to pass on a busy machine: count events or compare processor time, not wall time.
 
 After editing `repo/`, run `build-repo.sh` and put the id it prints in `fixture.json`.
 

@@ -1,12 +1,21 @@
 #!/usr/bin/env bash
-# The evals' part of the gate: ruff's format and lint, basedpyright's types, the tests of the check
-# scripts that have their own, then every fixture's self-test. No agent runs and no credential is
-# read. The root `eval-fixtures` script runs it.
+# The evals' part of the gate: ruff's format and lint, and basedpyright's types; then, for each
+# fixture the branch can have broken (changed_fixtures.py, tested here first), the tests of its
+# check scripts and its self-test. No agent runs and no credential is read. The root
+# `eval-fixtures` script runs it; EVALS_SELF_TESTS=all tests every fixture, as CI does.
 set -euo pipefail
+shopt -s nullglob
 
 cd "$(dirname "$0")/.."
 ruff format --check --no-cache --quiet .
 ruff check --no-cache --quiet .
 basedpyright
-for test in fixtures/*/tests/*_test.py; do python3 "$test" --quiet; done
-python3 scripts/self_test.py fixtures/*/
+python3 scripts/changed_fixtures_test.py --quiet
+
+chosen=$(python3 scripts/changed_fixtures.py)
+[[ -n $chosen ]] || exit 0
+mapfile -t fixtures <<<"$chosen"
+for fixture in "${fixtures[@]}"; do
+  for test in "$fixture"/tests/*_test.py; do python3 "$test" --quiet; done
+done
+python3 scripts/self_test.py "${fixtures[@]}"
