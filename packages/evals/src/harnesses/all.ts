@@ -33,7 +33,7 @@ function gradingOn(harness: Harness, model: string): Harness {
 
 /** Each harness's default grader: Claude Code, on a model that none of the harness's tiers runs. */
 const GRADERS: ReadonlyMap<string, Harness> = new Map([
-  [claude.name, gradingOn(claude, 'claude-fable-5-2')],
+  [claude.name, gradingOn(claude, 'claude-sonnet-5-6')],
   [codex.name, claude],
 ])
 
