@@ -7,7 +7,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-programs=(bun node git git-lfs python3 ffmpeg ffprobe magick fc-match gdformat gdlint ruff basedpyright uv godot)
+programs=(bun node git git-lfs python3 ffmpeg ffprobe magick fc-match gdformat gdlint ruff basedpyright shellcheck uv godot)
 [[ $(uname -s) == Linux ]] && programs+=(Xvfb sway unshare ip)
 [[ $(uname -s) == Darwin ]] && programs+=(blender)
 
