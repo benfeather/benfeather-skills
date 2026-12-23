@@ -118,7 +118,7 @@ export async function runAgent(
   const { toolCalls, ...transcript } = harness.parseTranscript(result.stdout, sandbox.skillsRoot)
   const activation = activationLog(
     toolCalls,
-    { home: sandbox.home, skillsDir: harness.home.skillsDir },
+    { home: sandbox.home, skillsDir: harness.home.skillsDir, skills: condition.skills },
     invokedSkills(request.prompt, harness.skillMention, condition.skills),
   )
   return {

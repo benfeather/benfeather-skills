@@ -34,7 +34,7 @@ function checkedRun(run: PlacedRun): CheckedRun {
         turns: 1,
         tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
       },
-      activations: 0,
+      activated: false,
       diff: '',
     },
     checks: [],

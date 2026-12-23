@@ -57,8 +57,6 @@ const RESULT = z.object({
 interface CallContext {
   /** Where the condition's skills sit. */
   readonly skillsRoot: string
-  /** The skills the session started with. */
-  readonly skills: readonly string[]
   /** Whether each answered call failed, by the call's id. */
   readonly failed: ReadonlyMap<string, boolean>
 }
@@ -70,7 +68,7 @@ interface CallContext {
  * have read files before the part that failed.
  *
  * @param call - The tool_use block.
- * @param context - The session's skills, and which calls failed.
+ * @param context - Where the skills sit, and which calls failed.
  * @returns The tool call.
  */
 function toToolCall(call: z.infer<typeof TOOL_USE>, context: CallContext): ToolCall {
@@ -79,8 +77,8 @@ function toToolCall(call: z.infer<typeof TOOL_USE>, context: CallContext): ToolC
   if (typeof command === 'string') return { tool, text: command }
   const failed = context.failed.get(id)
   if (tool === 'Skill') {
-    const skill = context.skills.find((each) => each === input['skill'])
-    const loaded = failed === false && skill !== undefined
+    const { skill } = input
+    const loaded = failed === false && typeof skill === 'string'
     return { tool, text: loaded ? join(context.skillsRoot, skill, 'SKILL.md') : '' }
   }
   return { tool, text: failed === true ? '' : JSON.stringify(input) }
@@ -90,7 +88,7 @@ function toToolCall(call: z.infer<typeof TOOL_USE>, context: CallContext): ToolC
  * Lists the tool calls in an assistant event, or none for any other event.
  *
  * @param event - A transcript event.
- * @param context - The session's skills, and which calls failed.
+ * @param context - Where the skills sit, and which calls failed.
  * @returns Its tool calls.
  */
 function toolCallsIn(event: unknown, context: CallContext): ToolCall[] {
@@ -131,7 +129,7 @@ export function parseClaudeTranscript(text: string, skillsRoot: string): Transcr
   const result = events.map((event) => RESULT.safeParse(event)).findLast(({ success }) => success)
   const visibleSkills = init?.data?.skills ?? null
   const failed = new Map(events.flatMap((event) => resultsIn(event)))
-  const context = { skillsRoot, skills: visibleSkills ?? [], failed }
+  const context = { skillsRoot, failed }
   const toolCalls = events.flatMap((event) => toolCallsIn(event, context))
   const mcpServers = init?.data?.mcp_servers.map(({ name }) => name) ?? null
   if (result?.data === undefined) {

@@ -27,8 +27,8 @@ async function transcript(name: string): Promise<string> {
  */
 function claudeActivation(text: string): Activation[] {
   const { skillsDir } = claude.home
-  const { toolCalls } = claude.parseTranscript(text, join(HOME, skillsDir))
-  return activationLog(toolCalls, { home: HOME, skillsDir })
+  const { toolCalls, visibleSkills } = claude.parseTranscript(text, join(HOME, skillsDir))
+  return activationLog(toolCalls, { home: HOME, skillsDir, skills: visibleSkills ?? [] })
 }
 
 describe('claude.parseTranscript', () => {
@@ -48,13 +48,7 @@ describe('claude.parseTranscript', () => {
   })
 
   it('logs a Skill call as opening the skill’s SKILL.md, and a Read of a reference', async () => {
-    const parsed = claude.parseTranscript(
-      await transcript('claude.jsonl'),
-      join(HOME, claude.home.skillsDir),
-    )
-    expect(
-      activationLog(parsed.toolCalls, { home: HOME, skillsDir: claude.home.skillsDir }),
-    ).toEqual([
+    expect(claudeActivation(await transcript('claude.jsonl'))).toEqual([
       { skill: 'shell-style', file: 'SKILL.md', tool: 'Skill' },
       { skill: 'shell-style', file: 'references/quoting.md', tool: 'Read' },
     ])
@@ -142,7 +136,11 @@ describe('codex.parseTranscript', () => {
     const invoked = invokedSkills(`$${skill} Say hello.`, codex.skillMention, [skill])
     expect(parsed.toolCalls).toEqual([])
     expect(
-      activationLog(parsed.toolCalls, { home: HOME, skillsDir: codex.home.skillsDir }, invoked),
+      activationLog(
+        parsed.toolCalls,
+        { home: HOME, skillsDir: codex.home.skillsDir, skills: [skill] },
+        invoked,
+      ),
     ).toEqual([{ skill, file: 'SKILL.md', tool: 'prompt' }])
   })
 
@@ -152,7 +150,11 @@ describe('codex.parseTranscript', () => {
       join(HOME, codex.home.skillsDir),
     )
     expect(
-      activationLog(parsed.toolCalls, { home: HOME, skillsDir: codex.home.skillsDir }),
+      activationLog(parsed.toolCalls, {
+        home: HOME,
+        skillsDir: codex.home.skillsDir,
+        skills: ['shell-style'],
+      }),
     ).toEqual([{ skill: 'shell-style', file: 'SKILL.md', tool: 'command_execution' }])
   })
 

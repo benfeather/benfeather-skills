@@ -5,7 +5,18 @@ import { claude } from '../src/harnesses/claude.ts'
 import { codex } from '../src/harnesses/codex.ts'
 
 const HOME = '/sandbox/home'
-const SKILLS = { home: HOME, skillsDir: '.agents/skills' }
+const SKILLS = {
+  home: HOME,
+  skillsDir: '.agents/skills',
+  skills: [
+    'tdd',
+    'pr',
+    'grilling',
+    'scout',
+    'benfeather-skills:researcher',
+    'benfeather-skills:godot',
+  ],
+}
 
 describe('activationLog', () => {
   it('lists each skill file a call opened, by skill and path, in first-open order', () => {
@@ -157,6 +168,13 @@ describe('activationLog', () => {
   it('ignores a skill file only named in what the agent wrote', () => {
     const text = '{"file_path":"/repo/REPLY.md","content":"See ~/.agents/skills/tdd/SKILL.md"}'
     expect(activationLog([{ tool: 'Write', text }], SKILLS)).toEqual([])
+  })
+
+  it('ignores a shell read of a skill the condition lacks', () => {
+    const text = 'cat ~/.agents/skills/start/SKILL.md || cat ~/.agents/skills/tdd/SKILL.md'
+    expect(activationLog([{ tool: 'shell', text }], SKILLS)).toEqual([
+      { skill: 'tdd', file: 'SKILL.md', tool: 'shell' },
+    ])
   })
 
   it('is empty when nothing touched the skills', () => {
