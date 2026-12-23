@@ -7,7 +7,7 @@ import type { JudgementLog } from './judgement-log.ts'
 import type { Fixture } from './load-fixture.ts'
 import type { StoredRun } from './read-runs.ts'
 import { runChecks } from './run-checks.ts'
-import { type Cohort, keepVerdicts, summarise } from './scorecard.ts'
+import { type Cohort, keepVerdicts, summarise, tieVerdict } from './scorecard.ts'
 
 /**
  * What grading reaches outside itself: an agent's context, how long a grader may run, and who
@@ -83,6 +83,7 @@ export async function gradeCohort(runs: CohortRuns, grading: CohortGrading): Pro
     stopped: stops.get(graderLabel(grader)) ?? null,
     conditions,
     verdicts: keepVerdicts(conditions, fixture.keep),
+    tie: tieVerdict(conditions, fixture.keep),
     judgements,
   }
 }

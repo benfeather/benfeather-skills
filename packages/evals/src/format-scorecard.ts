@@ -1,5 +1,15 @@
 import type { Unreadable } from './judge.ts'
-import type { Cohort, ConditionSummary, KeepVerdict, Scorecard, Skipped } from './scorecard.ts'
+import type { KeepRule } from './keep-rule.ts'
+import {
+  type Cohort,
+  type ConditionSummary,
+  type KeepVerdict,
+  MAX_SPREAD,
+  RUNS_PAST_MAX_SPREAD,
+  type Scorecard,
+  type Skipped,
+  type TieVerdict,
+} from './scorecard.ts'
 
 /** What a table shows for a value that does not apply. */
 const NONE = '–'
@@ -60,6 +70,44 @@ function verdictLine(verdict: KeepVerdict): string {
 }
 
 /**
+ * Formats the tie pair's verdict.
+ *
+ * @param verdict - The verdict.
+ * @returns A Markdown list item.
+ */
+function tieLine(verdict: TieVerdict): string {
+  const head = `- ${verdict.pair.join(' against ')}:`
+  return verdict.winner === null
+    ? `${head} **no winner**: ${verdict.withheld}`
+    : `${head} **${verdict.winner}** wins on ${verdict.by} (margin ${score(verdict.margin)})`
+}
+
+/**
+ * Asks for more runs of a condition whose spread is too wide.
+ *
+ * @param summary - The condition's summary.
+ * @returns A Markdown list item.
+ */
+function moreRunsLine(summary: ConditionSummary): string {
+  const { condition, spread, runs } = summary
+  return `- ${condition}: **needs ${RUNS_PAST_MAX_SPREAD} runs**, has ${runs}: its spread, ${score(spread)}, passes ${MAX_SPREAD}`
+}
+
+/**
+ * States the keep rule the verdicts apply.
+ *
+ * @param rule - The fixture's keep rule.
+ * @returns One paragraph.
+ */
+function ruleText(rule: KeepRule): string {
+  const { baseline, margin, tie } = rule
+  const keep = `Keep: checks no worse than ${baseline}, median score ${margin} above it.`
+  return tie === undefined
+    ? keep
+    : `${keep} ${tie.join(' against ')}: the better check rate wins, then a median score ${margin} above the other's, then fewer words.`
+}
+
+/**
  * Formats one cohort's section.
  *
  * @param cohort - The cohort.
@@ -77,6 +125,10 @@ function section(cohort: Cohort): string {
     ...cohort.conditions.map(row),
     '',
     ...cohort.verdicts.map(verdictLine),
+    ...(cohort.tie === null ? [] : [tieLine(cohort.tie)]),
+    ...cohort.conditions
+      .filter(({ needsMoreRuns }) => needsMoreRuns)
+      .map((each) => moreRunsLine(each)),
     `- ${cohort.judgements.length} pairwise judgements: ${count('failed')} failed (the grader gave no verdict), ${count('malformed')} malformed, ${count('skipped')} skipped`,
     ...(cohort.stopped === null
       ? []
@@ -88,13 +140,14 @@ function section(cohort: Cohort): string {
 
 /**
  * Formats a scorecard for a reader: per cohort, a table of conditions (word count, median score with its
- * spread, check pass rate, median turns and tokens, activation rate) and each keep verdict.
+ * spread, check pass rate, median turns and tokens, activation rate), each keep verdict, the tie
+ * pair's, and each condition that needs more runs.
  *
  * @param scorecard - The scorecard.
  * @returns Markdown.
  */
 export function formatScorecard(scorecard: Scorecard): string {
   const { fixture, keep } = scorecard
-  const head = `# ${fixture}\n\nScore: share of pairwise wins, ties half. Keep: checks no worse than ${keep.baseline}, median score ${keep.margin} above it.`
+  const head = `# ${fixture}\n\nScore: share of pairwise wins, ties half. ${ruleText(keep)}`
   return [head, ...scorecard.cohorts.map(section)].join('\n\n') + '\n'
 }

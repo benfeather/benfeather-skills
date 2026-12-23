@@ -171,6 +171,27 @@ describe('gradeFixture', () => {
     })
   })
 
+  it('settles two builds of our skills, as good as each other, for the shorter', async () => {
+    const keep = { baseline: 'none', margin: 0.25, tie: ['rewritten', 'current'] } as const
+    const paired = { ...fixture!, keep }
+    const runsDir = join(work, 'paired')
+    await writeFakeRuns(runsDir, paired, [
+      { condition: 'none', diff: GREET_FIX },
+      { condition: 'current', words: 900, diff: PREFERRED_FIX },
+      { condition: 'rewritten', words: 500, diff: PREFERRED_FIX },
+    ])
+    const { scorecard, report } = await gradeFixture(paired, runsDir, context)
+    expect(scorecard.cohorts[0]!.tie).toEqual({
+      pair: keep.tie,
+      winner: 'rewritten',
+      by: 'words',
+      margin: 0,
+    })
+    expect(report).toMatch(/^\| current \| 1 \| 900 \|/mu)
+    expect(report).toMatch(/^\| rewritten \| 1 \| 500 \|/mu)
+    expect(report).toMatch(/^- rewritten against current: \*\*rewritten\*\*/mu)
+  })
+
   it('writes the scorecard and its report beside the runs', async () => {
     const dir = join(work, 'runs', fixture!.name)
     const json = await readFile(join(dir, 'scorecard.json'), 'utf8')
