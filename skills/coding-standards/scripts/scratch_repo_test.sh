@@ -5,15 +5,23 @@
 # naming the check that caught it, so a check that stopped looking at the code fails here too.
 #
 # The install is frozen to scratch-repo.lock, so a tool's new release cannot turn this repo's gate
-# red. After changing a dependency in the assets, rerun with --relock and commit the lock. Bun
-# fetches what its cache lacks, so the first run on a machine needs the network.
+# red, and the verdict follows from the assets and this folder alone. So --if-changed, which the
+# root `ts-assets` script passes, skips the run on a branch that changes neither since it left
+# origin/master. After changing a dependency in the assets, rerun with --relock and commit the lock.
+# Bun fetches what its cache lacks, so the first run on a machine needs the network.
 #
-#   bash scratch_repo_test.sh [--relock]
+#   bash scratch_repo_test.sh [--if-changed | --relock]
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd -P)
-assets=$here/../assets/ts
+assets=$(cd "$here/../assets/ts" && pwd -P)
 lock=$here/scratch-repo.lock
+if [[ ${1:-} == --if-changed ]] && base=$(git -C "$here" merge-base HEAD origin/master) &&
+  git -C "$here" diff --quiet "$base" -- "$assets" "$here" &&
+  [[ -z $(git -C "$here" status --porcelain -- "$assets" "$here") ]]; then
+  echo 'scratch-repo: skipped, the assets are as origin/master has them'
+  exit 0
+fi
 # By its real path: macOS's /var/folders is a link, which turbo and git resolve
 scratch=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$scratch"' EXIT
@@ -96,6 +104,8 @@ red 'an unformatted line' 'Failed: +//#fmt' "$test" \
   's/^  expect(clamp(5/  expect( clamp(5/'
 red 'a lint suppression with no reason' 'eslint-comments\(require-description\)' "$source" \
   's|^  return Math|  // oxlint-disable-next-line eslint/no-console\n  return Math|'
+red 'a coverage-ignore comment' 'eslint\(no-warning-comments\)' "$source" \
+  's|^  return Math|  /* v8 ignore next */\n  return Math|'
 red 'a type error' 'TS2322' "$source" \
   's/^  return Math.*/  const high2: number = String(high)\n  return Math.min(value, high2)/'
 red 'a branch no test reaches' 'does not meet global threshold' "$source" \
@@ -106,4 +116,4 @@ red 'a fallow suppression with no reason' '^stale-suppression:.*missing a reason
   's|^export function|// fallow-ignore-next-line unused-export\nexport function|'
 
 ((failed == 0)) || exit 1
-echo 'scratch-repo: green as shipped, red on each of 6 planted faults'
+echo 'scratch-repo: green as shipped, red on each of 7 planted faults'

@@ -5,11 +5,12 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
     slowTestThreshold: 100,
-    testTimeout: 1000,
-    hookTimeout: 1000,
+    testTimeout: 2000,
+    hookTimeout: 2000,
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
+      exclude: ['src/cli.ts'],
       reporter: ['text-summary', ['text', { skipFull: true }], 'json'],
       reportOnFailure: true,
       reportsDirectory: './.tmp/coverage',

@@ -129,7 +129,12 @@
     "typescript/no-unnecessary-condition": "error",
     "typescript/only-throw-error": "error",
     "typescript/prefer-readonly-parameter-types": "off",
-    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/switch-exhaustiveness-check": [
+      "error",
+      {
+        "allowDefaultCaseForExhaustiveSwitch": false
+      }
+    ],
     "unicorn/filename-case": [
       "error",
       {
@@ -164,6 +169,13 @@
           "oxlint-disable-next-line",
           "oxlint-enable"
         ]
+      }
+    ],
+    "eslint/no-warning-comments": [
+      "error",
+      {
+        "terms": ["todo", "fixme", "xxx", "v8 ignore", "istanbul ignore", "c8 ignore"],
+        "location": "start"
       }
     ]
   }

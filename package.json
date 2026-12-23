@@ -26,7 +26,7 @@
     "selftests": "scripts/selftests.sh",
     "skills": "bun packages/skill-lint/src/cli.ts",
     "tarball": "scripts/pack-release.sh 0.0.0 .tmp/release",
-    "ts-assets": "bash skills/coding-standards/scripts/scratch_repo_test.sh",
+    "ts-assets": "bash skills/coding-standards/scripts/scratch_repo_test.sh --if-changed",
     "test": "bun run --sequential --filter '*' test",
     "typecheck": "bun run --filter '*' typecheck"
   },
