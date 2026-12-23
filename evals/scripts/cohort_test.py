@@ -250,6 +250,13 @@ class CohortDriver(unittest.TestCase):
 class CommittedManifest(unittest.TestCase):
     """The cohorts.json the driver reads."""
 
+    def test_a_rewrite_can_carry_a_line_of_its_own(self) -> None:
+        rewrites = {"told": {"commit": REWRITE, "instruct": "Cite each source."}}
+        cohorts = {"current": OURS, "fixtures": {"asked": {"rewrites": rewrites}}}
+        plan = cohort.load_plan(cohorts, Path("asked"), Path("runs"), 6)
+        lines = {each.name: each.instruct for each in plan.conditions}
+        self.assertEqual(lines, {"none": None, "current": None, "told": "Cite each source."})
+
     def test_every_fixture_has_a_plan(self) -> None:
         cohorts = json.loads(cohort.COHORTS.read_text())
         for name in cohorts["fixtures"]:

@@ -106,7 +106,8 @@ def load_plan(cohorts: dict[str, Any], fixture: Path, runs: Path, count: int) ->
     short = [name for name, commit in ours.items() if not re.fullmatch("[0-9a-f]{40}", commit)]
     if short:
         raise CohortError(f"cohorts.json gives no full commit id for {', '.join(short)}")
-    conditions = [Condition(name, commit, line) for name, commit in ours.items()]
+    own = {name: rewrite.get("instruct", line) for name, rewrite in listed["rewrites"].items()}
+    conditions = [Condition(name, commit, own.get(name, line)) for name, commit in ours.items()]
     pending = tuple(name for name, commit in commits.items() if not commit)
     return Plan(fixture, runs, count, (Condition(BASELINE), *conditions), pending)
 
