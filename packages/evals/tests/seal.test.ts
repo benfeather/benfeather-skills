@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -50,6 +50,24 @@ describe.skipIf(process.platform !== 'linux')('bubblewrapSeal on Linux', () => {
     )
     if ('refusal' in sealing) throw new Error(sealing.refusal)
     expect((await sealing.exec(['tool'])).stdout).toBe('tool\n')
+  })
+
+  it('shows a program and a file of TLS roots that lie in the store, as NixOS keeps them', async () => {
+    const [folder, roots] = [join(scratch, 'rooted'), join(scratch, 'roots.pem')]
+    const inStore = await realpath(Bun.which('bash', { PATH }) ?? '')
+    expect(inStore).toMatch(/^\/nix\/store\//u)
+    await Promise.all([mkdir(folder), symlink(inStore, roots)])
+    const sealing = await bubblewrapSeal('linux')(
+      request({
+        folders: [folder],
+        tmpDir: folder,
+        program: 'bash',
+        env: { PATH, SSL_CERT_FILE: roots },
+      }),
+    )
+    if ('refusal' in sealing) throw new Error(sealing.refusal)
+    const read = await sealing.exec(['bash', '-c', 'head -c 4 "$SSL_CERT_FILE" | wc -c'])
+    expect(read.stdout.trim()).toBe('4')
   })
 })
 
