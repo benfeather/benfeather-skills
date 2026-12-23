@@ -97,16 +97,18 @@ function chosenGrader(name: string | undefined): (harness: string) => Harness {
   return () => grader
 }
 
+/** Two different condition names with a comma between them. */
+const PAIR = /^([^,]+),(?!\1$)([^,]+)$/u
+
 /**
  * Reads the two conditions `--pair` names.
  *
  * @param value - The flag's value.
- * @returns The pair, or undefined when the flag is absent.
+ * @returns The pair.
  */
-function chosenPair(value: string | undefined): readonly [string, string] | undefined {
-  if (value === undefined) return undefined
-  const [one, other, ...rest] = value.split(',')
-  if (one === undefined || other === undefined || one === other || rest.length > 0) {
+function chosenPair(value: string): readonly [string, string] {
+  const [, one, other] = PAIR.exec(value) ?? []
+  if (one === undefined || other === undefined) {
     throw new UsageError('--pair must be <condition>,<condition>, two different ones')
   }
   return [one, other]
@@ -149,7 +151,7 @@ try {
         graderFor: chosenGrader(values.grader),
         graderTimeoutMs: GRADER_TIMEOUT_MS,
       },
-      chosenPair(values.pair),
+      values.pair === undefined ? undefined : chosenPair(values.pair),
     )
     console.log(report)
     process.exitCode = scorecard.cohorts.some(({ stopped }) => stopped !== null) ? 1 : 0
