@@ -40,6 +40,8 @@ export interface BuildRequest extends OursBuild {
   readonly name: BuiltCondition
   /** Skill folders added as they are, unprefixed, such as the canary. */
   readonly plant: readonly string[]
+  /** A line added to the shared instructions, standing in for what a user would type first. */
+  readonly instruct?: string | undefined
   /** An empty or missing folder to build the condition in. */
   readonly dir: string
 }
@@ -295,8 +297,8 @@ async function addSource(
 
 /**
  * Builds a condition folder from its pinned sources: each source's skills but those it excludes,
- * namespaced `<source>:<skill>`, the planted skills as they are, and the shared instructions. `ours` is
- * its skills folder at a commit of its repo, HEAD by default. Every condition built from the same config and commits is the same.
+ * namespaced `<source>:<skill>`, the planted skills as they are, and the shared instructions
+ * with the line the request adds. `ours` is its skills folder at a commit of its repo, HEAD by default. Every condition built from the same config and commits is the same.
  *
  * @param request - The condition, the skills to plant, the folder, and which build `ours` is.
  * @param context - The config, git and the folder it is run in.
@@ -309,7 +311,7 @@ export async function buildCondition(
   request: BuildRequest,
   context: BuildContext,
 ): Promise<Condition> {
-  const { plant, dir } = request
+  const { plant, dir, instruct } = request
   const name = nameOf(request)
   const sources = await sourcesOf(request, context)
   const skillsDir = join(dir, 'skills')
@@ -328,7 +330,11 @@ export async function buildCondition(
       }),
     ),
   )
-  await writeFile(join(dir, 'AGENTS.md'), context.config.instructions)
+  const { instructions } = context.config
+  await writeFile(
+    join(dir, 'AGENTS.md'),
+    instruct === undefined ? instructions : `${instructions}\n${instruct}\n`,
+  )
   const condition = await loadCondition(dir)
   return {
     ...condition,
@@ -343,6 +349,8 @@ export interface ConditionChoice extends OursBuild {
   readonly condition: string
   /** Skill folders to plant; only a built condition takes them. */
   readonly plant: readonly string[]
+  /** A line added to a built condition's instructions; a condition folder states its own. */
+  readonly instruct?: string | undefined
 }
 
 /**
@@ -352,20 +360,26 @@ export interface ConditionChoice extends OursBuild {
  * @param choice - The condition and the skills to plant.
  * @param use - What to do with it.
  * @returns What `use` returns.
- * @throws EvalsError `bad-condition` when a condition folder is given skills to plant, a name or a
- *   commit, or the build fails.
+ * @throws EvalsError `bad-condition` when a condition folder is given skills to plant, a line, a
+ *   name or a commit, or the build fails.
  */
 export async function withCondition<T>(
   choice: ConditionChoice,
   use: (condition: Condition) => Promise<T>,
 ): Promise<T> {
-  const { condition, plant, ...build } = choice
+  const { condition, plant, instruct, ...build } = choice
   const name = BUILT_CONDITIONS.find((built) => built === condition)
   if (name === undefined) {
     if (plant.length > 0) {
       throw new EvalsError(
         'bad-condition',
         `only ${BUILT_CONDITIONS.join(', ')} take planted skills, not ${condition}`,
+      )
+    }
+    if (instruct !== undefined) {
+      throw new EvalsError(
+        'bad-condition',
+        `${condition} states its own instructions, in its AGENTS.md`,
       )
     }
     assertPlain(condition, build)
@@ -375,7 +389,7 @@ export async function withCondition<T>(
   try {
     const config = await loadConditionsConfig(CONDITIONS_DIR)
     const context = { exec: spawnExec, config, cwd: process.cwd() }
-    return await use(await buildCondition({ name, plant, dir, ...build }, context))
+    return await use(await buildCondition({ name, plant, instruct, dir, ...build }, context))
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

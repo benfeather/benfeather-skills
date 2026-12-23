@@ -25,6 +25,7 @@ function summary(condition: string, meanScore: number | null): ConditionSummary 
     medianTurns: 4,
     medianTokens: { input: 1000, output: 100 },
     activationRate: condition === 'none' ? null : 1,
+    unknownActivations: 0,
     judgements: { readable: meanScore === null ? 0 : 12, total: 12 },
   }
 }
@@ -70,6 +71,18 @@ describe('formatScorecard', () => {
   it('gives each condition its word count, and a dash without one', () => {
     expect(text).toMatch(/^\| mine \| 3 \| 1234 \|/mu)
     expect(text).toMatch(/^\| theirs \| 3 \| – \|/mu)
+  })
+
+  it('says how many runs the activation rate leaves out as unknown, only when some are', () => {
+    expect(text).not.toContain('unknown')
+    const [cohort] = SCORECARD.cohorts
+    const conditions = [
+      { ...summary('mine', 0.6), activationRate: 0.5, unknownActivations: 1 },
+      { ...summary('theirs', 0.4), activationRate: null, unknownActivations: 3 },
+    ]
+    const unknown = formatScorecard({ ...SCORECARD, cohorts: [{ ...cohort!, conditions }] })
+    expect(unknown).toMatch(/^\| mine \|.*\| 50% \(1 unknown\) \|$/mu)
+    expect(unknown).toMatch(/^\| theirs \|.*\| – \(3 unknown\) \|$/mu)
   })
 
   it('states each verdict', () => {

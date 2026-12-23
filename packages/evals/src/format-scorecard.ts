@@ -46,6 +46,18 @@ function pValue(value: number): string {
 }
 
 /**
+ * Formats a condition's activation rate, with how many runs it leaves out as unknown, if any.
+ *
+ * @param summary - The condition's summary.
+ * @returns The text, such as `50% (1 unknown)`.
+ */
+function activation(summary: ConditionSummary): string {
+  const { activationRate, unknownActivations: unknown } = summary
+  const rate = percent(activationRate)
+  return unknown === 0 ? rate : `${rate} (${unknown} unknown)`
+}
+
+/**
  * Formats one condition's row.
  *
  * @param summary - The condition's summary.
@@ -62,7 +74,7 @@ function row(summary: ConditionSummary): string {
     percent(summary.checkPassRate),
     String(summary.medianTurns),
     `${tokens.input} / ${tokens.output}`,
-    percent(summary.activationRate),
+    activation(summary),
   ]
   return `| ${cells.join(' | ')} |`
 }

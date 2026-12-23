@@ -90,7 +90,7 @@ export interface Harness {
   /** Lists the skills the CLI will load before the agent starts, so a run that would see the wrong ones costs nothing. */
   readonly skillsListing?: SkillsListing
   /** The command line that runs the request headlessly in the current folder, printing a JSON Lines transcript. */
-  command(request: AgentRequest): readonly string[]
+  command(request: AgentRequest): readonly [program: string, ...args: string[]]
   /**
    * Reads the transcript the command printed.
    *

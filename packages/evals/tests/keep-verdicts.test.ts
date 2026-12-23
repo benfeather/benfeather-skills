@@ -46,6 +46,7 @@ function summary(condition: string, standing: Standing = {}, against = 'none'): 
     medianTurns: 1,
     medianTokens: { input: 1, output: 1 },
     activationRate: null,
+    unknownActivations: 0,
     judgements: { readable, total: JUDGEMENTS },
   }
 }

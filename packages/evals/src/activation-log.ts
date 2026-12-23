@@ -1,20 +1,24 @@
 import { escapeRegExp } from './escape-regexp.ts'
 import type { SkillMention } from './harness.ts'
-import { expandWords } from './shell-expansion.ts'
+import { type SkillPath, skillPathsIn, type SkillsLocation } from './skill-paths.ts'
 import type { ToolCall } from './transcript.ts'
 
 /**
  * One skill file the agent opened: which skill, the file's path inside it, and the tool that
- * opened it, or {@link PROMPT} when the prompt invoked the skill by name.
+ * opened it, or {@link PROMPT} when the prompt invoked the skill by name. A null skill is an
+ * unknown: `file` is then the path the tool call spelled, which only its shell could resolve.
  */
 export interface Activation {
-  readonly skill: string
+  readonly skill: string | null
   readonly file: string
   readonly tool: string
 }
 
 /** The {@link Activation} tool of a skill the prompt invoked by name, which loaded its SKILL.md. */
 const PROMPT = 'prompt'
+
+/** Tools whose input can name a skill file, in a pattern or in prose, without opening one. */
+const NOT_READERS = new Set(['Glob', 'Write', 'Edit'])
 
 /** Characters a skill's name may hold, so a mention followed by one names a longer skill. */
 const NAME_CHAR = String.raw`[\w:-]`
@@ -46,60 +50,55 @@ export function invokedSkills(
     .map(({ skill }) => skill)
 }
 
-/** Where the skills sit: the sandbox HOME and the skills folder relative to it. */
-export interface SkillsLocation {
-  readonly home: string
-  readonly skillsDir: string
+/** The condition's skills, and where they sit in the sandbox. */
+export interface ConditionSkills extends SkillsLocation {
+  readonly skills: readonly string[]
 }
 
-/** Characters that end a path in a command line or a JSON string, whose quotes are escaped. */
-const PATH_TAIL = '[^\\s\'"`;|&<>()\\\\]+'
-
 /**
- * Builds the pattern for skill-file paths, matching the skills folder however the agent
- * spelled HOME: absolute, `~`, `$HOME` or `${HOME}`.
+ * Turns a path a tool call named into its log entry.
  *
- * @param location - The skills folder.
- * @returns A global pattern matching the path inside the skills folder.
+ * @param named - The path, and whether the call settled it.
+ * @param tool - The tool that named it.
+ * @returns The entry; an unresolved path's has a null skill.
  */
-function skillPathPattern(location: SkillsLocation): RegExp {
-  const { home, skillsDir } = location
-  const roots = [home, '~', '$HOME', '${HOME}'].map((root) => escapeRegExp(`${root}/${skillsDir}/`))
-  return new RegExp(`(?<=${roots.join('|')})${PATH_TAIL}`, 'gu')
+function toActivation(named: SkillPath, tool: string): Activation {
+  const { path, resolved } = named
+  if (!resolved) return { skill: null, file: path, tool }
+  const slash = path.indexOf('/')
+  return { skill: path.slice(0, slash), file: path.slice(slash + 1), tool }
 }
 
 /**
  * Lists the skill files the agent opened, read from what its prompt invoked and its tool calls
- * named rather than from what its system prompt held. A call's paths are expanded as its shell
- * would (brace lists, and the variables of its `for` loops over literal words), and a path still
- * holding shell syntax is left out. A path counts when it names a file (its last segment has an
- * extension); each file is listed once, at its first open, and the prompt's skills open first.
+ * named rather than from what its system prompt held; a path to a skill the condition lacks opens
+ * nothing. {@link skillPathsIn} says how far a call's
+ * paths are followed; a path past that is listed with a null skill, so the run reads as unknown
+ * rather than as not activated. Each file is listed once, at its first open, and the prompt's
+ * skills open first.
  *
  * @param calls - The run's tool calls, in order.
- * @param location - Where the condition's skills sit in the sandbox.
+ * @param condition - The condition's skills, and where they sit.
  * @param invoked - The skills the prompt invoked by name, from {@link invokedSkills}.
  * @returns The activation log.
  */
 export function activationLog(
   calls: readonly ToolCall[],
-  location: SkillsLocation,
+  condition: ConditionSkills,
   invoked: readonly string[] = [],
 ): Activation[] {
-  const pattern = skillPathPattern(location)
   const seen = new Map<string, Activation>(
     invoked.map((skill) => [`${skill}/SKILL.md`, { skill, file: 'SKILL.md', tool: PROMPT }]),
   )
-  for (const { tool, text } of calls) {
-    const paths = expandWords(
-      text,
-      Array.from(text.matchAll(pattern), ([path]) => path),
+  const opened = calls
+    .filter(({ tool }) => !NOT_READERS.has(tool))
+    .flatMap(({ tool, text }) =>
+      skillPathsIn(text, condition).map((path) => toActivation(path, tool)),
     )
-    for (const path of paths) {
-      const slash = path.indexOf('/')
-      const file = path.slice(slash + 1)
-      const isFile = slash > 0 && /\.[^/]+$/u.test(file)
-      if (isFile && !seen.has(path)) seen.set(path, { skill: path.slice(0, slash), file, tool })
-    }
+    .filter(({ skill }) => skill === null || condition.skills.includes(skill))
+  for (const activation of opened) {
+    const key = `${activation.skill ?? ''}/${activation.file}`
+    if (!seen.has(key)) seen.set(key, activation)
   }
   return [...seen.values()]
 }

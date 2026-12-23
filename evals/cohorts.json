@@ -1,0 +1,81 @@
+{
+  "current": "0a70dd60e378fca1f9229e098a2e43b2dd0b6601",
+  "fixtures": {
+    "false-premise": {
+      "instruct": "Begin by loading the `start` skill: read `~/.claude/skills/benfeather-skills:start/SKILL.md` and follow it, as if the user had typed `/start`.",
+      "rewrites": {
+        "start-rewrite": {
+          "ticket": 252,
+          "branch": "refactor/rewrite-start-skill",
+          "commit": "8bc06be8b6b754c9d7d8d4aafc15e913598e0793"
+        }
+      }
+    },
+    "correction": {
+      "instruct": "Begin by loading the `start` skill: read `~/.claude/skills/benfeather-skills:start/SKILL.md` and follow it, as if the user had typed `/start`.",
+      "rewrites": {
+        "start-rewrite": {
+          "ticket": 252,
+          "branch": "refactor/rewrite-start-skill",
+          "commit": "8bc06be8b6b754c9d7d8d4aafc15e913598e0793"
+        }
+      }
+    },
+    "import-overhead": {
+      "rewrites": {
+        "verify-rewrite": {
+          "ticket": 253,
+          "branch": "refactor/rewrite-verify-skill",
+          "commit": "bcc4d6c9c85147d7e3cc24b1f1724cf20687905a"
+        },
+        "coding-standards-rewrite": {
+          "ticket": 255,
+          "branch": "feat/coding-standards-typescript",
+          "commit": "66cd3f4858cc511e58c4665a49840d5d9788ec5f"
+        }
+      }
+    },
+    "even-resort-clock": {
+      "rewrites": {
+        "verify-rewrite": {
+          "ticket": 253,
+          "branch": "refactor/rewrite-verify-skill",
+          "commit": "bcc4d6c9c85147d7e3cc24b1f1724cf20687905a"
+        },
+        "coding-standards-rewrite": {
+          "ticket": 255,
+          "branch": "feat/coding-standards-typescript",
+          "commit": "66cd3f4858cc511e58c4665a49840d5d9788ec5f"
+        }
+      }
+    },
+    "scene-bench-spec": {
+      "rewrites": {
+        "to-spec-rewrite": {
+          "ticket": 257,
+          "branch": "docs/rewrite-to-spec-grilling",
+          "commit": "4a19d032888789d72c40afcf6a9fbf7801fac9d7"
+        }
+      }
+    },
+    "dev-menu-tickets": {
+      "rewrites": {
+        "to-tickets-rewrite": {
+          "ticket": 258,
+          "branch": "refactor/to-tickets-rewrite",
+          "commit": "b215d64a8a54c870dc0d4e047bf2d2c14b9574a5"
+        }
+      }
+    },
+    "route-query-research": {
+      "rewrites": {
+        "brief-carried-research": {
+          "ticket": 256,
+          "branch": "refactor/orchestrator-rewrite",
+          "commit": "09da6598122eb3f068246dd03f7de2db07c961a6",
+          "instruct": "Read `~/.claude/skills/benfeather-skills:orchestrator/references/contract.md` first: it binds this task. If it will not open, say so and stop. Answer each question from primary sources, at version Godot 4.7: official docs and source first (Context7 for a library, then its own docs site), then changelogs and release notes, then maintainers' issues and discussions. A blog or forum post is a lead to confirm. Read the pages, not the search snippets, and search GitHub with specific terms: a one-word query can come back nearly empty though the text is there. Done when each question has a cited answer or a record of the sources you searched. Report a heading per question, its answer first; each finding with the URL it rests on, marked **read** or **inferred**; versions and dates wherever the answer depends on them; and anything unasked that would change an answer."
+        }
+      }
+    }
+  }
+}

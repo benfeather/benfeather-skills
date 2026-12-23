@@ -9,7 +9,7 @@ import { loadFixture } from '../src/load-fixture.ts'
 import { runFixture, type RunRequest } from '../src/run-fixture.ts'
 import { RUN_FILES } from '../src/run-record.ts'
 import { fakeHarness } from './fake-harness.ts'
-import { loadGreet, STUB_GH } from './harness-fixtures.ts'
+import { loadGreet, noSeal, STUB_GH } from './harness-fixtures.ts'
 
 let runsDir = ''
 let runDir = ''
@@ -19,6 +19,7 @@ const context = {
   exec: spawnExec,
   now: () => new Date('2026-12-07T01:02:03.004Z'),
   parentEnv: { PATH: Bun.env['PATH'], FAKE_TOKEN: 'token' },
+  seal: noSeal,
 }
 
 /**
@@ -62,6 +63,7 @@ describe('runFixture', () => {
       condition: 'greeting-style',
       skills: ['shell-style'],
       words: request?.condition.words,
+      instructions: request?.condition.instructions,
       revisions: { 'greeting-source': 'f'.repeat(40) },
       harness: 'fake',
       tier: 'standard',

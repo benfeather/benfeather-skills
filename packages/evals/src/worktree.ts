@@ -8,7 +8,8 @@ import type { Fixture } from './load-fixture.ts'
 import { stripRepoSkills } from './strip-repo-skills.ts'
 
 /**
- * Clones the fixture's repo into a new folder and checks out its pinned commit, detached.
+ * Clones the fixture's repo into a new folder and checks out its pinned commit, detached. The
+ * clone holds every object itself, even when the repo borrows some, so a sealed agent's git works.
  *
  * @param fixture - The fixture.
  * @param dir - The folder to clone into; it must not exist.
@@ -16,7 +17,7 @@ import { stripRepoSkills } from './strip-repo-skills.ts'
  * @throws EvalsError `command-failed` when the clone or checkout fails.
  */
 export async function checkoutFixture(fixture: Fixture, dir: string, exec: Exec): Promise<void> {
-  await git(exec, ['clone', '--quiet', '--no-checkout', fixture.repo, dir])
+  await git(exec, ['clone', '--quiet', '--no-checkout', '--dissociate', fixture.repo, dir])
   await git(exec, ['-C', dir, 'checkout', '--quiet', '--detach', fixture.commit])
 }
 

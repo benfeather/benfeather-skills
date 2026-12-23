@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/fallow/schema.json",
-  "ignoreBinaries": ["nix", "systemd-run", "unshare", "Xvfb"],
+  "ignoreBinaries": ["nix", "shellcheck", "systemd-run", "unshare", "Xvfb"],
   "ignoreDependencies": ["@npgamedev/godot-mcp-server"],
   "dynamicallyLoaded": [
     "packages/*/tests/pools.ts",

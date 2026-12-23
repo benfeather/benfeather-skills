@@ -35,6 +35,8 @@ export interface Sandbox {
   /** Where the condition's skills sit, as the agent sees them. */
   readonly skillsRoot: string
   readonly env: Readonly<Record<string, string>>
+  /** Whether the harness runs on the parent's login file, linked into the config directory. */
+  readonly usesLogin: boolean
 }
 
 /** What a sandbox is built from. */
@@ -240,5 +242,5 @@ export async function buildSandbox(request: SandboxRequest): Promise<Sandbox> {
     [layout.configVar]: join(home, layout.configDir),
     ...(harness.envFileVar === undefined ? {} : { [harness.envFileVar]: setup.envFile }),
   }
-  return { home, skillsRoot, env }
+  return { home, skillsRoot, env, usesLogin: login !== undefined }
 }

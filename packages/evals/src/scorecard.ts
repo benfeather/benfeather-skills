@@ -4,14 +4,6 @@ import { lowestP, permutationP } from './permutation-test.ts'
 import type { StoredRun } from './read-runs.ts'
 import type { CheckResult } from './run-checks.ts'
 
-/** The files a fixture's scorecard is written to, beside its run folders. */
-export const SCORECARD_FILES = {
-  /** {@link Scorecard} as JSON. */
-  json: 'scorecard.json',
-  /** The scorecard as Markdown tables, for a reader. */
-  report: 'scorecard.md',
-} as const
-
 /** A judgement not asked for, because its grader had stopped; a rerun asks for it. */
 export interface Skipped {
   readonly better: null
@@ -61,8 +53,13 @@ export interface ConditionSummary {
   readonly medianTurns: number
   /** Median input tokens, cached or not, and median output tokens. */
   readonly medianTokens: { readonly input: number; readonly output: number }
-  /** The share of runs that opened a skill file, or null when the condition has no skills. */
+  /**
+   * The share of runs that opened one of the condition's skills, among those whose log tells, or
+   * null when none does or the condition has no skills.
+   */
   readonly activationRate: number | null
+  /** How many runs {@link activationRate} leaves out, since their log can't tell. */
+  readonly unknownActivations: number
   /** The judgements of this condition's runs: how many were asked, and how many gave a verdict. */
   readonly judgements: { readonly readable: number; readonly total: number }
 }
@@ -264,6 +261,7 @@ export function summarise(
     const spread = scores.length === 0 ? null : Math.max(...scores) - Math.min(...scores)
     const records = group.map(({ run }) => run.record)
     const withSkills = group.filter(({ run }) => run.record.skills.length > 0)
+    const known = withSkills.filter(({ run }) => run.activated !== null)
     return {
       condition,
       runs: group.length,
@@ -284,7 +282,8 @@ export function summarise(
         ),
         output: median(records.map(({ tokens }) => tokens.output)),
       },
-      activationRate: share(withSkills, ({ run }) => run.activations > 0),
+      activationRate: share(known, ({ run }) => run.activated === true),
+      unknownActivations: withSkills.length - known.length,
       judgements: countReadable(
         judgements.filter(
           ({ a, b }) => conditionOf.get(a) === condition || conditionOf.get(b) === condition,

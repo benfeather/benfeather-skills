@@ -1,9 +1,12 @@
+import { mkdir } from 'node:fs/promises'
+
 import { type Activation, activationLog, invokedSkills } from './activation-log.ts'
-import { buildSandbox, settleFiles } from './build-sandbox.ts'
+import { buildSandbox, type Sandbox, settleFiles } from './build-sandbox.ts'
 import { EVALS_VARS } from './evals-vars.ts'
 import type { Exec, ExecResult } from './exec.ts'
 import type { AgentRequest, Harness } from './harness.ts'
 import { assertSawCondition, type Condition } from './load-condition.ts'
+import type { Seal, Sealing } from './seal.ts'
 import type { Transcript } from './transcript.ts'
 
 /** How long an agent may run before it is killed and the run recorded as it stands. */
@@ -27,6 +30,8 @@ export interface AgentSession {
   readonly timeoutMs: number
   /** Whether to ask the harness which skills it will load, and refuse a mismatch, before the agent starts. */
   readonly listSkillsFirst: boolean
+  /** Hides the rest of the machine from the agent, with a missing folder to make its `/tmp`; undefined leaves it unsealed. */
+  readonly sealing: { readonly seal: Seal; readonly tmpDir: string } | undefined
 }
 
 /** What a session's process and transcript showed. */
@@ -35,6 +40,8 @@ export interface AgentOutcome {
   readonly durationMs: number
   readonly transcript: Omit<Transcript, 'toolCalls'>
   readonly activation: readonly Activation[]
+  /** Why the agent could read the rest of the machine, or null when it was sealed. */
+  readonly sealRefusal: string | null
 }
 
 /** What a session reaches outside itself. */
@@ -43,6 +50,12 @@ export interface AgentContext {
   readonly now: () => Date
   /** The environment the harness would otherwise inherit; only its tools and credential carry over. */
   readonly parentEnv: Readonly<Record<string, string | undefined>>
+}
+
+/** What a run reaches outside itself. */
+export interface RunContext extends AgentContext {
+  /** Hides the rest of the machine from the agent; a run it refuses is made and recorded unsealed. */
+  readonly seal: Seal
 }
 
 /**
@@ -76,9 +89,43 @@ async function listSkills(
 }
 
 /**
+ * Seals the session's agent off from the machine: it sees its worktree and its HOME, and none of
+ * the machine's homes, temp files or repos. A harness on the parent's login file isn't sealed: it
+ * saves a refreshed login by replacing that file, and a refresh that isn't saved signs the user out.
+ *
+ * @param session - The session.
+ * @param sandbox - Its HOME and environment.
+ * @param program - The harness's program.
+ * @param exec - Runs commands unsealed.
+ * @returns How to run the agent sealed, or why it can't be.
+ */
+async function sealAgent(
+  session: AgentSession,
+  sandbox: Sandbox,
+  program: string,
+  exec: Exec,
+): Promise<Sealing> {
+  const { sealing, harness, cwd } = session
+  if (sealing === undefined) return { refusal: 'the session asked for no seal' }
+  if (sandbox.usesLogin) {
+    const vars = harness.credentialVars.join(' or ')
+    return { refusal: `${harness.name} runs on your login file, which it rewrites: set ${vars}` }
+  }
+  await mkdir(sealing.tmpDir)
+  return sealing.seal({
+    folders: [cwd, sandbox.home],
+    tmpDir: sealing.tmpDir,
+    env: sandbox.env,
+    program,
+    exec,
+  })
+}
+
+/**
  * Runs one headless agent session in a sandbox HOME built from the condition, with what the
  * harness switches on by default switched off, then reads its transcript and which skill files
- * it opened, the prompt's invoked skills among them. When the session asks, a harness with a
+ * it opened, the prompt's invoked skills among them. The agent and its skills listing run sealed
+ * when the session asks and the machine can. When the session asks, a harness with a
  * skills listing is asked first which skills it will load, and the session is refused before the
  * agent starts unless they are exactly the condition's.
  *
@@ -104,12 +151,13 @@ export async function runAgent(
     parentEnv: context.parentEnv,
     shell: { bin, vars: { [EVALS_VARS.worktree]: cwd } },
   })
-  const listed = session.listSkillsFirst
-    ? await listSkills(harness, cwd, sandbox.env, context.exec)
-    : null
+  const [program, ...args] = harness.command(request)
+  const sealing = await sealAgent(session, sandbox, program, context.exec)
+  const exec = 'exec' in sealing ? sealing.exec : context.exec
+  const listed = session.listSkillsFirst ? await listSkills(harness, cwd, sandbox.env, exec) : null
   assertSawCondition(condition, listed)
   const started = context.now().getTime()
-  const result = await context.exec(harness.command(request), {
+  const result = await exec([program, ...args], {
     cwd,
     env: sandbox.env,
     timeoutMs,
@@ -118,7 +166,7 @@ export async function runAgent(
   const { toolCalls, ...transcript } = harness.parseTranscript(result.stdout, sandbox.skillsRoot)
   const activation = activationLog(
     toolCalls,
-    { home: sandbox.home, skillsDir: harness.home.skillsDir },
+    { home: sandbox.home, skillsDir: harness.home.skillsDir, skills: condition.skills },
     invokedSkills(request.prompt, harness.skillMention, condition.skills),
   )
   return {
@@ -126,5 +174,6 @@ export async function runAgent(
     durationMs,
     transcript: { ...transcript, visibleSkills: transcript.visibleSkills ?? listed },
     activation,
+    sealRefusal: 'refusal' in sealing ? sealing.refusal : null,
   }
 }

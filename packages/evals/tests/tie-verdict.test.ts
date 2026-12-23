@@ -37,6 +37,7 @@ function summary(
     medianTurns: 1,
     medianTokens: { input: 1, output: 1 },
     activationRate: null,
+    unknownActivations: 0,
     judgements: { readable, total: 10 },
     ...standing,
   }
