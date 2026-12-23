@@ -9,7 +9,7 @@ import {
 
 const SETTINGS_FILE = '.claude/settings.json'
 
-const MODELS = { fast: 'claude-haiku-5-5', standard: 'claude-sonnet-5-5', deep: 'claude-opus-5-5' }
+const MODELS = { fast: 'claude-haiku-5-5', standard: 'claude-sonnet-5-5', deep: 'claude-opus-5-6' }
 
 /** Turns off the skills Claude Code bundles, so the condition's are the only ones. */
 const BASE_SETTINGS = { disableBundledSkills: true }
