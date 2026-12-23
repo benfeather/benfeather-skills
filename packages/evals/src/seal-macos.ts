@@ -101,13 +101,26 @@ interface View {
 }
 
 /**
+ * Finds the folders on the way to some paths.
+ *
+ * @param paths - The paths.
+ * @returns Each folder once: a profile takes longer to start with for each rule in it.
+ */
+function parents(paths: readonly string[]): string[] {
+  const above = paths.flatMap((path) =>
+    path.split('/').map((_, depth, parts) => parts.slice(0, depth).join('/') || '/'),
+  )
+  return [...new Set(above)]
+}
+
+/**
  * Writes filters that match paths.
  *
- * @param kind - The filter: a folder and all in it, one path, or the folders that hold it.
+ * @param kind - The filter: a folder and all in it, or one path.
  * @param paths - The paths.
  * @returns A line for each.
  */
-function filters(kind: 'subpath' | 'literal' | 'path-ancestors', paths: readonly string[]): string {
+function filters(kind: 'subpath' | 'literal', paths: readonly string[]): string {
   return [...new Set(paths)].map((path) => `\n  (${kind} ${JSON.stringify(path)})`).join('')
 }
 
@@ -126,8 +139,8 @@ function profileFor({ dirs, files, writable }: View): string {
   return `${BASE_RULES}
 (allow ${READ}${filters('subpath', [...dirs, ...writable])}${filters('literal', files)})
 (allow file-write* file-ioctl network-bind network-inbound network-outbound${filters('subpath', writable)})
-(allow file-read-metadata file-test-existence${filters('path-ancestors', shown)})
-(deny file-read-data${filters('path-ancestors', writable)})
+(allow file-read-metadata file-test-existence${filters('literal', parents(shown))})
+(deny file-read-data${filters('literal', parents(writable))})
 (allow file-read-data (literal "/"))`
 }
 

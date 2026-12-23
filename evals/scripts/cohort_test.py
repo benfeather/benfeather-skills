@@ -195,14 +195,14 @@ class CohortDriver(unittest.TestCase):
         self.assertIn("  grade current against none", output)
 
     def test_starts_no_run_on_a_machine_that_cannot_seal(self) -> None:
-        self.evals.unsealable = "only Linux can seal an agent, not darwin"
+        self.evals.unsealable = "only Linux and macOS can seal an agent, not win32"
         code, output = self.drive("--count", "1")
         self.assertEqual((code, self.evals.calls), (2, []))
-        self.assertIn("only Linux can seal", output)
+        self.assertIn("only Linux and macOS can seal", output)
 
     def test_grades_on_a_machine_that_cannot_seal(self) -> None:
         self.drive("--count", "1", "--runs-only")
-        self.evals.unsealable = "only Linux can seal an agent, not darwin"
+        self.evals.unsealable = "only Linux and macOS can seal an agent, not win32"
         code, output = self.drive("--count", "1", "--grade")
         self.assertEqual(code, 0, output)
 
