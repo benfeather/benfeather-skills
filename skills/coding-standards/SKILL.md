@@ -10,6 +10,7 @@ The global baseline for small, maintainable, testable code. A repo's `CODING_STA
 Load the rules for each language you touch, and apply every one:
 
 - GDScript: [references/godot-rules.md](references/godot-rules.md)
+- TypeScript and JavaScript: [references/ts-rules.md](references/ts-rules.md)
 
 Creating a repo, or changing its lint, format, typecheck, test or coverage setup: follow [Setup](#setup), then the language's setup file ([references/godot-setup.md](references/godot-setup.md) for GDScript).
 
@@ -82,6 +83,7 @@ Each suppression (lint, type or warning) names its rule and carries a reason, an
 
 ## Setup
 
+- TypeScript: [references/ts-setup.md](references/ts-setup.md) names the tooling, and `assets/ts/` holds its configs.
 - One **gate** command runs every check in order (format, lint, typecheck, test, dead code), stops at the first failure, and exits non-zero. A pre-commit hook runs its fast part.
 - The gate's test step runs only the tests affected by the change; the full suite runs in CI or before merge. Test runs use every core, and the runner reports slow tests and fails any test over a time budget.
 - Mechanical rules live in tool config. `CODING_STANDARDS.md` holds only the judgement calls tools cannot check, and opens with: "Baseline: the `coding-standards` skill. These rules are this project's own, and win where they differ."
