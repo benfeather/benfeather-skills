@@ -1,13 +1,15 @@
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { gradeFixture, type GradedFixture } from '../src/grade-fixture.ts'
 import type { Fixture } from '../src/load-fixture.ts'
+import { runFixture } from '../src/run-fixture.ts'
 import { RUN_FILES } from '../src/run-record.ts'
 import { fakeGrader, fakeGradingContext, PREFERRED } from './fake-grader.ts'
+import { fakeHarness } from './fake-harness.ts'
 import { writeFakeRuns } from './fake-runs.ts'
 import { GREET_FIX, loadGreet } from './harness-fixtures.ts'
 
@@ -110,6 +112,32 @@ describe('gradeFixture', () => {
         expect(passed).toBe(exitCode === 0)
       }
     }
+  })
+
+  it('lets a check read the run it checks, one `run` recorded included', async () => {
+    const greet = await loadGreet()
+    const run = `grep -q '1:-world' greet.sh; fixed=$?
+      test -s "$EVALS_RUN/${RUN_FILES.transcript}"; test $? = $fixed && test -d "$EVALS_RUN"`
+    const checked = { ...greet.fixture, checks: [{ name: 'only the agent’s run is fixed', run }] }
+    const runsDir = relative(process.cwd(), join(work, 'read-by-checks'))
+    await writeFakeRuns(runsDir, checked, [{ condition: 'none', diff: '' }])
+    await runFixture(
+      {
+        fixture: checked,
+        condition: greet.condition,
+        harness: fakeHarness,
+        tier: 'standard',
+        effort: 'medium',
+        runsDir,
+      },
+      context,
+    )
+    const { scorecard } = await gradeFixture(checked, runsDir, context)
+    const rates = scorecard.cohorts[0]!.conditions.map((each) => [
+      each.condition,
+      each.checkPassRate,
+    ])
+    expect(Object.fromEntries(rates)).toEqual({ none: 1, [greet.condition.name]: 1 })
   })
 
   it('judges each pair of runs from different conditions in both orders, within a cohort', () => {
