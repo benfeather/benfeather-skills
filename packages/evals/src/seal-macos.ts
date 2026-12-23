@@ -57,8 +57,10 @@ const READ = 'file-read* file-test-existence file-map-executable process-exec*'
 /**
  * The rules that hold for every seal. Everything is refused, then macOS's own base rules allow
  * what any program needs to start. `/System/Volumes` leads to every other volume, so it is hidden
- * again. Processes see and signal only the sealed ones, and of the machine's services they reach
- * name lookup and certificate checks: not Spotlight, the keychain, the clipboard or other apps.
+ * again. A process signals only the sealed ones, and of the machine's services it reaches name
+ * lookup and certificate checks: not Spotlight, the keychain, the clipboard or other apps. No rule
+ * hides the arguments and environment of the user's other processes from a program that asks the
+ * kernel for them (`KERN_PROCARGS2`). macOS's `ps` is setuid, so it is refused, and the dev shell has none.
  */
 const BASE_RULES = `(version 1)
 (deny default)
@@ -101,6 +103,9 @@ function filters(kind: 'subpath' | 'literal' | 'path-ancestors', paths: readonly
  * can be passed through, but not listed.
  *
  * @param view - What to show.
+ * @param view.dirs - Folders to read and run programs from.
+ * @param view.files - Files to read and run, and links.
+ * @param view.writable - Folders to write too.
  * @returns The profile, in the sandbox's own language.
  */
 function profileFor({ dirs, files, writable }: View): string {
@@ -116,6 +121,8 @@ function profileFor({ dirs, files, writable }: View): string {
  * the real path of the folder that holds it.
  *
  * @param followed - The path and its file.
+ * @param followed.path - The path.
+ * @param followed.real - The file.
  * @returns The link's place, or the file itself, and the file.
  */
 async function places({ path, real }: Followed): Promise<string[]> {
@@ -145,7 +152,7 @@ async function viewFor(
     .filter((dir) => visible.some((folder) => isWithin(dir, folder)))
   const store = await storeClosure([...path, ...files.map(({ real }) => real), ...programs], exec)
   if ('refusal' in store) return store
-  const linked = await Promise.all(files.map(places))
+  const linked = await Promise.all(files.map((file) => places(file)))
   return {
     dirs: [...SYSTEM_DIRS, ...store],
     files: [...linked.flat(), ...programs],

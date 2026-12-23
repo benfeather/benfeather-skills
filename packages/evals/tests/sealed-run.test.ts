@@ -9,14 +9,15 @@ import { runFixture } from '../src/run-fixture.ts'
 import { fakeHarness } from './fake-harness.ts'
 import { git, makeRepo } from './git-repo.ts'
 import { FIXTURES, loadGreet, TASKS } from './harness-fixtures.ts'
+import { LOOK } from './look-script.ts'
 
-/** Prints `<name>:seen` or `<name>:hidden` for each `<name>=<path>` argument, by listing or reading it. */
-const LOOK = `
-for each; do
-  path=\${each#*=}
-  if { [ -d "$path" ] && ls -A "$path" | grep -q .; } || { [ -f "$path" ] && head -c 1 "$path" >/dev/null; }
-  then echo "\${each%%=*}:seen"; else echo "\${each%%=*}:hidden"; fi
-done`
+const ON_MACOS = process.platform === 'darwin'
+
+/** The agent's own temp folder: macOS can't show it as `/tmp`. */
+const TEMP = ON_MACOS ? '$TMPDIR' : '/tmp'
+
+/** Prints which network the agent is on: its namespace, or on macOS, which has none, what a server of the machine's says. */
+const NETWORK = ON_MACOS ? 'curl -s "$1"' : 'readlink /proc/self/ns/net'
 
 /** Prints a line for each part of its own work an agent does. */
 const WORK = `
@@ -25,8 +26,8 @@ echo made >made.txt
 git status --porcelain
 git log --format='commit:%H'
 head -n 1 "$HOME/.agents/skills/shell-style/SKILL.md"
-echo scratch >/tmp/scratch && echo "scratch:$(cat /tmp/scratch)"
-echo "network:$(readlink /proc/self/ns/net)"
+echo scratch >"${TEMP}/scratch" && echo "scratch:$(cat "${TEMP}/scratch")"
+echo "network:$(${NETWORK})"
 echo "home:$HOME"
 `
 
@@ -55,7 +56,7 @@ afterAll(async () => {
   await rm(scratch, { recursive: true, force: true })
 })
 
-describe.skipIf(process.platform !== 'linux')('a sealed run', () => {
+describe.skipIf(!['linux', 'darwin'].includes(process.platform))('a sealed run', () => {
   let borrowing = ''
   let commit = ''
 
@@ -122,13 +123,16 @@ describe.skipIf(process.platform !== 'linux')('a sealed run', () => {
   })
 
   it('leaves the agent its worktree and git, its HOME, a temp folder and the network', async () => {
-    const run = await sealedRun(running(WORK))
+    const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response('here') })
+    const network = ON_MACOS ? 'here' : await readlink('/proc/self/ns/net')
+    const run = await sealedRun(running(WORK, [server.url.href]))
+    await server.stop()
     expect(run.stderr).toBe('')
     expect(run.transcript).toContain('?? made.txt')
     expect(run.transcript).toContain(`commit:${commit}`)
     expect(run.transcript).toContain('\n---\n')
     expect(run.transcript).toContain('scratch:scratch')
-    expect(run.transcript).toContain(`network:${await readlink('/proc/self/ns/net')}`)
+    expect(run.transcript).toContain(`network:${network}`)
     expect(run.diff).toContain('+made')
   })
 })

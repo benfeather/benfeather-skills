@@ -67,12 +67,9 @@
             else
               pkgs.godot_4_7;
           # For running blender-cli by hand: the gate's tests use a stand-in Blender, and only CI's
-          # selftests job fetches one on Linux. macOS's own ps is setuid, which its sandbox refuses to
-          # run, so a sealed eval run's agent gets this one
-          macOnly = [
-            pkgs.blender
-            pkgs.unixtools.ps
-          ];
+          # selftests job fetches one on Linux. No ps: a sealed eval run's agent would read the
+          # machine's other processes with it, and macOS's own is setuid, which the seal refuses
+          macOnly = [ pkgs.blender ];
           # unshare and ip give each engine test a network of its own, Xvfb a display to record and
           # sway a Wayland one. bubblewrap seals an eval run's agent, and procps gives it ps
           linuxOnly = with pkgs; [
