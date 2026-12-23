@@ -118,10 +118,11 @@ withProcfs(
   async () => {
     const { root, runtime, xDir } = sockets([], ['X1', 'X5'])
     const xvfb = join(root, 'Xvfb')
-    // The trailing no-op keeps the shell alive, so the process is named for the script: Xvfb.
-    writeFileSync(xvfb, '#!/bin/sh\nsleep 600\n:\n')
+    // The shell waits on a builtin, so the process is named for the script, Xvfb, and has no child
+    // to outlive it holding the test runner's stderr.
+    writeFileSync(xvfb, '#!/bin/sh\nread -r _\n')
     chmodSync(xvfb, 0o755)
-    const server = Bun.spawn([xvfb])
+    const server = Bun.spawn([xvfb], { stdio: ['pipe', 'ignore', 'ignore'] })
     cleanup.push(() => {
       server.kill()
     })

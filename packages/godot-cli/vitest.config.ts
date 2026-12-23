@@ -11,6 +11,8 @@ export default mergeConfig(
   }),
   {
     test: {
+      // Fails the run when a process it started outlives it.
+      globalSetup: ['tests/support/leftovers.ts'],
       // Git reads no machine config, system or global, nor a parent git's -c: CI's runner has a
       // git-lfs filter there, which stores a test repo's files otherwise (#133). A test that needs
       // the filter sets it in its own repo (support/lfs-fixture.ts). Set here, in each test

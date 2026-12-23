@@ -17,6 +17,7 @@ import { cleanEnv, type Result, ownEnv } from '@benfeather-skills/engine-runtime
 import { z } from 'zod'
 
 import { checkoutEditors } from '../../src/core/editors.ts'
+import { processTable } from '../../src/core/process-table.ts'
 import { releaseXvfb } from '../../src/engine/xvfb.ts'
 import { cliPath, scratch, until } from './fixtures.ts'
 import { resultShape } from './shapes.ts'
@@ -216,6 +217,7 @@ export function fakes(): Fakes {
       return { ...env, ...extra }
     },
     close: () => {
+      stopNaming(dir)
       rmSync(dir, { recursive: true, force: true })
     },
   }
@@ -287,6 +289,31 @@ function kill(pid: number): void {
 }
 
 /**
+ * Kills each process whose command line names a folder of the fakes', and what one starts as it is
+ * killed. An editor its launcher reopened is no editor to checkoutEditors until it has rerun itself
+ * under the name godot, but its command line names the folder throughout.
+ * @param dir - The folder.
+ */
+function stopNaming(dir: string): void {
+  for (let look = 0; look < 100; look += 1) {
+    const left = processTable()?.filter(({ command }) => command.some((word) => word.includes(dir)))
+    if (left === undefined || left.length === 0) return
+    for (const { pid } of left) kill(pid)
+    Bun.sleepSync(5)
+  }
+}
+
+/**
+ * Kills the shell that keeps a started process's grants held (engine-runtime's keep-held), which
+ * would look for that process once more, up to 5 s on, before it ends.
+ * @param pid - The started process.
+ */
+function stopKeeper(pid: number): void {
+  for (const { pid: keeper, command } of processTable() ?? [])
+    if (command[command.indexOf('keep-held') + 1] === String(pid)) kill(-keeper)
+}
+
+/**
  * Kills every editor on the checkout and the toolkit's own editor launcher and display there.
  * @param root - The root folder.
  */
@@ -299,6 +326,7 @@ export function stopEditors(root: string): void {
       .looseObject({ pid: z.number(), command: z.array(z.string()) })
       .parse(JSON.parse(readFileSync(record, 'utf8')))
     kill(-pid)
+    stopKeeper(pid)
     releaseXvfb({ pid, command })
   }
 }

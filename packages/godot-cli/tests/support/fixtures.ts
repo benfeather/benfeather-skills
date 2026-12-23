@@ -8,7 +8,6 @@ import {
   writeFileSync,
   rmSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
 import { git, pidNamespace, type Workspace, ownEnv } from '@benfeather-skills/engine-runtime'
@@ -17,6 +16,7 @@ import { afterEach, it } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'
 import { privateCommand } from '../../src/core/environment.ts'
+import { runFolderVariable } from './leftovers.ts'
 import { asOnLinux } from './like-linux.ts'
 
 /** The godot-cli package, and its command line. */
@@ -49,8 +49,8 @@ export const unhurriedS = waitLimitMs / 1000
 
 export const packageRoot = resolve(import.meta.dirname, '../..')
 export const cliPath = join(packageRoot, 'src/cli.ts')
-/** Where tests make their fixtures, fakes and pools. */
-export const scratch = join(tmpdir(), 'godot-cli-tests')
+/** Where tests make their fixtures and fakes: this run's own folder (support/leftovers.ts). */
+export const scratch = defined(ownEnv()[runFolderVariable], runFolderVariable)
 // Engine runs start off the network: in a private network namespace on Linux, which some runners
 // (Ubuntu 24.04's AppArmor) forbid, and in a loopback-only sandbox-exec on macOS, which one sandbox
 // inside another (Nix's build) forbids. The tests that start an engine, even a fake one, skip there.

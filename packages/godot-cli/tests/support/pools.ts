@@ -4,7 +4,12 @@
 // real run or a sibling test file's, nor a real run behind a test.
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { isolateTests } from '@benfeather-skills/engine-runtime/testing'
-import { afterAll, afterEach, beforeEach } from 'vitest'
+import { afterAll, afterEach, beforeEach, expect } from 'vitest'
+
+import { testFileVariable } from './leftovers.ts'
+
+// What a leftover process was started by (support/leftovers.ts).
+ownEnv()[testFileVariable] = expect.getState().testPath
 
 // A run of the suite inside an admission (a godot-cli job's gate) must not hand it to the tests.
 delete ownEnv()['ENGINE_RUNTIME_ADMISSION']
