@@ -3,11 +3,11 @@
 # useless skill, grades the runs, and fails unless the useless skill is cut. Writes runs
 # and the scorecard under .tmp/self-test/. Needs the harness's credential and the
 # grader's: the harness's default one, or the one named as <harness>:<model>.
-# Usage: self-test.sh <claude|codex> [replicates, default 3] [fast|standard|deep, default deep] [grader]
+# Usage: self-test.sh <claude|codex> [replicates, default 6] [fast|standard|deep, default deep] [grader]
 set -euo pipefail
 
 harness=${1:?usage: self-test.sh <claude|codex> [replicates] [tier] [grader]}
-replicates=${2:-3}
+replicates=${2:-6}
 tier=${3:-deep}
 grader=${4:-}
 here="$(cd "$(dirname "$0")/.." && pwd)"

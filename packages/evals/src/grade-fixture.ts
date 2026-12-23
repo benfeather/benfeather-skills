@@ -56,7 +56,7 @@ function labelsOf(runs: readonly StoredRun[]): string[] {
  * Grades a fixture's runs into a scorecard, written beside them as `scorecard.json` and
  * `scorecard.md`.
  * Runs are graded in cohorts of one harness, model and effort; within each, every run's checks
- * are replayed on its diff, and a grader from the other provider judges each cross-condition
+ * are replayed on its diff, and the grader picked for its harness judges each cross-condition
  * pair of runs, blinded, in both orders. Each judgement goes to the fixture's judgement log as it
  * is made, and a rerun reuses those that didn't fail. A grader that fails too many judgements
  * in a row, as on a usage limit, is stopped: its cohorts' remaining judgements are skipped, and

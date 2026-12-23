@@ -59,6 +59,21 @@ describe('loadFixture', () => {
     })
   })
 
+  it.each([
+    ['takes an alpha between 0 and 1', 0.01, 'fulfilled'],
+    ['rejects an alpha no p-value can pass', 0, 'rejected'],
+    ['rejects an alpha every p-value passes', 1, 'rejected'],
+  ])('%s', async (_, alpha, status) => {
+    const dir = join(TASKS, 'synthetic-greet')
+    const copy = join(broken, `alpha-${alpha}`)
+    await cp(dir, copy, { recursive: true })
+    const json = JSON.parse(await readFile(join(dir, 'fixture.json'), 'utf8'))
+    const keep = { ...json.keep, alpha }
+    await writeFile(join(copy, 'fixture.json'), JSON.stringify({ ...json, keep }))
+    const [loaded] = await Promise.allSettled([loadFixture(copy, spawnExec)])
+    expect(loaded.status).toBe(status)
+  })
+
   it('rejects a fixture without a rubric', async () => {
     const dir = join(TASKS, 'synthetic-greet')
     const noRubric = join(broken, 'no-rubric')

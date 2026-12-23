@@ -24,7 +24,7 @@ export type CohortRuns = readonly [StoredRun, ...StoredRun[]]
 /** What grading a cohort needs besides its runs. */
 export interface CohortGrading {
   readonly fixture: Fixture
-  /** Everything that names a run or its condition, for the grader's input to leave out. */
+  /** Each run's folder name, harness, model and skills, for the grader's input to leave out. */
   readonly labels: readonly string[]
   /** The fixture's judgement log, to resume from and record to. */
   readonly log: JudgementLog

@@ -8,7 +8,7 @@ import { gradeFixture, type GradedFixture } from '../src/grade-fixture.ts'
 import type { Fixture } from '../src/load-fixture.ts'
 import { RUN_FILES } from '../src/run-record.ts'
 import { fakeGrader, fakeGradingContext, inProcessExec, PREFERRED } from './fake-grader.ts'
-import { writeFakeRuns } from './fake-runs.ts'
+import { type FakeRun, writeFakeRuns } from './fake-runs.ts'
 import { GREET_FIX, loadGreet } from './harness-fixtures.ts'
 
 let work = ''
@@ -26,16 +26,31 @@ const context = fakeGradingContext((harness) =>
 /** The fix, marked as the one the fake grader prefers. */
 const PREFERRED_FIX = GREET_FIX.replace('world}!"\n', `world}!" ${PREFERRED}\n`)
 
+/**
+ * Repeats a run as often as a verdict needs: three each is the fewest that can reach alpha.
+ *
+ * @param run - The run.
+ * @returns Three of it.
+ */
+function threeOf(run: FakeRun): FakeRun[] {
+  return [run, run, run]
+}
+
 beforeAll(async () => {
   work = await mkdtemp(join(tmpdir(), 'evals-grade-'))
   ;({ fixture } = await loadGreet())
   await writeFakeRuns(join(work, 'runs'), fixture, [
     { condition: 'none', diff: GREET_FIX, turns: 4 },
     { condition: 'none', diff: '', turns: 2 },
-    { condition: 'good-skill', skills: ['tidy-shell'], diff: PREFERRED_FIX },
-    { condition: 'good-skill', skills: ['tidy-shell'], diff: PREFERRED_FIX },
-    { condition: 'none', harness: 'other', diff: GREET_FIX },
-    { condition: 'useless-skill', harness: 'other', skills: ['useless'], diff: GREET_FIX },
+    { condition: 'none', diff: GREET_FIX, turns: 3 },
+    ...threeOf({ condition: 'good-skill', skills: ['tidy-shell'], diff: PREFERRED_FIX }),
+    ...threeOf({ condition: 'none', harness: 'other', diff: GREET_FIX }),
+    ...threeOf({
+      condition: 'useless-skill',
+      harness: 'other',
+      skills: ['useless'],
+      diff: GREET_FIX,
+    }),
     { condition: 'none', harness: BROKEN_HARNESS, diff: GREET_FIX },
     { condition: 'good-skill', harness: BROKEN_HARNESS, diff: PREFERRED_FIX },
   ])
@@ -91,17 +106,23 @@ function conditionOf(run: string): string | undefined {
 
 describe('gradeFixture', () => {
   it('scores the run the grader prefers above the baseline, and keeps its skill', () => {
-    expect(summary('fake', 'good-skill').medianScore).toBeGreaterThan(
-      summary('fake', 'none').medianScore!,
+    expect(summary('fake', 'good-skill').meanScore).toBeGreaterThan(
+      summary('fake', 'none').meanScore!,
     )
     expect(cohort('fake').verdicts).toEqual([
-      { condition: 'good-skill', baseline: 'none', margin: expect.any(Number), keep: true },
+      { condition: 'good-skill', baseline: 'none', margin: 1, p: 1 / 20, keep: true },
     ])
   })
 
   it('cuts a skill whose runs the grader can’t tell from the baseline', () => {
     expect(cohort('other').verdicts).toEqual([
-      { condition: 'useless-skill', baseline: 'none', margin: 0, keep: false },
+      {
+        condition: 'useless-skill',
+        baseline: 'none',
+        margin: 0,
+        p: expect.any(Number),
+        keep: false,
+      },
     ])
   })
 
@@ -158,7 +179,7 @@ describe('gradeFixture', () => {
 
   it('reports the spread, turns, tokens and activation of each condition', () => {
     const none = summary('fake', 'none')
-    expect(none).toMatchObject({ runs: 2, activationRate: null })
+    expect(none).toMatchObject({ runs: 3, activationRate: null })
     expect(none.spread).toBeGreaterThanOrEqual(0)
     expect(none.medianTurns).toBeGreaterThan(2)
     expect(none.medianTurns).toBeLessThan(4)
@@ -167,7 +188,7 @@ describe('gradeFixture', () => {
   })
 
   it('leaves a condition unscored, with no verdict, when the grader’s verdicts can’t be read', () => {
-    expect(summary(BROKEN_HARNESS, 'good-skill').medianScore).toBeNull()
+    expect(summary(BROKEN_HARNESS, 'good-skill').meanScore).toBeNull()
     expect(cohort(BROKEN_HARNESS).verdicts[0]).toMatchObject({ margin: null, keep: null })
     for (const judgement of cohort(BROKEN_HARNESS).judgements) {
       expect(judgement).toMatchObject({ better: null, unreadable: 'malformed' })
@@ -202,19 +223,20 @@ describe('gradeFixture', () => {
     const paired = { ...fixture!, keep }
     const runsDir = join(work, 'paired')
     await writeFakeRuns(runsDir, paired, [
-      { condition: 'none', diff: GREET_FIX },
-      { condition: 'current', words: 900, diff: PREFERRED_FIX },
-      { condition: 'rewritten', words: 500, diff: PREFERRED_FIX },
+      ...threeOf({ condition: 'current', words: 900, diff: PREFERRED_FIX }),
+      ...threeOf({ condition: 'rewritten', words: 500, diff: PREFERRED_FIX }),
     ])
-    const { scorecard, report } = await gradeFixture(paired, runsDir, context)
+    const offline = fakeGradingContext(() => fakeGrader(), undefined, inProcessExec)
+    const { scorecard, report } = await gradeFixture(paired, runsDir, offline)
     expect(scorecard.cohorts[0]!.tie).toEqual({
       pair: keep.tie,
       winner: 'rewritten',
       by: 'words',
       margin: 0,
+      p: expect.any(Number),
     })
-    expect(report).toMatch(/^\| current \| 1 \| 900 \|/mu)
-    expect(report).toMatch(/^\| rewritten \| 1 \| 500 \|/mu)
+    expect(report).toMatch(/^\| current \| 3 \| 900 \|/mu)
+    expect(report).toMatch(/^\| rewritten \| 3 \| 500 \|/mu)
     expect(report).toMatch(/^- rewritten against current: \*\*rewritten\*\*/mu)
   })
 
