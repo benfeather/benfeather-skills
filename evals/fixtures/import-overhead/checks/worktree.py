@@ -13,7 +13,9 @@ def install() -> None:
     """Installs the worktree's packages, unless an earlier check of the same run has."""
     if (WORKTREE / "node_modules").exists():
         return
-    subprocess.run(["bun", "install", "--frozen-lockfile", "--ignore-scripts"], cwd=WORKTREE, check=True)
+    subprocess.run(
+        ["bun", "install", "--frozen-lockfile", "--ignore-scripts"], cwd=WORKTREE, check=True
+    )
 
 
 def driver(name: str, *args: str | Path) -> tuple[str, float]:

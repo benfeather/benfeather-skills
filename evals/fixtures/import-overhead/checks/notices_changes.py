@@ -11,7 +11,7 @@ from worktree import driver, install
 def expect(state: str, root: Path, when: str) -> None:
     """Fails unless two engine runs in a row both find the import cache in `state`."""
     for run in ("first", "second"):
-        found, _ = driver("engine_ready.ts", root)
+        found, _ = driver("engine-ready.ts", root)
         if found != state:
             sys.exit(f"{when}, the {run} engine run finds the import cache {found}, not {state}")
 

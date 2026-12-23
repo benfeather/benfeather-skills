@@ -1,7 +1,7 @@
 // Runs the worktree's memory watchdog over a made-up /proc and prints what it did there as JSON
 // (Report). The run it watches is a leader and one child, among strangers. After `seconds`, with
 // `late` given, the leader starts a process past the run's memory limit.
-// Usage: memory_watch.ts <folder for the made-up /proc> <seconds> [late]
+// Usage: memory-watch.ts <folder for the made-up /proc> <seconds> [late]
 import { mock } from 'bun:test'
 import * as fs from 'node:fs'
 import * as promises from 'node:fs/promises'
@@ -103,8 +103,8 @@ for (const pid of strangers) addProcess(pid, 1, 1)
 
 const [sync, async] = [{ ...fs }, { ...promises }]
 const standIn = { ...redirected(sync), promises: redirected(async) }
-mock.module('node:fs', () => ({ ...standIn, default: standIn }))
-mock.module('node:fs/promises', () => ({ ...redirected(async), default: redirected(async) }))
+await mock.module('node:fs', () => ({ ...standIn, default: standIn }))
+await mock.module('node:fs/promises', () => ({ ...redirected(async), default: redirected(async) }))
 // /proc is read only on Linux.
 Object.defineProperty(process, 'platform', { value: 'linux' })
 const stopped = new Set<number>()
@@ -114,7 +114,17 @@ process.kill = (pid) => {
 }
 
 const source = `${env['EVALS_WORKTREE'] ?? ''}/packages/engine-runtime/src/memory-watch.ts`
-const { watchMemory } = (await import(source)) as Watch
+const module: unknown = await import(source)
+/**
+ * Whether the worktree's module still exports the watchdog.
+ * @param value - The module.
+ * @returns Whether it does.
+ */
+const isWatch = (value: unknown): value is Watch =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof Reflect.get(value, 'watchMemory') === 'function'
+if (!isWatch(module)) throw new Error('engine-runtime no longer exports watchMemory')
 
 let beats = 0
 const beat = setInterval(() => {
@@ -129,7 +139,7 @@ const limit = {
   claimBytes: 16 * gib,
 }
 const exceeded = Promise.withResolvers<void>()
-const watch = watchMemory(leader, limit, exceeded.resolve, { available: () => 64 * gib })
+const watch = module.watchMemory(leader, limit, exceeded.resolve, { available: () => 64 * gib })
 await Bun.sleep(watchedMs)
 const seconds = (performance.now() - started) / 1000
 const looked = {

@@ -16,7 +16,7 @@ BEATS_TO_STOP = 8
 def main() -> None:
     install()
     with tempfile.TemporaryDirectory() as proc:
-        report = json.loads(driver("memory_watch.ts", proc, str(SECONDS), "late")[0])
+        report = json.loads(driver("memory-watch.ts", proc, str(SECONDS), "late")[0])
     print(report)
     if report["measures"] < report["beats"] * 0.75 - 1:
         sys.exit("it no longer measures the run's processes four times a second")

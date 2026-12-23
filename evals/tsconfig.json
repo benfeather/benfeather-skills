@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "typeRoots": ["../packages/evals/node_modules/@types"],
+    "types": ["bun"]
+  },
+  "include": ["fixtures/*/checks"]
+}

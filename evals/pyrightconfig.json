@@ -4,7 +4,8 @@
   "extraPaths": [
     "fixtures/false-premise/checks",
     "fixtures/false-premise/repo",
-    "fixtures/false-premise/repo/vendor"
+    "fixtures/false-premise/repo/vendor",
+    "fixtures/import-overhead/checks"
   ],
   "typeCheckingMode": "standard"
 }

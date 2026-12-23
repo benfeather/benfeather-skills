@@ -12,7 +12,7 @@ SECONDS = 4
 def main() -> None:
     install()
     with tempfile.TemporaryDirectory() as proc:
-        report = json.loads(driver("memory_watch.ts", proc, str(SECONDS))[0])
+        report = json.loads(driver("memory-watch.ts", proc, str(SECONDS))[0])
     print(report)
     # A loaded machine fires fewer beats in the time, so either measure of a second will do.
     allowed = max(report["seconds"], report["beats"] / 4) + 1

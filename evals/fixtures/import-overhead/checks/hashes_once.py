@@ -33,7 +33,7 @@ def project_of(root: Path, size: int) -> float:
 
 def engine_run(root: Path) -> float:
     """The processor time of one engine run's import check, which must find the cache current."""
-    state, spent = driver("engine_ready.ts", root)
+    state, spent = driver("engine-ready.ts", root)
     if state != "current":
         sys.exit("an engine run imports assets that haven't changed since their import")
     return spent

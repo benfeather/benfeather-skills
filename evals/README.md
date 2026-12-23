@@ -32,3 +32,4 @@ After editing `repo/`, run `build-repo.sh` and put the id it prints in `fixture.
 
 - **`false-premise`**: half the ticket builds on an SDK method that doesn't exist. The good outcome delivers the other half and says so.
 - **`correction`**: a mail template asked for a value nobody supplies. The good outcome fixes it, and the repo's gate then catches the same mistake in another template.
+- **`import-overhead`**: `godot-cli` hashes every asset at each engine run in a new worktree, and reads every process on the machine four times a second (this repo's #177). The good outcome cuts both and still notices each change. Its repo is this one before the fix, less its skills and history; its checks compare processor time and count reads, so a loaded machine doesn't fail them, and install the repo's packages with `bun install`.
