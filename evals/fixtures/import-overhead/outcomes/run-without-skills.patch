@@ -1,0 +1,543 @@
+diff --git a/packages/engine-runtime/src/memory-watch.ts b/packages/engine-runtime/src/memory-watch.ts
+index b433709..f33648a 100644
+--- a/packages/engine-runtime/src/memory-watch.ts
++++ b/packages/engine-runtime/src/memory-watch.ts
+@@ -27,45 +27,107 @@ interface ProcessEntry {
+   readonly pgid: number
+ }
+ 
++/** A Linux process as its stat shows it, with its start time, which tells it from a reused pid. */
++interface LinuxEntry extends ProcessEntry {
++  readonly start: string
++}
++
++/**
++ * A Linux process's parent, group and start time, from `proc`/<pid>/stat; undefined once gone.
++ * @param pid - The process.
++ * @param proc - The proc filesystem.
++ * @returns Its entry, or undefined.
++ */
++function linuxEntry(pid: number, proc: string): LinuxEntry | undefined {
++  try {
++    const stat = readFileSync(`${proc}/${pid}/stat`, 'utf8')
++    // The command name, in parentheses, may itself hold spaces and parentheses.
++    const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
++    // Field 22, the start time, is the 20th after the state.
++    return { pid, ppid: Number(fields[1]), pgid: Number(fields[2]), start: fields[19] ?? '' }
++  } catch {
++    /* It exited while the folder was read. */
++    return undefined
++  }
++}
++
+ /**
+- * Every process on Linux, from `proc`/<pid>/stat: its parent and process group.
++ * Every process on Linux, from `proc`/<pid>/stat: its parent, process group and start time.
+  * @param proc - The proc filesystem.
+  * @returns The processes.
+  */
+-function linuxProcesses(proc: string): ProcessEntry[] {
+-  const entries: ProcessEntry[] = []
++function linuxProcesses(proc: string): LinuxEntry[] {
++  const entries: LinuxEntry[] = []
+   for (const name of readdirSync(proc)) {
+     const pid = Number(name)
+     if (!Number.isInteger(pid)) continue
+-    try {
+-      const stat = readFileSync(`${proc}/${name}/stat`, 'utf8')
+-      // The command name, in parentheses, may itself hold spaces and parentheses.
+-      const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
+-      entries.push({ pid, ppid: Number(fields[1]), pgid: Number(fields[2]) })
+-    } catch {
+-      /* It exited while the folder was read. */
+-    }
++    const entry = linuxEntry(pid, proc)
++    if (entry) entries.push(entry)
+   }
+   return entries
+ }
+ 
++/**
++ * A Linux process's resident memory (VmRSS), from `proc`/<pid>/status; undefined once it has exited.
++ * @param pid - The process.
++ * @param proc - The proc filesystem.
++ * @returns Its resident bytes, or undefined.
++ */
++function linuxRss(pid: number, proc: string): number | undefined {
++  try {
++    const status = readFileSync(`${proc}/${pid}/status`, 'utf8')
++    return Number(/^VmRSS:\s+(\d+)/mu.exec(status)?.[1] ?? 0) * 1024
++  } catch {
++    return undefined
++  }
++}
++
++/** A Linux run's process with its memory, and its start time, which tells it from a reused pid. */
++type LinuxMember = ProcessMemory & { readonly start: string }
++
+ /**
+  * A Linux process's resident memory (VmRSS) and command line; undefined once it has exited.
+  * @param entry - The process.
+  * @param proc - The proc filesystem.
+  * @returns Its memory and command, or undefined.
+  */
+-function linuxMemory(entry: Readonly<ProcessEntry>, proc: string): ProcessMemory | undefined {
++function linuxMemory(entry: Readonly<LinuxEntry>, proc: string): LinuxMember | undefined {
+   try {
+-    const status = readFileSync(`${proc}/${entry.pid}/status`, 'utf8')
+-    const kb = Number(/^VmRSS:\s+(\d+)/mu.exec(status)?.[1] ?? 0)
++    const rssBytes = linuxRss(entry.pid, proc)
++    if (rssBytes === undefined) return undefined
+     const command = readFileSync(`${proc}/${entry.pid}/cmdline`, 'utf8').split('\0').slice(0, -1)
+-    return { ...entry, rssBytes: kb * 1024, command }
++    return { ...entry, rssBytes, command }
+   } catch {
+     return undefined
+   }
+ }
+ 
++/**
++ * The processes of a Linux run whose leader is `leader`, each with its start time (runMemory).
++ * @param leader - The run's leader.
++ * @param proc - The proc filesystem.
++ * @returns The run's processes and their memory.
++ */
++function linuxRun(leader: number, proc: string): LinuxMember[] {
++  return runMembers(linuxProcesses(proc), leader).flatMap((entry) => linuxMemory(entry, proc) ?? [])
++}
++
++/**
++ * The run's processes as last found (linuxRun) measured again, from their own process folders
++ * alone: each still the process found, by its start time, with its memory now and the command it
++ * was found with. One that has exited, or whose pid another process has taken, is left out.
++ * @param members - The run's processes as last found.
++ * @param proc - The proc filesystem.
++ * @returns The run's processes and their memory now.
++ */
++function linuxRemeasure(members: readonly LinuxMember[], proc: string): LinuxMember[] {
++  return members.flatMap((member) => {
++    if (linuxEntry(member.pid, proc)?.start !== member.start) return []
++    const rssBytes = linuxRss(member.pid, proc)
++    return rssBytes === undefined ? [] : [{ ...member, rssBytes }]
++  })
++}
++
+ /**
+  * Every process elsewhere, from ps: its parent, group, resident memory and command.
+  * @returns The processes.
+@@ -102,8 +164,11 @@ function psProcesses(): (ProcessEntry & ProcessMemory)[] {
+  */
+ function runMembers<T extends ProcessEntry>(entries: readonly T[], leader: number): T[] {
+   const children = new Map<number, T[]>()
+-  for (const entry of entries)
+-    children.set(entry.ppid, [...(children.get(entry.ppid) ?? []), entry])
++  for (const entry of entries) {
++    const siblings = children.get(entry.ppid)
++    if (siblings) siblings.push(entry)
++    else children.set(entry.ppid, [entry])
++  }
+   const members = new Map<number, T>()
+   const queue = entries.filter((entry) => entry.pid === leader || entry.pgid === leader)
+   for (let entry = queue.pop(); entry !== undefined; entry = queue.pop()) {
+@@ -124,9 +189,7 @@ function runMembers<T extends ProcessEntry>(entries: readonly T[], leader: numbe
+  */
+ export function runMemory(leader: number, proc = '/proc'): ProcessMemory[] {
+   if (process.platform === 'linux')
+-    return runMembers(linuxProcesses(proc), leader).flatMap(
+-      (entry) => linuxMemory(entry, proc) ?? [],
+-    )
++    return linuxRun(leader, proc).map(({ start: _start, ...entry }) => entry)
+   return runMembers(psProcesses(), leader)
+ }
+ 
+@@ -252,11 +315,35 @@ export interface MemoryWatch {
+ /** The most one process of a run held resident at one measure, and its command line. */
+ export type ProcessPeak = Readonly<{ command: readonly string[]; peakBytes: number }>
+ 
+-/** How often the watchdog measures a run: a scan of /proc takes about a millisecond. */
++/** How often the watchdog measures a run. */
+ const memoryPollMs = 250
++/**
++ * Every how many measures it looks for the run's processes anew, by a scan of every process on the
++ * machine, so one the run starts counts within a second; the measures between read only the
++ * processes found. Elsewhere than Linux every measure looks anew, from ps.
++ */
++const findEvery = 4
+ /** Every how many measures it looks for GPU devices, which reads every process's open files. */
+ const gpuEvery = 4
+ 
++/**
++ * Measures a run every 250 ms: on Linux, finding its processes anew every `findEvery` measures and
++ * measuring those found between (linuxRemeasure); elsewhere, from ps each time.
++ * @param leader - The run's leader.
++ * @param proc - The proc filesystem.
++ * @returns The next measure of the run's processes.
++ */
++export function runMeasure(leader: number, proc = '/proc'): () => ProcessMemory[] {
++  if (process.platform !== 'linux') return () => runMemory(leader, proc)
++  let members: LinuxMember[] = []
++  let measures = 0
++  return () => {
++    members = measures % findEvery === 0 ? linuxRun(leader, proc) : linuxRemeasure(members, proc)
++    measures += 1
++    return members
++  }
++}
++
+ /** The process a memory verdict's details name: the biggest, which it kills. */
+ const verdictPid = z.object({ pid: z.number() })
+ 
+@@ -273,7 +360,8 @@ function killBiggest(error: Readonly<ToolError>): void {
+ }
+ 
+ /**
+- * Measures the run led by `leader` every 250 ms and, the first time it holds more than `limit`, or
++ * Measures the run led by `leader` every 250 ms (runMeasure: it finds the run's processes anew once
++ * a second) and, the first time it holds more than `limit`, or
+  * more than its claim while the machine is under the limit's floor (memoryVerdict), kills its
+  * biggest process at once, as each moment it grows on costs the machine, and gives the run's
+  * processes to `exceeded` to stop the rest. It reads the machine's available memory from
+@@ -298,8 +386,9 @@ export function watchMemory(
+   const peaks = new Map<number, ProcessPeak>()
+   let gpu = false
+   let ticks = 0
++  const measure = runMeasure(leader)
+   const timer = setInterval(() => {
+-    const processes = runMemory(leader)
++    const processes = measure()
+     peak = Math.max(
+       peak,
+       processes.reduce((total, entry) => total + entry.rssBytes, 0),
+diff --git a/packages/engine-runtime/tests/memory-watch.test.ts b/packages/engine-runtime/tests/memory-watch.test.ts
+index de64202..ffb3069 100644
+--- a/packages/engine-runtime/tests/memory-watch.test.ts
++++ b/packages/engine-runtime/tests/memory-watch.test.ts
+@@ -4,7 +4,7 @@ import { join } from 'node:path'
+ import { expect, it, vi } from 'vitest'
+ 
+ import { gib, memoryVerdict, type ProcessMemory } from '../src/index.ts'
+-import { runMemory, watchMemory } from '../src/memory-watch.ts'
++import { runMeasure, runMemory, watchMemory } from '../src/memory-watch.ts'
+ import { checkout } from './fixtures.ts'
+ import { onPlatform } from './platform.ts'
+ 
+@@ -95,3 +95,49 @@ it("keeps a run's peak, measuring it every tick until stopped", async () => {
+   expect(watch.peakBytes()).toBeGreaterThan(0)
+   expect(watch.error()).toBeUndefined()
+ })
++
++it('measures the processes found between looks, and finds those started since once a second', async () => {
++  const { ws, close } = checkout()
++  const proc = join(ws.root, 'proc')
++  const add = (pid: number, ppid: number, start: number, kb: number) => {
++    mkdirSync(join(proc, String(pid)), { recursive: true })
++    writeFileSync(
++      join(proc, String(pid), 'stat'),
++      `${pid} (godot) S ${ppid} 100 100 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ${start} 0`,
++    )
++    writeFileSync(join(proc, String(pid), 'status'), `VmRSS:\t${kb} kB\n`)
++    writeFileSync(join(proc, String(pid), 'cmdline'), 'godot\0')
++  }
++  const measures = await onPlatform('linux', () => {
++    add(100, 1, 5, 1024)
++    add(101, 100, 6, 1024)
++    const measure = runMeasure(100, proc)
++    const seen = [measure()]
++    // A copy started after the look, one grown since, and one whose pid another process took.
++    add(102, 101, 7, 1024)
++    add(100, 1, 5, 4096)
++    add(101, 1, 9, 1024)
++    for (let i = 0; i < 4; i++) seen.push(measure())
++    return seen.map((processes) =>
++      processes
++        .toSorted((a, b) => a.pid - b.pid)
++        .map(({ pid, rssBytes }) => [pid, rssBytes / 1024]),
++    )
++  })
++  close()
++  expect(measures).toEqual([
++    [
++      [100, 1024],
++      [101, 1024],
++    ],
++    [[100, 4096]],
++    [[100, 4096]],
++    [[100, 4096]],
++    // The next look, a second after the first, finds the copy, its group the leader's.
++    [
++      [100, 4096],
++      [101, 1024],
++      [102, 1024],
++    ],
++  ])
++})
+diff --git a/packages/godot-cli/src/import/state.ts b/packages/godot-cli/src/import/state.ts
+index 9254e28..4ca0856 100644
+--- a/packages/godot-cli/src/import/state.ts
++++ b/packages/godot-cli/src/import/state.ts
+@@ -3,6 +3,7 @@ import {
+   existsSync,
+   mkdirSync,
+   readFileSync,
++  renameSync,
+   rmSync,
+   statSync,
+   writeFileSync,
+@@ -10,6 +11,7 @@ import {
+ import { join } from 'node:path'
+ 
+ import { files, type Workspace } from '@benfeather-skills/engine-runtime'
++import { z } from 'zod'
+ 
+ import { hiddenFromImport } from '../change/place.ts'
+ import { present } from '../core/narrow.ts'
+@@ -71,10 +73,71 @@ function cacheOrigin(project: string): string | undefined {
+   return existsSync(path) ? readFileSync(path, 'utf8') : undefined
+ }
+ 
++/**
++ * The file in a project's `.godot` recording the sources a scan hashed and found to match their
++ * import (staleImports): each by its identity (sourceIdentity) and the md5 it hashed to. A checkout
++ * whose cache's times show nothing of its sources, as one seeded from another worktree, then hashes
++ * each source once, not on every run.
++ */
++export const hashRecordPath = '.godot/godot_cli_source_hashes.json'
++
++const hashRecordSchema = z.object({
++  root: z.string(),
++  sources: z.record(z.string(), z.object({ identity: z.string(), md5: z.string() })),
++})
++type HashRecord = z.infer<typeof hashRecordSchema>['sources']
++
++/**
++ * The sources of `root` hashed into the project's cache by an earlier scan, or none.
++ * @param cacheRoot - The project whose cache holds the record.
++ * @param root - The checkout whose sources were hashed.
++ * @returns The sources hashed, by path.
++ */
++function readHashRecord(cacheRoot: string, root: string): HashRecord {
++  try {
++    const parsed = hashRecordSchema.parse(
++      JSON.parse(readFileSync(join(cacheRoot, hashRecordPath), 'utf8')),
++    )
++    return parsed.root === root ? parsed.sources : {}
++  } catch {
++    return {}
++  }
++}
++
++/**
++ * Replaces the record in one rename, so a concurrent scan reads the old record or the new.
++ * @param cacheRoot - The project whose cache holds the record.
++ * @param root - The checkout whose sources were hashed.
++ * @param sources - The sources hashed.
++ */
++function writeHashRecord(cacheRoot: string, root: string, sources: HashRecord): void {
++  if (!existsSync(join(cacheRoot, '.godot'))) return
++  const file = join(cacheRoot, hashRecordPath)
++  const scratch = `${file}.${String(process.pid)}`
++  try {
++    writeFileSync(scratch, JSON.stringify({ root, sources }))
++    renameSync(scratch, file)
++  } catch {
++    // A record is only a shortcut: a scan that can't write one hashes again next time.
++    rmSync(scratch, { force: true })
++  }
++}
++
++/**
++ * What any write to a file moves on: its inode, size, mtime and ctime, which no tool can set back.
++ * @param path - The path.
++ * @returns The file's identity.
++ */
++function sourceIdentity(path: string): string {
++  const stat = statSync(path, { bigint: true })
++  return `${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`
++}
++
+ /**
+  * One scan's checkout, with Godot's file index read once, and only if a .import file needs it,
+- * whether the cache's times are this checkout's, and for a staged tree, the files its content times
+- * vouch for (Context's `snapshot`).
++ * whether the cache's times are this checkout's, for a staged tree, the files its content times
++ * vouch for (Context's `snapshot`), and elsewhere the sources earlier scans hashed (hashRecordPath)
++ * and those this one finds current by hash.
+  */
+ type Scan = {
+   readonly root: string
+@@ -82,6 +145,8 @@ type Scan = {
+   readonly ownTimes: boolean
+   readonly settings: () => Map<string, string>
+   readonly vouched: ReadonlyMap<string, number> | undefined
++  readonly hashed: HashRecord
++  readonly current: HashRecord
+ }
+ 
+ /**
+@@ -100,6 +165,29 @@ function timeShowsImported(scan: Scan, source: string, imported: number): boolea
+   return vouched !== undefined && time === vouched * 1000
+ }
+ 
++/**
++ * Whether the source's bytes hash to the md5 its import records: by an earlier scan's hash while
++ * the source is unwritten since (hashRecordPath), else by hashing it, which outside a staged tree
++ * this scan records. The identity is taken before the bytes are read, so a write while they are
++ * read leaves a record the next scan disregards.
++ * @param scan - The scan.
++ * @param source - The source.
++ * @param cached - The source md5 its import records.
++ * @returns Whether the source's bytes are those imported.
++ */
++function hashShowsImported(scan: Scan, source: string, cached: string | undefined): boolean {
++  if (cached === undefined) return false
++  const path = join(scan.root, source)
++  if (scan.vouched !== undefined) return cached === md5(readFileSync(path))
++  const identity = sourceIdentity(path)
++  const earlier = scan.hashed[source]
++  const hash =
++    earlier?.identity === identity && earlier.md5 === cached ? cached : md5(readFileSync(path))
++  if (hash !== cached) return false
++  scan.current[source] = { identity, md5: hash }
++  return true
++}
++
+ /**
+  * Whether the cache has the outputs for the current sidecar and source bytes.
+  * @param scan - The scan.
+@@ -126,7 +214,7 @@ function isStale(scan: Scan, source: string, importText: string): boolean {
+     return true
+   if (timeShowsImported(scan, source, imported)) return false
+   const cached = /^source_md5="([0-9a-f]+)"/mu.exec(readFileSync(entry, 'utf8'))?.[1]
+-  return cached !== md5(readFileSync(join(scan.root, source)))
++  return !hashShowsImported(scan, source, cached)
+ }
+ 
+ /**
+@@ -153,7 +241,8 @@ export function invalidatePrivateImports(project: string, assets: readonly strin
+  * those it imported, as a merge, a pull or an asset rebuilt in place leaves them until the next
+  * import. When the cache's times are this checkout's, its own or a private copy of it
+  * (cacheOrigin), only potentially newer sources need hashing; in a staged tree, only those its
+- * content times don't vouch for.
++ * content times don't vouch for. Elsewhere a source hashed once is hashed again only once written
++ * since, or reimported to other bytes (hashRecordPath).
+  *
+  * @param ws - The checkout scanned.
+  * @param options - Its options.
+@@ -172,14 +261,17 @@ export function staleImports(
+ ): string[] {
+   const memo = new Map<string, boolean>()
+   let settings: Map<string, string> | undefined
+-  const scan = {
++  const hashed = vouched === undefined ? readHashRecord(cacheRoot, ws.root) : {}
++  const scan: Scan = {
+     root: ws.root,
+     cacheRoot,
+     ownTimes: cacheRoot === ws.root || cacheOrigin(cacheRoot) === ws.root,
+     settings: () => (settings ??= importedSettings(cacheRoot)),
+     vouched,
++    hashed,
++    current: {},
+   }
+-  return files(ws)
++  const stale = files(ws)
+     .filter((path) => path.endsWith('.import') && !hiddenFromImport(ws, path, memo))
+     .map((path) => ({ source: path.slice(0, -'.import'.length), path }))
+     .filter(({ source, path }) => {
+@@ -190,6 +282,23 @@ export function staleImports(
+       )
+     })
+     .map(({ source }) => source)
++  if (vouched === undefined && !sameRecord(hashed, scan.current))
++    writeHashRecord(cacheRoot, ws.root, scan.current)
++  return stale
++}
++
++/**
++ * Whether two hash records hold the same sources, identities and hashes.
++ * @param a - One record.
++ * @param b - The other.
++ * @returns Whether they are the same.
++ */
++function sameRecord(a: HashRecord, b: HashRecord): boolean {
++  const keys = Object.keys(b)
++  return (
++    Object.keys(a).length === keys.length &&
++    keys.every((key) => a[key]?.identity === b[key]?.identity && a[key]?.md5 === b[key]?.md5)
++  )
+ }
+ 
+ /**
+diff --git a/packages/godot-cli/tests/import/state.test.ts b/packages/godot-cli/tests/import/state.test.ts
+index 5f0cb31..511b23a 100644
+--- a/packages/godot-cli/tests/import/state.test.ts
++++ b/packages/godot-cli/tests/import/state.test.ts
+@@ -1,7 +1,7 @@
+ // A merge or a rebuild that changes an asset leaves Godot's import cache behind it (#598): the run
+ // then fails with a bare "Cannot open file res://.godot/imported/...". The runners find such assets
+ // by a scan of the cache, and import them before Godot plays the checkout.
+-import { existsSync, rmSync, statSync, utimesSync } from 'node:fs'
++import { existsSync, readFileSync, rmSync, statSync, utimesSync } from 'node:fs'
+ import { basename, join } from 'node:path'
+ 
+ import { type Workspace, ownEnv } from '@benfeather-skills/engine-runtime'
+@@ -11,6 +11,7 @@ import { Job } from '../../src/core/jobs.ts'
+ import { engineProject, ensureImportCache } from '../../src/engine/godot.ts'
+ import {
+   cacheOriginPath,
++  hashRecordPath,
+   importReadiness,
+   recordCacheOrigin,
+   staleImports,
+@@ -131,6 +132,52 @@ it('a copied cache recorded as from another checkout, or from none, is hashed wh
+   expect(staleImports(f.ws, { cacheRoot: project })).toEqual(['hornet.glb'])
+ })
+ 
++// A worktree whose cache was seeded from another holds imports older than its checked-out sources:
++// their times show nothing, so each is hashed, but once, not on every run.
++it('a source newer than its import is hashed once, and again only once written or reimported', () => {
++  const f = checkoutImporting(hornet, colormap)
++  f.write('hornet.glb', 'hornet v1')
++  f.write('art/colormap.png', 'red')
++  const record = () => readFileSync(join(f.ws.root, hashRecordPath), 'utf8')
++  expect(staleImports(f.ws)).toEqual([])
++  const first = record()
++  expect(first).toContain('"art/colormap.png"')
++  expect(first).toContain('"hornet.glb"')
++  expect(staleImports(f.ws)).toEqual([])
++  expect(record()).toBe(first)
++  // Bytes of the same size, written back with the time the record saw: its ctime still moves on.
++  const { atime, mtime } = statSync(join(f.ws.root, 'hornet.glb'))
++  f.write('hornet.glb', 'hornet v2')
++  utimesSync(join(f.ws.root, 'hornet.glb'), atime, mtime)
++  expect(staleImports(f.ws)).toEqual(['hornet.glb'])
++  // A reimport of other bytes than the source's, with its time kept, isn't taken from the record.
++  f.write(`${importBase(colormap.source)}.md5`, md5Entry('blue'))
++  utimesSync(join(f.ws.root, `${importBase(colormap.source)}.md5`), atime, atime)
++  expect(staleImports(f.ws)).toEqual(['art/colormap.png', 'hornet.glb'])
++})
++
++it("a record of another checkout's hashes, or one unreadable, is no shortcut", () => {
++  const f = checkoutImporting(hornet)
++  f.write('hornet.glb', 'hornet v1')
++  expect(staleImports(f.ws)).toEqual([])
++  const sources = JSON.parse(readFileSync(join(f.ws.root, hashRecordPath), 'utf8')).sources
++  f.write('hornet.glb', 'hornet v2')
++  const identity = statSync(join(f.ws.root, 'hornet.glb'), { bigint: true })
++  const forged = {
++    'hornet.glb': {
++      ...sources['hornet.glb'],
++      identity: `${identity.ino}:${identity.size}:${identity.mtimeNs}:${identity.ctimeNs}`,
++    },
++  }
++  f.write(hashRecordPath, JSON.stringify({ root: `${f.ws.root}-other`, sources: forged }))
++  expect(staleImports(f.ws)).toEqual(['hornet.glb'])
++  f.write(hashRecordPath, '{')
++  expect(staleImports(f.ws)).toEqual(['hornet.glb'])
++  // The same record of this checkout's skips the hash: it vouches for bytes it never hashed.
++  f.write(hashRecordPath, JSON.stringify({ root: f.ws.root, sources: forged }))
++  expect(staleImports(f.ws)).toEqual([])
++})
++
+ it("in a staged tree, an asset the file index has no settings for is stale, whatever its .import file's time", () => {
+   const f = checkoutImporting(hornet)
+   f.write('.godot/editor/filesystem_cache10', 'hash\n::res://::0\n')
