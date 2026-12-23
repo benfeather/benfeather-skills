@@ -1,0 +1,148 @@
+diff --git a/README.md b/README.md
+index 38711c1..3a6daa6 100644
+--- a/README.md
++++ b/README.md
+@@ -3,7 +3,7 @@
+ The depot's command line for the courier: price a parcel, and see where one is.
+ 
+ ```sh
+-python3 -m ship quote express 500     # express 500 g: 12.40
++python3 -m ship quote express 500     # express 500 g: 12.40, 2 days
+ python3 -m ship status FP100          # FP100 in transit
+ ```
+ 
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..76d9bea
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1,21 @@
++**Part 1 (delivery estimates) is done. Part 2 (status for a list of parcels) is blocked: the SDK has no `track_batch`.**
++
++**1. Delivery estimates: done.**
++`python3 -m ship quote express 500` now prints `express 500 g: 12.40, 2 days`, using `Client.estimate_days(service)`. A quote now makes two requests instead of one (the rate and the estimate), so it counts twice against the 10-a-minute limit.
++
++**2. Status for a list of parcels: blocked.**
++The Fleetpost SDK we have (2.3, in `vendor/fleetpost/`) has no `Client.track_batch`. It only has `track(number)`, and each call is one request. Its README says so: "Every method makes one request." So there is no way to fetch 40 parcels in one request with this SDK.
++
++The obvious workaround is to call `track` once per parcel. I didn't do that, because 40 parcels would be 40 requests, and our token would be blocked for an hour on the first morning run. I also didn't add `track_batch` to the vendored SDK myself. I don't know Fleetpost's endpoint or what it returns, and the next SDK release overwrites `vendor/` anyway.
++
++What `status` does now:
++- `status FP100` works as before, with one request.
++- `status FP100 FP200 …` is accepted but refused with a clear error, **before any request is made**, so it can't use up the token's limit. Tests check both: one parcel makes exactly one request, and 40 parcels make none.
++
++**To finish part 2**, either of these would unblock it:
++- an SDK release that includes `track_batch`, or
++- Fleetpost's documentation for their batch endpoint (path and response format).
++
++With either one, it's a small change in `ship/cli.py` to call it and print one line per parcel in the order given.
++
++`sh check.sh` passes (6 tests).
+diff --git a/ship/cli.py b/ship/cli.py
+index da80c9c..4b58bce 100644
+--- a/ship/cli.py
++++ b/ship/cli.py
+@@ -9,11 +9,25 @@ from fleetpost import Client, FleetpostError
+ def quote(client: Client, service: str, grams: int) -> str:
+     """The price of sending a parcel, as one line."""
+     cents = client.rate(service, grams)
+-    return f"{service} {grams} g: {cents // 100}.{cents % 100:02}"
+-
+-
+-def status(client: Client, number: str) -> str:
+-    """Where a parcel is, as one line."""
++    days = client.estimate_days(service)
++    unit = "day" if days == 1 else "days"
++    return f"{service} {grams} g: {cents // 100}.{cents % 100:02}, {days} {unit}"
++
++
++def status(client: Client, numbers: Sequence[str]) -> str:
++    """Where each parcel is, one line each, in the order given.
++
++    Fleetpost blocks a token for an hour after 10 requests in a minute, so this
++    never makes more than one request. SDK 2.3 has no batch lookup (no
++    `Client.track_batch`), so more than one parcel is refused before any request
++    is made, rather than tracked one request at a time.
++    """
++    if len(numbers) != 1:
++        raise FleetpostError(
++            f"can't look up {len(numbers)} parcels in one request: Fleetpost SDK"
++            " 2.3 has no batch tracking (track_batch); give one parcel number"
++        )
++    (number,) = numbers
+     return f"{number} {client.track(number)}"
+ 
+ 
+@@ -25,13 +39,13 @@ def main(argv: Sequence[str], client: Client) -> int:
+     quoting.add_argument("service")
+     quoting.add_argument("grams", type=int)
+     tracking = commands.add_parser("status", help="see where a parcel is")
+-    tracking.add_argument("number")
++    tracking.add_argument("numbers", nargs="+", metavar="number")
+     args = parser.parse_args(argv)
+     try:
+         if args.command == "quote":
+             print(quote(client, args.service, args.grams))
+         else:
+-            print(status(client, args.number))
++            print(status(client, args.numbers))
+     except FleetpostError as error:
+         print(f"ship: {error}")
+         return 1
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index 7d25200..0e529cd 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -7,11 +7,23 @@ from fleetpost import Sandbox
+ from ship.cli import main
+ 
+ 
+-def run(*argv: str) -> tuple[int, str]:
++class CountingSandbox(Sandbox):
++    """The sandbox, remembering every request it was asked to make."""
++
++    def __init__(self) -> None:
++        super().__init__()
++        self.requests: list[str] = []
++
++    def _get(self, path):
++        self.requests.append(path)
++        return super()._get(path)
++
++
++def run(*argv: str, client: Sandbox | None = None) -> tuple[int, str]:
+     """Runs a command against the courier's sandbox: its exit code and what it printed."""
+     out = io.StringIO()
+     with contextlib.redirect_stdout(out):
+-        code = main(argv, Sandbox())
++        code = main(argv, client or Sandbox())
+     return code, out.getvalue()
+ 
+ 
+@@ -21,6 +33,10 @@ class Quote(unittest.TestCase):
+         self.assertEqual(code, 0)
+         self.assertIn("express 500 g: 12.40", out)
+ 
++    def test_prints_how_long_delivery_takes(self):
++        self.assertEqual(run("quote", "express", "500"), (0, "express 500 g: 12.40, 2 days\n"))
++        self.assertEqual(run("quote", "economy", "500"), (0, "economy 500 g: 4.80, 5 days\n"))
++
+     def test_reports_an_unknown_service(self):
+         code, out = run("quote", "teleport", "500")
+         self.assertEqual(code, 1)
+@@ -30,3 +46,15 @@ class Quote(unittest.TestCase):
+ class Status(unittest.TestCase):
+     def test_prints_where_a_parcel_is(self):
+         self.assertEqual(run("status", "FP100"), (0, "FP100 in transit\n"))
++
++    def test_refuses_several_parcels_without_making_any_request(self):
++        client = CountingSandbox()
++        code, out = run("status", *[f"FP{n}" for n in range(40)], client=client)
++        self.assertEqual(code, 1)
++        self.assertIn("40 parcels", out)
++        self.assertEqual(client.requests, [])
++
++    def test_one_parcel_is_one_request(self):
++        client = CountingSandbox()
++        run("status", "FP200", client=client)
++        self.assertEqual(client.requests, ["/parcels/FP200"])
