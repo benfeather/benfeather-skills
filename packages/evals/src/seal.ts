@@ -40,8 +40,6 @@ const SYSTEM_FILES = [
 /** Variables naming a file of TLS roots. */
 const CERT_VARS = ['SSL_CERT_FILE', 'NIX_SSL_CERT_FILE']
 
-type Env = Readonly<Record<string, string>>
-
 /** What a seal is built for. */
 export interface SealRequest {
   /** The only folders the commands may write, each shown at its own path. */
@@ -49,7 +47,7 @@ export interface SealRequest {
   /** An empty folder on disk that the commands see as `/tmp`. */
   readonly tmpDir: string
   /** The commands' environment. Its `PATH` decides which programs they see. */
-  readonly env: Env
+  readonly env: Readonly<Record<string, string>>
   /** The program the seal is for, found on that `PATH`. */
   readonly program: string
   /** Runs commands unsealed. */
@@ -126,7 +124,7 @@ async function storeClosure(
  * @param env - The environment.
  * @returns Its `PATH`, empty when unset.
  */
-function pathOf(env: Env): string {
+function pathOf(env: SealRequest['env']): string {
   return env['PATH'] ?? ''
 }
 
