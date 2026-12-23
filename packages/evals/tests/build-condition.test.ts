@@ -149,6 +149,17 @@ describe('buildCondition', () => {
       expect(condition.instructions).toBe('Minimal instructions.\n')
   })
 
+  it('adds a line to the shared instructions, and only for the build that asks', async () => {
+    const instruct = 'Begin by loading the `start` skill.'
+    const condition = await buildCondition(
+      { name: 'ours', plant: [], dir: join(root, 'instructed'), instruct },
+      context!,
+    )
+    expect(condition.instructions.startsWith(built!.ours.instructions)).toBe(true)
+    expect(condition.instructions.split('\n')).toContain(instruct)
+    expect(built!.ours.instructions).not.toContain(instruct)
+  })
+
   it('builds none with no skills and no revisions', async () => {
     expect(built!.none.skills).toEqual([])
     expect(built!.none.revisions).toEqual({})
@@ -318,6 +329,13 @@ describe('withCondition', () => {
       withCondition({ condition, plant: [], ...given }, async (each) => each)
     await expect(seen('none')).rejects.toMatchObject({ reason: 'bad-condition' })
     await expect(seen(join(CONDITIONS, 'greeting-style'))).rejects.toMatchObject({
+      reason: 'bad-condition',
+    })
+  })
+
+  it('refuses to add a line to a condition folder’s instructions', async () => {
+    const request = { condition: join(CONDITIONS, 'greeting-style'), plant: [], instruct: 'Hi.' }
+    await expect(withCondition(request, async (condition) => condition)).rejects.toMatchObject({
       reason: 'bad-condition',
     })
   })

@@ -35,6 +35,8 @@ export interface RunRecord {
   readonly words: number
   /** The commit each of the condition's skill sources was built from, by source. */
   readonly revisions: Readonly<Record<string, string>>
+  /** The user-level instructions the agent got, verbatim. */
+  readonly instructions: string
   readonly harness: string
   readonly tier: Tier
   readonly model: string

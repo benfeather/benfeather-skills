@@ -62,6 +62,7 @@ describe('runFixture', () => {
       condition: 'greeting-style',
       skills: ['shell-style'],
       words: request?.condition.words,
+      instructions: request?.condition.instructions,
       revisions: { 'greeting-source': 'f'.repeat(40) },
       harness: 'fake',
       tier: 'standard',

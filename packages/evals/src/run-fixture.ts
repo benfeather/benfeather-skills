@@ -29,9 +29,9 @@ export interface RunRequest {
  */
 function conditionFacts(
   condition: Condition,
-): Pick<RunRecord, 'condition' | 'skills' | 'words' | 'revisions'> {
-  const { name, skills, words, revisions } = condition
-  return { condition: name, skills, words, revisions }
+): Pick<RunRecord, 'condition' | 'skills' | 'words' | 'revisions' | 'instructions'> {
+  const { name, skills, words, revisions, instructions } = condition
+  return { condition: name, skills, words, revisions, instructions }
 }
 
 /**

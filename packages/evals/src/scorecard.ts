@@ -4,14 +4,6 @@ import { lowestP, permutationP } from './permutation-test.ts'
 import type { StoredRun } from './read-runs.ts'
 import type { CheckResult } from './run-checks.ts'
 
-/** The files a fixture's scorecard is written to, beside its run folders. */
-export const SCORECARD_FILES = {
-  /** {@link Scorecard} as JSON. */
-  json: 'scorecard.json',
-  /** The scorecard as Markdown tables, for a reader. */
-  report: 'scorecard.md',
-} as const
-
 /** A judgement not asked for, because its grader had stopped; a rerun asks for it. */
 export interface Skipped {
   readonly better: null

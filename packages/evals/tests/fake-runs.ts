@@ -40,6 +40,7 @@ export async function writeFakeRuns(
         commit: fixture.commit,
         condition,
         revisions: {},
+        instructions: '',
         skills,
         words,
         strippedSkillDirs: [],

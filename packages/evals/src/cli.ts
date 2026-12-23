@@ -26,7 +26,7 @@ const GRADER_LINES = [...HARNESSES.keys()]
 const USAGE = `Usage: skill-evals run --fixture <dir> --condition <${BUILT_CONDITIONS.join('|')}|dir>
                        --harness <${[...HARNESSES.keys()].join('|')}> --runs <dir>
                        [--skills <dir>] [--commit <rev>] [--as <name>] [--plant <skill-dir>]...
-                       [--tier <${TIERS.join('|')}>] [--effort <${EFFORTS.join('|')}>]
+                       [--instruct <line>] [--tier <${TIERS.join('|')}>] [--effort <${EFFORTS.join('|')}>]
 
 Runs the fixture's prompt once, headlessly, in a clone of its repo at the pinned
 commit, with a HOME holding only the condition's skills and instructions. Writes
@@ -36,12 +36,14 @@ this package ships in conditions/; ours from --skills, a committed skills folder
 at its repo's HEAD (default: skills/ at the root of the current repo), or at
 --commit. --as names that build, so one cohort can hold two: --as current
 --commit <rev>, and --as rewritten. --plant adds a skill folder to a built
-condition; any other --condition is a condition folder. The harness's
+condition, and --instruct a line to its user-level instructions; any other
+--condition is a condition folder. The harness's
 credential comes from the environment: CLAUDE_CODE_OAUTH_TOKEN (claude
 setup-token) or ANTHROPIC_API_KEY for claude, CODEX_API_KEY or
 CODEX_ACCESS_TOKEN for codex.
 
        skill-evals scorecard --fixture <dir> --runs <dir> [--grader <harness>:<model>]
+                             [--pair <condition>,<condition>]
 
 Grades every run of the fixture under <runs>/<fixture>/: replays the fixture's
 checks on each run's diff, has a grader judge each cross-condition pair of runs
@@ -51,6 +53,9 @@ rubric, keep rule, checks or check scripts. Needs the grader's credential.
 ${GRADER_LINES},
 unless --grader names one for every run, such as codex:gpt-6.3-astra. Verdicts
 are kept per grader, so changing it asks for them all again.
+--pair grades the runs of two conditions alone, into scorecard-<one>-vs-<other>
+files of their own: by the keep rule when one is its baseline, else as its tie
+pair, leaving the fixture's registration as it is.
 A grader that fails 3 judgements in a row, as on a usage limit, is stopped and its
 remaining judgements skipped; the other grader's cohorts are still graded, and the
 command exits 1. Rerun it later to ask only for the skipped and failed judgements.`
@@ -92,6 +97,21 @@ function chosenGrader(name: string | undefined): (harness: string) => Harness {
   return () => grader
 }
 
+/**
+ * Reads the two conditions `--pair` names.
+ *
+ * @param value - The flag's value.
+ * @returns The pair, or undefined when the flag is absent.
+ */
+function chosenPair(value: string | undefined): readonly [string, string] | undefined {
+  if (value === undefined) return undefined
+  const [one, other, ...rest] = value.split(',')
+  if (one === undefined || other === undefined || one === other || rest.length > 0) {
+    throw new UsageError('--pair must be <condition>,<condition>, two different ones')
+  }
+  return [one, other]
+}
+
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
@@ -104,6 +124,8 @@ const { values, positionals } = parseArgs({
     commit: { type: 'string' },
     as: { type: 'string' },
     grader: { type: 'string' },
+    pair: { type: 'string' },
+    instruct: { type: 'string' },
     tier: { type: 'string', default: 'standard' },
     effort: { type: 'string', default: 'medium' },
     help: { type: 'boolean', default: false },
@@ -127,6 +149,7 @@ try {
         graderFor: chosenGrader(values.grader),
         graderTimeoutMs: GRADER_TIMEOUT_MS,
       },
+      chosenPair(values.pair),
     )
     console.log(report)
     process.exitCode = scorecard.cohorts.some(({ stopped }) => stopped !== null) ? 1 : 0
@@ -145,9 +168,9 @@ try {
     const fixture = await loadFixture(values.fixture, spawnExec)
     const tier = oneOf<Tier>('tier', values.tier, TIERS)
     const effort = oneOf<Effort>('effort', values.effort, EFFORTS)
-    const { condition: chosen, plant, runs, skills, commit, as } = values
+    const { condition: chosen, plant, runs, skills, commit, as, instruct } = values
     const { dir, run } = await withCondition(
-      { condition: chosen, plant, skills, commit, as },
+      { condition: chosen, plant, skills, commit, as, instruct },
       (condition) =>
         runFixture(
           {
