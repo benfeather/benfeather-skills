@@ -6,7 +6,7 @@ import type { Effort, Harness, Tier } from './harness.ts'
 import { assertSawCondition, type Condition } from './load-condition.ts'
 import type { Fixture } from './load-fixture.ts'
 import { registrationOf } from './registration.ts'
-import { AGENT_TIMEOUT_MS, type AgentContext, runAgent } from './run-agent.ts'
+import { AGENT_TIMEOUT_MS, runAgent, type RunContext } from './run-agent.ts'
 import { type Run, RUN_WORK_PREFIX, type RunRecord, writeRun } from './run-record.ts'
 import { diffSince, prepareRunClone } from './worktree.ts'
 
@@ -37,11 +37,12 @@ function conditionFacts(
 /**
  * Runs a fixture once: clones its repo at the pinned commit into a temporary folder outside
  * any repo, cut loose from the fixture and stripped of the repo's own skills, runs the harness
- * there in a sandbox HOME built from the condition with the fixture's stub tools, and writes
+ * there, sealed off from the rest of the machine where it can be, in a sandbox HOME built from
+ * the condition with the fixture's stub tools, and writes
  * the run folder. The clone and sandbox are deleted afterwards.
  *
  * @param request - What to run.
- * @param context - Commands, clock and parent environment.
+ * @param context - Commands, clock, parent environment and seal.
  * @returns The run folder (`<runsDir>/<fixture>/<startedAt>-<harness>-<condition>`) and what it holds.
  * @throws EvalsError when there is no credential, git fails, or the harness would load or did load
  * skills its condition doesn't hold (`stray-skills`) or lack one it does (`missing-skills`),
@@ -50,7 +51,7 @@ function conditionFacts(
  */
 export async function runFixture(
   request: RunRequest,
-  context: AgentContext,
+  context: RunContext,
 ): Promise<{ readonly dir: string; readonly run: Run }> {
   const { fixture, condition, harness, tier, effort, runsDir } = request
   const startedAt = context.now().toISOString()
@@ -59,7 +60,7 @@ export async function runFixture(
   try {
     const cwd = join(work, 'repo')
     const strippedSkillDirs = await prepareRunClone(fixture, cwd, context.exec)
-    const { result, durationMs, transcript, activation } = await runAgent(
+    const { result, durationMs, transcript, activation, sealRefusal } = await runAgent(
       {
         harness,
         condition,
@@ -69,6 +70,7 @@ export async function runFixture(
         homeDir: join(work, 'home'),
         timeoutMs: AGENT_TIMEOUT_MS,
         listSkillsFirst: true,
+        sealing: { seal: context.seal, tmpDir: join(work, 'tmp') },
       },
       context,
     )
@@ -87,6 +89,8 @@ export async function runFixture(
         exitCode: result.exitCode,
         strippedSkillDirs,
         ...transcript,
+        sealed: sealRefusal === null,
+        sealRefusal,
         registration: registrationOf(fixture),
       },
       activation,
@@ -94,14 +98,39 @@ export async function runFixture(
       stderr: result.stderr,
       diff: await diffSince(cwd, fixture.commit, context.exec),
     }
-    const dir = join(
-      runsDir,
-      fixture.name,
-      `${startedAt.replaceAll(':', '-')}-${harness.name}-${condition.name}`,
-    )
+    const name = `${startedAt.replaceAll(':', '-')}-${harness.name}-${condition.name}`
+    const dir = join(runsDir, fixture.name, name)
     await mkdir(join(runsDir, fixture.name), { recursive: true })
     await writeRun(dir, run)
     return { dir, run }
+  } finally {
+    await rm(work, { recursive: true, force: true })
+  }
+}
+
+/**
+ * Says whether runs on this machine are sealed, without running an agent.
+ *
+ * @param harness - The harness.
+ * @param context - Commands, parent environment and seal.
+ * @returns Why they aren't, or null when they are.
+ */
+export async function whyUnsealed(
+  harness: Harness,
+  context: Pick<RunContext, 'exec' | 'parentEnv' | 'seal'>,
+): Promise<string | null> {
+  const [program] = harness.command({ prompt: '', model: '', effort: 'low' })
+  const env = Object.fromEntries(
+    Object.entries(context.parentEnv).flatMap(([name, value]) =>
+      value === undefined ? [] : [[name, value] as const],
+    ),
+  )
+  const work = await realpath(await mkdtemp(join(tmpdir(), RUN_WORK_PREFIX)))
+  try {
+    const [cwd, tmpDir] = [join(work, 'repo'), join(work, 'tmp')]
+    await Promise.all([mkdir(cwd), mkdir(tmpDir)])
+    const sealing = await context.seal({ folders: [cwd], tmpDir, env, program, exec: context.exec })
+    return 'refusal' in sealing ? sealing.refusal : null
   } finally {
     await rm(work, { recursive: true, force: true })
   }

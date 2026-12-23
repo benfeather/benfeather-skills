@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { spawnExec } from '../src/exec.ts'
 import { type Condition, loadCondition } from '../src/load-condition.ts'
 import { type Fixture, loadFixture } from '../src/load-fixture.ts'
+import type { Seal } from '../src/seal.ts'
 
 /** The harness fixtures this package ships: task fixtures and conditions. */
 export const FIXTURES = join(import.meta.dirname, '../fixtures')
@@ -25,6 +26,13 @@ export async function loadGreet(): Promise<{ fixture: Fixture; condition: Condit
   ])
   return { fixture, condition }
 }
+
+/**
+ * A machine that can't seal, for tests about anything else.
+ *
+ * @returns Its refusal.
+ */
+export const noSeal: Seal = () => Promise.resolve({ refusal: 'a test needs none' })
 
 /** A diff that does the synthetic greet task, as a run would record it. */
 export const GREET_FIX = `diff --git a/greet.sh b/greet.sh

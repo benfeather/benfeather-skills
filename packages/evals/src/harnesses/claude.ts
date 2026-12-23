@@ -45,7 +45,7 @@ function builtinsOffSettings(builtins: ClaudeBuiltins): object {
  * @param request - The prompt, model and effort.
  * @returns The command.
  */
-function command(request: AgentRequest): readonly string[] {
+function command(request: AgentRequest): ReturnType<Harness['command']> {
   const { prompt, model, effort } = request
   return [
     'claude',

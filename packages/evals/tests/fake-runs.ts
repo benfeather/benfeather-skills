@@ -44,6 +44,8 @@ export async function writeFakeRuns(
         skills,
         words,
         strippedSkillDirs: [],
+        sealed: true,
+        sealRefusal: null,
         harness,
         tier: 'standard',
         model: `${harness}-standard`,

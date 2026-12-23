@@ -167,6 +167,7 @@ export async function judge(
         homeDir: join(work, 'home'),
         timeoutMs: context.graderTimeoutMs,
         listSkillsFirst: false,
+        sealing: undefined,
       },
       context,
     )

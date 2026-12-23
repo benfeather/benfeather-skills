@@ -65,11 +65,18 @@
           # selftests job fetches one on Linux
           macOnly = [ pkgs.blender ];
           # unshare and ip give each engine test a network of its own, Xvfb a display to record and
-          # sway a Wayland one
+          # sway a Wayland one. bubblewrap seals an eval run's agent, which sees no program from
+          # outside this shell, so curl, jq, ps, ripgrep and which are here for it
           linuxOnly = with pkgs; [
+            bubblewrap
+            curl
             iproute2
+            jq
+            procps
+            ripgrep
             sway-unwrapped
             util-linux
+            which
             xvfb
           ];
         in

@@ -4,12 +4,12 @@ import { parseArgs } from 'node:util'
 
 import { BUILT_CONDITIONS, withCondition } from './build-condition.ts'
 import { EvalsError } from './evals-error.ts'
-import { spawnExec } from './exec.ts'
 import { gradeFixture } from './grade-fixture.ts'
 import type { Effort, Harness, Tier } from './harness.ts'
 import { GRADER_TIMEOUT_MS, graderFor, HARNESSES, namedGrader } from './harnesses/all.ts'
 import { loadFixture } from './load-fixture.ts'
-import { runFixture } from './run-fixture.ts'
+import { machine } from './machine.ts'
+import { runFixture, whyUnsealed } from './run-fixture.ts'
 
 const TIERS: readonly Tier[] = ['fast', 'standard', 'deep']
 
@@ -40,7 +40,14 @@ condition, and --instruct a line to its user-level instructions; any other
 --condition is a condition folder. The harness's
 credential comes from the environment: CLAUDE_CODE_OAUTH_TOKEN (claude
 setup-token) or ANTHROPIC_API_KEY for claude, CODEX_API_KEY or
-CODEX_ACCESS_TOKEN for codex.
+CODEX_ACCESS_TOKEN for codex. On Linux the agent is sealed: it sees its clone, its
+HOME and its programs, and nothing else of the machine. Elsewhere, or without
+bwrap, the run is made unsealed, and says so on stderr and in run.json.
+
+       skill-evals seal --harness <harness>
+
+Exits 0 when this machine can seal the harness's agents, and 1, saying why, when
+it can't.
 
        skill-evals scorecard --fixture <dir> --runs <dir> [--grader <harness>:<model>]
                              [--pair <condition>,<condition>]
@@ -76,6 +83,19 @@ function oneOf<T extends string>(
   const match = allowed.find((option) => option === value)
   if (match === undefined) throw new UsageError(`--${name} must be one of ${allowed.join(', ')}`)
   return match
+}
+
+/**
+ * Finds the harness `--harness` names.
+ *
+ * @param name - The flag's value.
+ * @returns The harness.
+ */
+function chosenHarness(name: string | undefined): Harness {
+  const harness = HARNESSES.get(name ?? '')
+  if (harness === undefined)
+    throw new UsageError(`--harness must be one of ${[...HARNESSES.keys()].join(', ')}`)
+  return harness
 }
 
 /** The command line is wrong. */
@@ -125,12 +145,10 @@ try {
       throw new UsageError('--fixture and --runs are required')
     }
     const { scorecard, report } = await gradeFixture(
-      await loadFixture(values.fixture, spawnExec),
+      await loadFixture(values.fixture, machine.exec),
       values.runs,
       {
-        exec: spawnExec,
-        now: () => new Date(),
-        parentEnv: process.env,
+        ...machine,
         graderFor: chosenGrader(values.grader),
         graderTimeoutMs: GRADER_TIMEOUT_MS,
       },
@@ -138,8 +156,12 @@ try {
     )
     console.log(report)
     process.exitCode = scorecard.cohorts.some(({ stopped }) => stopped !== null) ? 1 : 0
+  } else if (positionals[0] === 'seal') {
+    const refusal = await whyUnsealed(chosenHarness(values.harness), machine)
+    console.log(refusal ?? 'agents run sealed here')
+    process.exitCode = refusal === null ? 0 : 1
   } else {
-    if (positionals[0] !== 'run') throw new UsageError('the commands are run and scorecard')
+    if (positionals[0] !== 'run') throw new UsageError('the commands are run, seal and scorecard')
     if (
       values.fixture === undefined ||
       values.condition === undefined ||
@@ -147,10 +169,8 @@ try {
     ) {
       throw new UsageError('--fixture, --condition and --runs are required')
     }
-    const harness = HARNESSES.get(values.harness ?? '')
-    if (harness === undefined)
-      throw new UsageError(`--harness must be one of ${[...HARNESSES.keys()].join(', ')}`)
-    const fixture = await loadFixture(values.fixture, spawnExec)
+    const harness = chosenHarness(values.harness)
+    const fixture = await loadFixture(values.fixture, machine.exec)
     const tier = oneOf<Tier>('tier', values.tier, TIERS)
     const effort = oneOf<Effort>('effort', values.effort, EFFORTS)
     const { condition: chosen, plant, runs, skills, commit, as, instruct } = values
@@ -166,7 +186,7 @@ try {
             effort,
             runsDir: runs,
           },
-          { exec: spawnExec, now: () => new Date(), parentEnv: process.env },
+          machine,
         ),
     )
     const { record, activation } = run
@@ -175,6 +195,7 @@ try {
       `exit ${record.exitCode}, ${record.completed ? 'completed' : 'incomplete'}, ${record.turns} turns, ` +
         `${record.tokens.output} output tokens, cost ${record.costUsd ?? 'n/a'}, ${activation.length} skill files opened`,
     )
+    if (record.sealRefusal !== null) console.error(`not sealed: ${record.sealRefusal}`)
     process.exitCode = record.exitCode === 0 && record.completed ? 0 : 1
   }
 } catch (error) {

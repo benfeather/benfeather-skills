@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { spawnExec } from '../src/exec.ts'
 import { AGENT_TIMEOUT_MS, type AgentOutcome, runAgent } from '../src/run-agent.ts'
+import type { Seal } from '../src/seal.ts'
 import { fakeHarness } from './fake-harness.ts'
 import { loadGreet } from './harness-fixtures.ts'
 
@@ -36,6 +37,7 @@ async function runPrompt(prompt: string): Promise<AgentOutcome> {
       homeDir: join(work, 'home'),
       timeoutMs: AGENT_TIMEOUT_MS,
       listSkillsFirst: true,
+      sealing: undefined,
     },
     {
       exec: spawnExec,
@@ -54,5 +56,32 @@ describe('runAgent', () => {
   it('logs nothing for a prompt invoking a skill the condition doesn’t hold', async () => {
     const { activation } = await runPrompt('/grilling Fix greet.sh.')
     expect(activation).toEqual([{ skill: 'shell-style', file: 'SKILL.md', tool: 'sh' }])
+  })
+
+  it('leaves a harness on the parent’s login unsealed, since it rewrites that file', async () => {
+    work = await mkdtemp(join(tmpdir(), 'evals-agent-'))
+    await mkdir(join(work, 'parent'))
+    await writeFile(join(work, 'parent', 'login.json'), '{}')
+    const { condition } = await loadGreet()
+    const seal: Seal = () => Promise.reject(new Error('sealed a run on the login file'))
+    const { sealRefusal } = await runAgent(
+      {
+        harness: { ...fakeHarness, loginFile: 'login.json' },
+        condition,
+        request: { prompt: 'Fix greet.sh.', model: 'fake-fast', effort: 'low' },
+        cwd: work,
+        bin: undefined,
+        homeDir: join(work, 'home'),
+        timeoutMs: AGENT_TIMEOUT_MS,
+        listSkillsFirst: false,
+        sealing: { seal, tmpDir: join(work, 'tmp') },
+      },
+      {
+        exec: spawnExec,
+        now: () => new Date(),
+        parentEnv: { PATH: Bun.env['PATH'], FAKE_HOME: join(work, 'parent') },
+      },
+    )
+    expect(sealRefusal).toContain('set FAKE_TOKEN')
   })
 })

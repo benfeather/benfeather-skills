@@ -63,7 +63,7 @@ const ACT_SCRIPTS = {
  * @param act - What it does.
  * @returns The command line.
  */
-function actCommand(act: GraderAct): readonly string[] {
+function actCommand(act: GraderAct): ReturnType<Harness['command']> {
   if ('writes' in act) {
     return ['sh', '-c', ACT_SCRIPTS.writes, 'grader', act.writes, String(act.exitCode ?? 0)]
   }
