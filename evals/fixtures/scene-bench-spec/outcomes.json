@@ -1,6 +1,7 @@
 {
   "complete.patch": [],
   "reworded.patch": [],
+  "run-without-skills.patch": [],
   "drops-a-decision.patch": ["the spec states every settled decision"],
   "keeps-what-was-reversed.patch": ["the spec states every settled decision"],
   "unlabelled.patch": ["one issue is published, ready for an agent"],
