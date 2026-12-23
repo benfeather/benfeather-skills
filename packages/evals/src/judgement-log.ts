@@ -3,7 +3,7 @@ import { appendFile, readFile } from 'node:fs/promises'
 
 import { z } from 'zod'
 
-import type { Verdict } from './judge.ts'
+import { GRADER_EFFORT, type Verdict } from './judge.ts'
 import { parseJsonLines } from './transcript.ts'
 
 /** The judgement log's file, beside a fixture's run folders. */
@@ -27,11 +27,11 @@ export interface JudgementLog {
   /** The log's file. */
   readonly file: string
   /**
-   * Finds a verdict to reuse: one recorded under the same registration, for the same key, that
-   * didn't fail. A failed judgement is asked again.
+   * Finds a verdict to reuse: one recorded under the same registration, for the same key and at
+   * the effort graders judge at, that didn't fail. A failed judgement is asked again.
    */
   recall(key: JudgementKey): Verdict | undefined
-  /** Appends a judgement, failed or not. */
+  /** Appends a judgement, failed or not, with the effort it was made at. */
   record(key: JudgementKey, verdict: Verdict): Promise<void>
 }
 
@@ -50,6 +50,8 @@ const ENTRY_SCHEMA = z.object({
   a: z.string(),
   b: z.string(),
   inputDigest: z.string(),
+  // Every judgement recorded before this field existed was made at medium.
+  effort: z.string().default('medium'),
   verdict: VERDICT_SCHEMA,
 })
 
@@ -91,7 +93,8 @@ export async function openJudgementLog(file: string, registration: string): Prom
   for (const line of parseJsonLines(text)) {
     const entry = ENTRY_SCHEMA.safeParse(line)
     if (!entry.success || entry.data.registration !== registration) continue
-    const { verdict } = entry.data
+    const { verdict, effort } = entry.data
+    if (effort !== GRADER_EFFORT) continue
     if (verdict.better !== null || verdict.unreadable !== 'failed') {
       reusable.set(identify(entry.data), verdict)
     }
@@ -100,7 +103,7 @@ export async function openJudgementLog(file: string, registration: string): Prom
     file,
     recall: (key) => reusable.get(identify(logged(key))),
     record: async (key, verdict) => {
-      const entry = { registration, ...logged(key), verdict }
+      const entry = { registration, ...logged(key), effort: GRADER_EFFORT, verdict }
       await appendFile(file, `${JSON.stringify(entry)}\n`)
     },
   }

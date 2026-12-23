@@ -1,0 +1,59 @@
+import { reaches } from './keep-rule.ts'
+
+/**
+ * Counts the ways to deal ranked runs to two groups, by how many pairs the first group wins.
+ * The top-ranked run is either the first group's, and beats every run of the second, or the
+ * second's, and beats none that counts; what is left is the same count with one run fewer.
+ *
+ * @param first - How many runs the first group has.
+ * @param second - How many the second has.
+ * @returns The number of ways at each win total, from no win to all of them.
+ */
+function arrangementsByWins(first: number, second: number): readonly number[] {
+  let shorter: readonly (readonly number[])[] = Array.from({ length: second + 1 }, () => [1])
+  for (let size = 1; size <= first; size += 1) {
+    const counts: (readonly number[])[] = []
+    for (const [others, below] of shorter.entries()) {
+      const topIsFirst = [...Array.from({ length: others }, () => 0), ...below]
+      const topIsSecond = counts.at(-1) ?? []
+      counts.push(topIsFirst.map((ways, wins) => ways + (topIsSecond[wins] ?? 0)))
+    }
+    shorter = counts
+  }
+  return shorter.slice(second).flat()
+}
+
+/**
+ * Adds up counts.
+ *
+ * @param counts - The counts.
+ * @returns Their sum.
+ */
+function total(counts: readonly number[]): number {
+  return counts.reduce((sum, each) => sum + each, 0)
+}
+
+/**
+ * The one-sided p-value of an exact permutation test: the share of ways to relabel two groups'
+ * runs in which the first wins at least as many of the pairs between them. Each relabelling is
+ * scored on its own pairs, with the runs ranked, since a run's own score already depends on the
+ * labels: shuffling those scores instead would pass chance results more often than alpha.
+ *
+ * @param wins - The pairs the first group won, ties counting half.
+ * @param runs - How many runs each group has.
+ * @returns The p-value, over 0 and at most 1.
+ */
+export function permutationP(wins: number, runs: readonly [number, number]): number {
+  const counts = arrangementsByWins(...runs)
+  return total(counts.filter((_, each) => reaches(each, wins))) / total(counts)
+}
+
+/**
+ * The lowest p-value two groups of runs can give: that of perfect separation.
+ *
+ * @param runs - How many runs each group has.
+ * @returns The p-value.
+ */
+export function lowestP(runs: readonly [number, number]): number {
+  return permutationP(runs[0] * runs[1], runs)
+}

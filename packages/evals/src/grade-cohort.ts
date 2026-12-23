@@ -14,7 +14,7 @@ import { type Cohort, keepVerdicts, summarise, tieVerdict } from './scorecard.ts
  * grades each harness's runs.
  */
 export interface GradingContext extends JudgeContext {
-  /** The grader for a harness's runs: a model from the other provider. */
+  /** The grader for a harness's runs: its harness, whose standard tier is the model it judges on. */
   readonly graderFor: (harness: string) => Harness
 }
 
@@ -24,7 +24,7 @@ export type CohortRuns = readonly [StoredRun, ...StoredRun[]]
 /** What grading a cohort needs besides its runs. */
 export interface CohortGrading {
   readonly fixture: Fixture
-  /** Everything that names a run or its condition, for the grader's input to leave out. */
+  /** Each run's folder name, harness, model and skills, for the grader's input to leave out. */
   readonly labels: readonly string[]
   /** The fixture's judgement log, to resume from and record to. */
   readonly log: JudgementLog
@@ -66,7 +66,7 @@ export async function gradeCohort(runs: CohortRuns, grading: CohortGrading): Pro
   const grader = context.graderFor(harness)
   const checked = await inSequence(runs, async (run) => ({
     run,
-    checks: await runChecks(fixture, run.diff, context),
+    checks: await runChecks(fixture, run, context),
   }))
   const pairs = crossPairs(runs).map(([a, b]) => ({
     a: a.id,

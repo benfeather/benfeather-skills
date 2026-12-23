@@ -14,8 +14,12 @@ import os
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
+
+# Outcomes tested side by side, each in a clone of its own: some checks mostly wait on a clock.
+AT_ONCE = 4
 
 
 def run(*command: str | Path) -> str:
@@ -64,8 +68,12 @@ def problems_in(fixture: Path) -> list[str]:
         return problems
     unlisted = {path.name for path in (fixture / "outcomes").iterdir()} ^ expected.keys()
     problems += [f"{name} is not in both outcomes/ and outcomes.json" for name in sorted(unlisted)]
-    for name in sorted(expected.keys() - unlisted):
-        failed = failing_checks(fixture, spec, fixture / "outcomes" / name)
+    names = sorted(expected.keys() - unlisted)
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        outcomes = pool.map(
+            lambda name: failing_checks(fixture, spec, fixture / "outcomes" / name), names
+        )
+    for name, failed in zip(names, outcomes, strict=True):
         if failed.keys() != set(expected[name]):
             problems.append(f"{name} should fail {expected[name]}, but fails {list(failed)}")
             problems += [f"  {check}: {output.strip()}" for check, output in failed.items()]

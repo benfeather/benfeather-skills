@@ -1,17 +1,28 @@
 import { describe, expect, it } from 'vitest'
 
-import { graderFor, HARNESSES } from '../src/harnesses/all.ts'
+import { graderFor, HARNESSES, namedGrader } from '../src/harnesses/all.ts'
 
 describe('graderFor', () => {
-  it('grades each harness’s runs with the other provider’s', () => {
+  it('grades each harness’s runs with a model none of its tiers runs', () => {
     for (const [name, harness] of HARNESSES) {
       const grader = graderFor(name)
-      expect(grader.name).not.toBe(name)
-      expect(grader.models.standard).not.toBe(harness.models.standard)
+      expect(Object.values(harness.models)).not.toContain(grader.models.standard)
     }
   })
 
   it('refuses runs from a harness it doesn’t know', () => {
     expect(() => graderFor('unknown')).toThrow(expect.objectContaining({ reason: 'bad-run' }))
+  })
+})
+
+describe('namedGrader', () => {
+  it('judges on the named harness and model', () => {
+    const grader = namedGrader('codex:some-model')
+    expect(grader?.name).toBe('codex')
+    expect(grader?.models.standard).toBe('some-model')
+  })
+
+  it.each(['codex', 'codex:', 'unknown:some-model', ''])('refuses %j', (name) => {
+    expect(namedGrader(name)).toBeUndefined()
   })
 })

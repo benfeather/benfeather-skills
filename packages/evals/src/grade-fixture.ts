@@ -35,8 +35,9 @@ function cohortsOf(runs: readonly StoredRun[]): CohortRuns[] {
 }
 
 /**
- * Everything that names a run or its condition: folder names, conditions, harnesses, models
- * and skills.
+ * Everything a run's diff could hold that names the run: folder names, harnesses, models and
+ * skills. A condition's own name is left out: the agent is never told it, and `none` and
+ * `current` are ordinary words in code.
  *
  * @param runs - Every run of the fixture.
  * @returns The labels.
@@ -44,7 +45,6 @@ function cohortsOf(runs: readonly StoredRun[]): CohortRuns[] {
 function labelsOf(runs: readonly StoredRun[]): string[] {
   const labels = runs.flatMap(({ id, record }) => [
     id,
-    record.condition,
     record.harness,
     record.model,
     ...record.skills,
@@ -56,7 +56,7 @@ function labelsOf(runs: readonly StoredRun[]): string[] {
  * Grades a fixture's runs into a scorecard, written beside them as `scorecard.json` and
  * `scorecard.md`.
  * Runs are graded in cohorts of one harness, model and effort; within each, every run's checks
- * are replayed on its diff, and a grader from the other provider judges each cross-condition
+ * are replayed on its diff, and the grader picked for its harness judges each cross-condition
  * pair of runs, blinded, in both orders. Each judgement goes to the fixture's judgement log as it
  * is made, and a rerun reuses those that didn't fail. A grader that fails too many judgements
  * in a row, as on a usage limit, is stopped: its cohorts' remaining judgements are skipped, and
