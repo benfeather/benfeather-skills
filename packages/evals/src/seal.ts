@@ -3,7 +3,7 @@ import { realpath } from 'node:fs/promises'
 import type { Exec } from './exec.ts'
 
 /** The Nix store. It can hold copies of repos and skills, so a sealed command sees only the parts it needs. */
-export const STORE = '/nix/store'
+const STORE = '/nix/store'
 
 /** Folders holding the system's own programs and libraries. */
 const SYSTEM_DIRS = ['/usr', '/bin', '/sbin', '/lib', '/lib64']
@@ -61,7 +61,7 @@ export type Sealing = { readonly exec: Exec } | { readonly refusal: string }
 export type Seal = (request: SealRequest) => Promise<Sealing>
 
 /** A path a command uses, and the file it leads to. */
-interface Followed {
+export interface Followed {
   readonly path: string
   readonly real: string
 }
@@ -73,7 +73,7 @@ interface Followed {
  * @param folder - The folder.
  * @returns Whether it does.
  */
-export function isWithin(path: string, folder: string): boolean {
+function isWithin(path: string, folder: string): boolean {
   return path === folder || path.startsWith(`${folder}/`)
 }
 
@@ -128,6 +128,25 @@ export function pathOf(env: SealRequest['env']): string {
   return env['PATH'] ?? ''
 }
 
+/**
+ * Finds the `PATH` folders a seal shows: those in the store, the system or the request's folders.
+ *
+ * @param request - What the seal is for.
+ * @param request.env - The environment.
+ * @param request.folders - Its folders.
+ * @param systemDirs - The system's folders.
+ * @returns Them, in `PATH`'s order.
+ */
+export function shownPath(
+  { env, folders }: Pick<SealRequest, 'env' | 'folders'>,
+  systemDirs: readonly string[],
+): string[] {
+  const visible = [STORE, ...systemDirs, ...folders]
+  return pathOf(env)
+    .split(':')
+    .filter((dir) => visible.some((folder) => isWithin(dir, folder)))
+}
+
 /** What sealed commands see of the machine. */
 interface View {
   /** bwrap's flags that show it, all read-only. */
@@ -149,16 +168,13 @@ async function viewFor(
   request: SealRequest,
   programs: readonly string[],
 ): Promise<View | { readonly refusal: string }> {
-  const { folders, env, exec } = request
+  const { env, exec } = request
   const [dirs, links, files] = await Promise.all([
     follow(SYSTEM_DIRS),
     follow(SYSTEM_LINKS),
     follow([...SYSTEM_FILES, ...CERT_VARS.map((name) => env[name])]),
   ])
-  const visible = [STORE, ...SYSTEM_DIRS, ...folders]
-  const path = pathOf(env)
-    .split(':')
-    .filter((dir) => visible.some((folder) => isWithin(dir, folder)))
+  const path = shownPath(request, SYSTEM_DIRS)
   const linked = [...links, ...files].map(({ real }) => real)
   const store = await storeClosure([...path, ...linked, ...programs], exec)
   if ('refusal' in store) return store
@@ -174,7 +190,7 @@ async function viewFor(
 }
 
 /** A machine's own way to seal, once it knows what to show. */
-interface Wrapping {
+export interface Wrapping {
   /** Makes a command into one that runs sealed, in a folder. */
   readonly wrap: (command: readonly string[], cwd: string) => readonly string[]
   /** Variables that differ inside the seal. */

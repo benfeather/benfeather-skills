@@ -4,12 +4,11 @@ import { join } from 'node:path'
 import {
   CERT_VARS,
   follow,
-  isWithin,
   pathOf,
   type Seal,
   sealedExec,
   type SealRequest,
-  STORE,
+  shownPath,
   storeClosure,
 } from './seal.ts'
 
@@ -186,10 +185,7 @@ async function viewFor(
     follow([...SYSTEM_FILES, ...CERT_VARS.map((name) => env[name])]),
     Promise.all([...folders, tmpDir].map((dir) => realpath(dir))),
   ])
-  const visible = [STORE, ...SYSTEM_DIRS, ...folders]
-  const path = pathOf(env)
-    .split(':')
-    .filter((dir) => visible.some((folder) => isWithin(dir, folder)))
+  const path = shownPath(request, SYSTEM_DIRS)
   const store = await storeClosure([...path, ...files.map(({ real }) => real), ...programs], exec)
   if ('refusal' in store) return store
   const linked = await Promise.all(files.map((file) => trail(file.path)))
