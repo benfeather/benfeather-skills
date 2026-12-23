@@ -14,9 +14,11 @@ function summary(condition: string, medianScore: number | null): ConditionSummar
   return {
     condition,
     runs: 3,
+    words: medianScore === null ? null : 1234,
     scores: medianScore === null ? [] : [medianScore],
     medianScore,
-    spread: medianScore === null ? null : 0,
+    spread: medianScore === null ? null : 0.5,
+    needsMoreRuns: condition === 'mine',
     checkPassRate: 1,
     checks: [],
     medianTurns: 4,
@@ -48,6 +50,7 @@ const SCORECARD: Scorecard = {
           withheld: 'too few readable judgements',
         },
       ],
+      tie: { pair: ['mine', 'theirs'], winner: 'mine', by: 'words', margin: 0.1 },
       judgements: [],
     },
   ],
@@ -62,8 +65,28 @@ describe('formatScorecard', () => {
     }
   })
 
+  it('gives each condition its word count, and a dash without one', () => {
+    expect(text).toMatch(/^\| mine \| 3 \| 1234 \|/mu)
+    expect(text).toMatch(/^\| theirs \| 3 \| – \|/mu)
+  })
+
   it('states each verdict', () => {
     expect(text).toMatch(/^- mine: \*\*keep\*\*/mu)
     expect(text).toMatch(/^- theirs: \*\*no verdict\*\*: too few readable/mu)
+  })
+
+  it('names the tie pair’s winner and what settled it, or why there is none', () => {
+    expect(text).toMatch(/^- mine against theirs: \*\*mine\*\* wins on words/mu)
+    const [cohort] = SCORECARD.cohorts
+    const tie = { pair: ['mine', 'theirs'], winner: null, withheld: 'equal words' } as const
+    expect(formatScorecard({ ...SCORECARD, cohorts: [{ ...cohort!, tie }] })).toMatch(
+      /^- mine against theirs: \*\*no winner\*\*: equal words/mu,
+    )
+  })
+
+  it('flags only the condition that needs more runs', () => {
+    expect(text.match(/^- .*\*\*needs \d+ runs\*\*/gmu)).toEqual([
+      expect.stringMatching(/^- mine:/u),
+    ])
   })
 })

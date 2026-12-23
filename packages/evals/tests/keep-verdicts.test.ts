@@ -28,9 +28,11 @@ function summary(
   return {
     condition,
     runs: 3,
+    words: 0,
     scores: [],
     medianScore,
     spread: 0,
+    needsMoreRuns: false,
     checkPassRate,
     checks: [],
     medianTurns: 1,
@@ -45,6 +47,14 @@ describe('keepVerdicts', () => {
     const [verdict] = keepVerdicts([summary('none', 0.3, 1), summary('mine', 0.7, 1)], RULE)
     expect(verdict).toMatchObject({ condition: 'mine', baseline: 'none', keep: true })
     expect(verdict?.margin).toBeCloseTo(0.4)
+  })
+
+  it('keeps a skill exactly the margin ahead, whatever float rounding makes of it', () => {
+    const [verdict] = keepVerdicts([summary('none', 5 / 12, 1), summary('mine', 8 / 12, 1)], {
+      baseline: 'none',
+      margin: 0.25,
+    })
+    expect(verdict?.keep).toBe(true)
   })
 
   it('cuts a skill that beats the baseline by less than the margin', () => {

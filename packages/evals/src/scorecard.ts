@@ -1,5 +1,5 @@
 import type { Better, Verdict } from './judge.ts'
-import type { KeepRule } from './keep-rule.ts'
+import { type KeepRule, reaches } from './keep-rule.ts'
 import type { StoredRun } from './read-runs.ts'
 import type { CheckResult } from './run-checks.ts'
 
@@ -37,12 +37,19 @@ export interface RunChecks {
 export interface ConditionSummary {
   readonly condition: string
   readonly runs: number
+  /**
+   * The words of its skill text, or null when its runs don't share one count: one was recorded
+   * without it, or the text changed between them.
+   */
+  readonly words: number | null
   /** Each scored run's grader score: its share of pairwise wins, ties counting half. */
   readonly scores: readonly number[]
   /** The median score, or null when no run has a readable verdict. */
   readonly medianScore: number | null
   /** The highest score less the lowest, or null when none. */
   readonly spread: number | null
+  /** Whether its spread passes {@link MAX_SPREAD} on fewer than {@link RUNS_PAST_MAX_SPREAD} runs. */
+  readonly needsMoreRuns: boolean
   /** The share of check runs that passed, or null when the fixture has no checks. */
   readonly checkPassRate: number | null
   /** Each run's check results, so a failed run traces to the checks that failed it. */
@@ -55,6 +62,12 @@ export interface ConditionSummary {
   /** The judgements of this condition's runs: how many were asked, and how many gave a verdict. */
   readonly judgements: { readonly readable: number; readonly total: number }
 }
+
+/** The widest spread a condition's score is read at from fewer than {@link RUNS_PAST_MAX_SPREAD} runs. */
+export const MAX_SPREAD = 0.33
+
+/** How many runs a condition needs once its spread passes {@link MAX_SPREAD}. */
+export const RUNS_PAST_MAX_SPREAD = 5
 
 /**
  * The share of a condition's judgements, and of its baseline's, that must give a verdict before
@@ -85,6 +98,20 @@ export type KeepVerdict = {
     }
 )
 
+/**
+ * Which of the keep rule's tie pair wins, and by what; or no winner, and why.
+ */
+export type TieVerdict = { readonly pair: readonly [string, string] } & (
+  | {
+      readonly winner: string
+      /** What settled it: the check pass rate, the score past the margin, or the word count within it. */
+      readonly by: 'checks' | 'score' | 'words'
+      /** The first condition's median score less the second's. */
+      readonly margin: number
+    }
+  | { readonly winner: null; readonly withheld: string }
+)
+
 /** The runs of one harness, model and effort, graded against each other. */
 export interface Cohort {
   readonly harness: string
@@ -99,6 +126,8 @@ export interface Cohort {
   readonly stopped: string | null
   readonly conditions: readonly ConditionSummary[]
   readonly verdicts: readonly KeepVerdict[]
+  /** Null when the keep rule names no tie pair, or either of the pair did not run. */
+  readonly tie: TieVerdict | null
   readonly judgements: readonly Judgement[]
 }
 
@@ -149,6 +178,17 @@ function share<T>(items: readonly T[], test: (item: T) => boolean): number | nul
   return items.length === 0 ? null : items.filter((item) => test(item)).length / items.length
 }
 
+/**
+ * The value every item holds.
+ *
+ * @param values - The items' values.
+ * @returns The value, or null when they differ or lack one.
+ */
+function shared(values: readonly (number | undefined)[]): number | null {
+  const [first] = values
+  return first !== undefined && values.every((value) => value === first) ? first : null
+}
+
 /** What a verdict scores for change A; change B scores one less this. */
 const A_POINTS: Readonly<Record<Exclude<Better, null>, number>> = { A: 1, B: 0, tie: 0.5 }
 
@@ -190,14 +230,17 @@ export function summarise(
       const mine = points.get(run.id) ?? []
       return mine.length === 0 ? [] : [mean(mine)]
     })
+    const spread = scores.length === 0 ? null : Math.max(...scores) - Math.min(...scores)
     const records = group.map(({ run }) => run.record)
     const withSkills = group.filter(({ run }) => run.record.skills.length > 0)
     return {
       condition,
       runs: group.length,
+      words: shared(records.map(({ words }) => words)),
       scores,
       medianScore: scores.length === 0 ? null : median(scores),
-      spread: scores.length === 0 ? null : Math.max(...scores) - Math.min(...scores),
+      spread,
+      needsMoreRuns: spread !== null && spread > MAX_SPREAD && group.length < RUNS_PAST_MAX_SPREAD,
       checkPassRate: share(
         group.flatMap(({ checks }) => checks),
         ({ passed }) => passed,
@@ -243,6 +286,24 @@ function readableEnough(summary: ConditionSummary): boolean {
 }
 
 /**
+ * Compares two conditions' median scores, unless too few of either's judgements could be read.
+ *
+ * @param one - A condition's summary.
+ * @param other - The summary it is measured against.
+ * @returns The first's median score less the second's, or why there is none.
+ */
+function compareScores(
+  one: ConditionSummary,
+  other: ConditionSummary,
+): { readonly margin: number } | { readonly margin: null; readonly withheld: string } {
+  const short = [one, other].filter((each) => !readableEnough(each))
+  if (short.length > 0 || one.medianScore === null || other.medianScore === null) {
+    return { margin: null, withheld: withheldReason(short) }
+  }
+  return { margin: one.medianScore - other.medianScore }
+}
+
+/**
  * Says why a verdict is withheld.
  *
  * @param short - The summaries with too few readable judgements.
@@ -275,18 +336,87 @@ export function keepVerdicts(
     .filter((summary) => summary !== baseline)
     .map((summary): KeepVerdict => {
       const { condition } = summary
-      const short = [summary, baseline].filter((each) => !readableEnough(each))
-      if (short.length > 0 || summary.medianScore === null || baseline.medianScore === null) {
-        const withheld = withheldReason(short)
+      const compared = compareScores(summary, baseline)
+      if (compared.margin === null) {
+        const { withheld } = compared
         return { condition, baseline: rule.baseline, margin: null, keep: null, withheld }
       }
-      const margin = summary.medianScore - baseline.medianScore
+      const { margin } = compared
       const checksHold = (summary.checkPassRate ?? 0) >= (baseline.checkPassRate ?? 0)
       return {
         condition,
         baseline: rule.baseline,
         margin,
-        keep: checksHold && margin >= rule.margin,
+        keep: checksHold && reaches(margin, rule.margin),
       }
     })
+}
+
+/**
+ * Settles two conditions by their word counts.
+ *
+ * @param one - A condition's summary.
+ * @param other - The other's.
+ * @returns The one with fewer words, or why neither wins.
+ */
+function shorterOf(
+  one: ConditionSummary,
+  other: ConditionSummary,
+): { readonly winner: string } | { readonly winner: null; readonly withheld: string } {
+  if (one.words === null || other.words === null) {
+    const uncounted = [one, other].filter(({ words }) => words === null)
+    const names = uncounted.map(({ condition }) => condition).join(', ')
+    return {
+      winner: null,
+      withheld: `within the margin, and no one word count for the runs of ${names}`,
+    }
+  }
+  if (one.words === other.words) {
+    return { winner: null, withheld: `within the margin, and both have ${one.words} words` }
+  }
+  return { winner: one.words < other.words ? one.condition : other.condition }
+}
+
+/**
+ * Settles two conditions: the one that passes the smaller share of checks loses; else the higher
+ * median score wins when it is ahead by the margin; else the one with fewer words wins.
+ *
+ * @param one - A condition's summary.
+ * @param other - The other's.
+ * @param rule - The fixture's keep rule, for its margin.
+ * @returns The verdict.
+ */
+function settle(one: ConditionSummary, other: ConditionSummary, rule: KeepRule): TieVerdict {
+  const pair = [one.condition, other.condition] as const
+  const compared = compareScores(one, other)
+  if (compared.margin === null) return { pair, winner: null, withheld: compared.withheld }
+  const { margin } = compared
+  const ahead = (difference: number): string => (difference > 0 ? pair[0] : pair[1])
+  const checksAhead = (one.checkPassRate ?? 0) - (other.checkPassRate ?? 0)
+  if (checksAhead !== 0) return { pair, winner: ahead(checksAhead), by: 'checks', margin }
+  if (reaches(Math.abs(margin), rule.margin)) {
+    return { pair, winner: ahead(margin), by: 'score', margin }
+  }
+  const shorter = shorterOf(one, other)
+  return shorter.winner === null
+    ? { pair, ...shorter }
+    : { pair, winner: shorter.winner, by: 'words', margin }
+}
+
+/**
+ * Settles the keep rule's tie pair. No winner is given when too few of either's judgements could
+ * be read, or when the words must settle it and are equal or unknown.
+ *
+ * @param conditions - A cohort's summaries.
+ * @param rule - The fixture's keep rule.
+ * @returns The verdict, or null when the rule names no pair or either of it did not run.
+ */
+export function tieVerdict(
+  conditions: readonly ConditionSummary[],
+  rule: KeepRule,
+): TieVerdict | null {
+  const [one, other] = (rule.tie ?? []).map((name) =>
+    conditions.find(({ condition }) => condition === name),
+  )
+  return one === undefined || other === undefined ? null : settle(one, other, rule)
 }
