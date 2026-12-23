@@ -119,7 +119,7 @@ index de64202..ca1261d 100644
    const members = await onPlatform('darwin', () => runMemory(process.pid))
    expect(members.map((entry) => entry.pid)).toContain(process.pid)
 diff --git a/packages/godot-cli/src/import/state.ts b/packages/godot-cli/src/import/state.ts
-index 9254e28..7b6f1d8 100644
+index 9254e28..9f3fe99 100644
 --- a/packages/godot-cli/src/import/state.ts
 +++ b/packages/godot-cli/src/import/state.ts
 @@ -5,6 +5,7 @@ import {
@@ -134,7 +134,7 @@ index 9254e28..7b6f1d8 100644
    )
      return true
    if (timeShowsImported(scan, source, imported)) return false
-+  const checked = new Date(Date.now() - fileClockMs)
++  const checked = new Date(Date.now() + fileClockMs)
    const cached = /^source_md5="([0-9a-f]+)"/mu.exec(readFileSync(entry, 'utf8'))?.[1]
 +  if (scan.vouched === undefined && scan.ownTimes) recordChecked(entry, checked)
    return cached !== md5(readFileSync(join(scan.root, source)))
