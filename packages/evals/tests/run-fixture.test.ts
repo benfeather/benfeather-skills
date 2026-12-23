@@ -8,7 +8,6 @@ import { spawnExec } from '../src/exec.ts'
 import { loadFixture } from '../src/load-fixture.ts'
 import { runFixture, type RunRequest } from '../src/run-fixture.ts'
 import { RUN_FILES } from '../src/run-record.ts'
-import { EMPTY_TRANSCRIPT } from '../src/transcript.ts'
 import { fakeHarness } from './fake-harness.ts'
 import { loadGreet, STUB_GH } from './harness-fixtures.ts'
 
@@ -99,7 +98,7 @@ describe('runFixture', () => {
     const harness: typeof fakeHarness = {
       ...fakeHarness,
       command: () => ['sh', '-c', seesAll],
-      parseTranscript: () => ({ ...EMPTY_TRANSCRIPT, completed: true }),
+      parseTranscript: (_, skillsRoot) => fakeHarness.parseTranscript('', skillsRoot),
     }
     const dir = await mkdtemp(join(tmpdir(), 'evals-runs-'))
     try {
