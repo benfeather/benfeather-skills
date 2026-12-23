@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -38,6 +38,25 @@ describe('loadFixture', () => {
     const fixture = await loadFixture(join(TASKS, 'synthetic-greet'), spawnExec)
     expect(fixture.rubric.trim()).not.toBe('')
     expect(fixture.keep).toEqual({ baseline: expect.any(String), margin: expect.any(Number) })
+  })
+
+  it('reads a tie pair, and rejects one naming a condition twice', async () => {
+    const dir = join(TASKS, 'synthetic-greet')
+    const paired = async (name: string, tie: readonly string[]) => {
+      const copy = join(broken, name)
+      await cp(dir, copy, { recursive: true })
+      const json = JSON.parse(await readFile(join(dir, 'fixture.json'), 'utf8'))
+      const keep = { ...json.keep, tie }
+      await writeFile(join(copy, 'fixture.json'), JSON.stringify({ ...json, keep }))
+      return loadFixture(copy, spawnExec)
+    }
+    expect((await paired('tie-pair', ['rewritten', 'current'])).keep.tie).toEqual([
+      'rewritten',
+      'current',
+    ])
+    await expect(paired('tie-same', ['current', 'current'])).rejects.toMatchObject({
+      reason: 'bad-fixture',
+    })
   })
 
   it('rejects a fixture without a rubric', async () => {

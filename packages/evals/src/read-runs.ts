@@ -17,12 +17,13 @@ export interface StoredRun {
   readonly diff: string
 }
 
-/** The fields of `run.json` grading uses; a run recorded before registration existed has none. */
+/** The fields of `run.json` grading uses; a run recorded before `registration` or `words` existed has none. */
 export type StoredRecord = z.infer<typeof RECORD_SCHEMA>
 
 const RECORD_SCHEMA = z.object({
   condition: z.string(),
   skills: z.array(z.string()),
+  words: z.number().optional(),
   harness: z.string(),
   model: z.string(),
   effort: z.string(),

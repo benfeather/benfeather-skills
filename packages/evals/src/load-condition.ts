@@ -1,6 +1,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
+import { countWords } from './count-words.ts'
 import { EvalsError } from './evals-error.ts'
 
 /** What an agent is given beyond the harness itself: skills and user-level instructions. */
@@ -11,6 +12,8 @@ export interface Condition {
   readonly skillsDir: string
   /** The skill folders' names, sorted. */
   readonly skills: readonly string[]
+  /** The words of its skills' text, as {@link countWords} counts them. */
+  readonly words: number
   /** The user-level instructions, verbatim; empty when the condition has none. */
   readonly instructions: string
   /** The commit each of its skill sources was built from, by source; empty for a condition folder. */
@@ -38,7 +41,8 @@ export async function loadCondition(dir: string): Promise<Condition> {
     .map((entry) => entry.name)
     .toSorted()
   const instructions = await readFile(join(dir, 'AGENTS.md'), 'utf8').catch(() => '')
-  return { name: basename(dir), skillsDir, skills, instructions, revisions: {} }
+  const words = await countWords(skillsDir, skills)
+  return { name: basename(dir), skillsDir, skills, words, instructions, revisions: {} }
 }
 
 /**

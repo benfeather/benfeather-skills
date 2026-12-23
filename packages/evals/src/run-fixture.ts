@@ -7,7 +7,7 @@ import { assertSawCondition, type Condition } from './load-condition.ts'
 import type { Fixture } from './load-fixture.ts'
 import { registrationOf } from './registration.ts'
 import { AGENT_TIMEOUT_MS, type AgentContext, runAgent } from './run-agent.ts'
-import { type Run, RUN_WORK_PREFIX, writeRun } from './run-record.ts'
+import { type Run, RUN_WORK_PREFIX, type RunRecord, writeRun } from './run-record.ts'
 import { diffSince, prepareRunClone } from './worktree.ts'
 
 /** One replicate: a fixture under a condition, in a harness, on a tier and effort. */
@@ -19,6 +19,19 @@ export interface RunRequest {
   readonly effort: Effort
   /** Where run folders go, one subfolder per fixture. */
   readonly runsDir: string
+}
+
+/**
+ * What a run records of its condition.
+ *
+ * @param condition - The condition.
+ * @returns Its part of the run's record.
+ */
+function conditionFacts(
+  condition: Condition,
+): Pick<RunRecord, 'condition' | 'skills' | 'words' | 'revisions'> {
+  const { name, skills, words, revisions } = condition
+  return { condition: name, skills, words, revisions }
 }
 
 /**
@@ -64,9 +77,7 @@ export async function runFixture(
       record: {
         fixture: fixture.name,
         commit: fixture.commit,
-        condition: condition.name,
-        skills: condition.skills,
-        revisions: condition.revisions,
+        ...conditionFacts(condition),
         harness: harness.name,
         tier,
         model,

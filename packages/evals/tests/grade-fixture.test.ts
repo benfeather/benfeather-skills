@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { gradeFixture, type GradedFixture } from '../src/grade-fixture.ts'
 import type { Fixture } from '../src/load-fixture.ts'
+import { RUN_FILES } from '../src/run-record.ts'
 import { fakeGrader, fakeGradingContext, PREFERRED } from './fake-grader.ts'
 import { writeFakeRuns } from './fake-runs.ts'
 import { GREET_FIX, loadGreet } from './harness-fixtures.ts'
@@ -145,6 +146,50 @@ describe('gradeFixture', () => {
     for (const judgement of cohort(BROKEN_HARNESS).judgements) {
       expect(judgement).toMatchObject({ better: null, unreadable: 'malformed' })
     }
+  })
+
+  it('reports a condition’s word count only when its runs share one', async () => {
+    const runsDir = join(work, 'worded')
+    await writeFakeRuns(runsDir, fixture!, [
+      { condition: 'current', words: 900, diff: '' },
+      { condition: 'current', words: 900, diff: '' },
+      { condition: 'edited', words: 800, diff: '' },
+      { condition: 'edited', words: 700, diff: '' },
+      { condition: 'recorded-before', diff: '' },
+    ])
+    const dir = join(runsDir, fixture!.name)
+    const old = (await readdir(dir)).find((name) => name.endsWith('recorded-before'))!
+    const file = join(dir, old, RUN_FILES.record)
+    const { words: _, ...record } = JSON.parse(await readFile(file, 'utf8'))
+    await writeFile(file, JSON.stringify(record))
+    const { scorecard } = await gradeFixture(fixture!, runsDir, context)
+    const words = scorecard.cohorts[0]!.conditions.map((each) => [each.condition, each.words])
+    expect(Object.fromEntries(words)).toEqual({
+      current: 900,
+      edited: null,
+      'recorded-before': null,
+    })
+  })
+
+  it('settles two builds of our skills, as good as each other, for the shorter', async () => {
+    const keep = { baseline: 'none', margin: 0.25, tie: ['rewritten', 'current'] } as const
+    const paired = { ...fixture!, keep }
+    const runsDir = join(work, 'paired')
+    await writeFakeRuns(runsDir, paired, [
+      { condition: 'none', diff: GREET_FIX },
+      { condition: 'current', words: 900, diff: PREFERRED_FIX },
+      { condition: 'rewritten', words: 500, diff: PREFERRED_FIX },
+    ])
+    const { scorecard, report } = await gradeFixture(paired, runsDir, context)
+    expect(scorecard.cohorts[0]!.tie).toEqual({
+      pair: keep.tie,
+      winner: 'rewritten',
+      by: 'words',
+      margin: 0,
+    })
+    expect(report).toMatch(/^\| current \| 1 \| 900 \|/mu)
+    expect(report).toMatch(/^\| rewritten \| 1 \| 500 \|/mu)
+    expect(report).toMatch(/^- rewritten against current: \*\*rewritten\*\*/mu)
   })
 
   it('writes the scorecard and its report beside the runs', async () => {

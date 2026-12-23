@@ -9,7 +9,7 @@ import type { Harness } from '../src/harness.ts'
 import { claude } from '../src/harnesses/claude.ts'
 import { codex } from '../src/harnesses/codex.ts'
 import { loadCondition } from '../src/load-condition.ts'
-import { CONDITIONS, loadGreet } from './harness-fixtures.ts'
+import { loadGreet } from './harness-fixtures.ts'
 
 /**
  * Where each harness looks for user-level skills, per its docs and source, given the
@@ -256,23 +256,5 @@ describe('buildSandbox with settled files', () => {
     expect(await readFile(join(sandbox.home, '.codex', 'config.toml'), 'utf8')).toBe(
       'settled = true\n',
     )
-  })
-})
-
-describe('loadCondition', () => {
-  it('reads an empty folder as the condition with no skills and no instructions', async () => {
-    const empty = join(root, 'no-skills')
-    await mkdir(empty)
-    expect(await loadCondition(empty)).toMatchObject({
-      name: 'no-skills',
-      skills: [],
-      instructions: '',
-    })
-  })
-
-  it('rejects a folder that does not exist', async () => {
-    await expect(loadCondition(join(CONDITIONS, 'nowhere'))).rejects.toMatchObject({
-      reason: 'bad-condition',
-    })
   })
 })

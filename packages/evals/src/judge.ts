@@ -152,6 +152,7 @@ export async function judge(
           name: 'grader',
           skillsDir: join(work, 'skills'),
           skills: [],
+          words: 0,
           instructions: '',
           revisions: {},
         },

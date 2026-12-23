@@ -183,6 +183,87 @@ describe('buildCondition', () => {
     }
   })
 
+  it('builds two commits of one skills folder as two named conditions', async () => {
+    const repo = join(root, 'versions-repo')
+    const old = await makeRepo(repo, { 'skills/start/SKILL.md': skillFile('start') })
+    await writeFiles(repo, { 'skills/finish/SKILL.md': skillFile('finish') })
+    await git(repo, 'add', '--all')
+    await git(repo, 'commit', '--quiet', '-m', 'Add finish')
+    const skills = join(repo, 'skills')
+    const [current, rewritten] = await Promise.all([
+      buildCondition(
+        {
+          name: 'ours',
+          plant: [],
+          dir: join(root, 'current'),
+          skills,
+          as: 'current',
+          commit: old.slice(0, 10),
+        },
+        context!,
+      ),
+      buildCondition(
+        { name: 'ours', plant: [], dir: join(root, 'rewritten'), skills, as: 'rewritten' },
+        context!,
+      ),
+    ])
+    expect(current).toMatchObject({
+      name: 'current',
+      skills: ['ours-source:start'],
+      revisions: { 'ours-source': old },
+    })
+    expect(rewritten).toMatchObject({
+      name: 'rewritten',
+      skills: ['ours-source:finish', 'ours-source:start'],
+      revisions: { 'ours-source': await git(repo, 'rev-parse', 'HEAD') },
+    })
+  })
+
+  it('builds ours at a named commit whatever is uncommitted since', async () => {
+    const repo = join(root, 'drafting-repo')
+    const commit = await makeRepo(repo, { 'skills/start/SKILL.md': skillFile('start') })
+    await writeFiles(repo, { 'skills/draft/SKILL.md': skillFile('draft') })
+    const condition = await buildCondition(
+      {
+        name: 'ours',
+        plant: [],
+        dir: join(root, 'pinned'),
+        skills: join(repo, 'skills'),
+        commit,
+      },
+      context!,
+    )
+    expect(condition.skills).toEqual(['ours-source:start'])
+  })
+
+  it('refuses a commit that holds no skills in the folder', async () => {
+    const repo = join(root, 'moved-repo')
+    const commit = await makeRepo(repo, { 'README.md': 'No skills yet.\n' })
+    await writeFiles(repo, { 'skills/start/SKILL.md': skillFile('start') })
+    const building = buildCondition(
+      {
+        name: 'ours',
+        plant: [],
+        dir: join(root, 'no-skills-yet'),
+        skills: join(repo, 'skills'),
+        commit,
+      },
+      context!,
+    )
+    await expect(building).rejects.toMatchObject({ reason: 'bad-condition' })
+  })
+
+  it.each([
+    ['one that is another condition’s', 'none'],
+    ['one a run folder’s name can’t hold', 'our/skills'],
+  ])('refuses a name for ours: %s', async (_, as) => {
+    const building = buildCondition(
+      { name: 'ours', plant: [], dir: join(root, 'misnamed'), as },
+      context!,
+    )
+    await expect(building).rejects.toMatchObject({ reason: 'bad-condition' })
+  })
+
   it('plants skills unprefixed and names the condition after them', async () => {
     const condition = await build('none', [join(root, 'canary-1234')])
     expect(condition.name).toBe('none+canary-1234')
@@ -227,6 +308,18 @@ describe('withCondition', () => {
       async (condition) => condition,
     )
     expect(seen.name).toBe('greeting-style')
+  })
+
+  it.each([
+    ['a name', { as: 'current' }],
+    ['a commit', { commit: 'HEAD' }],
+  ])('refuses %s for a condition other than ours', async (_, given) => {
+    const seen = async (condition: string) =>
+      withCondition({ condition, plant: [], ...given }, async (each) => each)
+    await expect(seen('none')).rejects.toMatchObject({ reason: 'bad-condition' })
+    await expect(seen(join(CONDITIONS, 'greeting-style'))).rejects.toMatchObject({
+      reason: 'bad-condition',
+    })
   })
 
   it('refuses to plant skills in a condition folder', async () => {
