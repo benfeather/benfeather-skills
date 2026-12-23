@@ -20,6 +20,7 @@ const BUILTINS = z.object({
 
 const TOOL_USE = z.object({
   type: z.literal('tool_use'),
+  id: z.string(),
   name: z.string(),
   input: z.record(z.string(), z.unknown()),
 })
@@ -27,6 +28,17 @@ const TOOL_USE = z.object({
 const ASSISTANT = z.object({
   type: z.literal('assistant'),
   message: z.object({ content: z.array(z.unknown()) }),
+})
+
+const USER = z.object({
+  type: z.literal('user'),
+  message: z.object({ content: z.array(z.unknown()) }),
+})
+
+const TOOL_RESULT = z.object({
+  type: z.literal('tool_result'),
+  tool_use_id: z.string(),
+  is_error: z.boolean().default(false),
 })
 
 const RESULT = z.object({
@@ -41,36 +53,68 @@ const RESULT = z.object({
   }),
 })
 
+/** What decides whether a tool call opened anything. */
+interface CallContext {
+  /** Where the condition's skills sit. */
+  readonly skillsRoot: string
+  /** The skills the session started with. */
+  readonly skills: readonly string[]
+  /** Whether each answered call failed, by the call's id. */
+  readonly failed: ReadonlyMap<string, boolean>
+}
+
 /**
- * Reduces a tool call to the text paths are found in. The Skill tool names a skill, not a
- * path, and loads its SKILL.md, so it becomes that file's path.
+ * Reduces a tool call to the text paths are found in: a command's own text, else the input as
+ * JSON. The Skill tool names a skill, not a path, so a call that loaded one becomes its
+ * SKILL.md's path. A failed call opened nothing and carries no text, except a command, which may
+ * have read files before the part that failed.
  *
  * @param call - The tool_use block.
- * @param skillsRoot - Where the condition's skills sit.
+ * @param context - The session's skills, and which calls failed.
  * @returns The tool call.
  */
-function toToolCall(call: z.infer<typeof TOOL_USE>, skillsRoot: string): ToolCall {
-  const { skill } = call.input
-  const text =
-    call.name === 'Skill' && typeof skill === 'string'
-      ? join(skillsRoot, skill, 'SKILL.md')
-      : JSON.stringify(call.input)
-  return { tool: call.name, text }
+function toToolCall(call: z.infer<typeof TOOL_USE>, context: CallContext): ToolCall {
+  const { id, name: tool, input } = call
+  const { command } = input
+  if (typeof command === 'string') return { tool, text: command }
+  const failed = context.failed.get(id)
+  if (tool === 'Skill') {
+    const skill = context.skills.find((each) => each === input['skill'])
+    const loaded = failed === false && skill !== undefined
+    return { tool, text: loaded ? join(context.skillsRoot, skill, 'SKILL.md') : '' }
+  }
+  return { tool, text: failed === true ? '' : JSON.stringify(input) }
 }
 
 /**
  * Lists the tool calls in an assistant event, or none for any other event.
  *
  * @param event - A transcript event.
- * @param skillsRoot - Where the condition's skills sit.
+ * @param context - The session's skills, and which calls failed.
  * @returns Its tool calls.
  */
-function toolCallsIn(event: unknown, skillsRoot: string): ToolCall[] {
+function toolCallsIn(event: unknown, context: CallContext): ToolCall[] {
   const assistant = ASSISTANT.safeParse(event)
   if (!assistant.success) return []
   return assistant.data.message.content.flatMap((block) => {
     const call = TOOL_USE.safeParse(block)
-    return call.success ? [toToolCall(call.data, skillsRoot)] : []
+    return call.success ? [toToolCall(call.data, context)] : []
+  })
+}
+
+/**
+ * Lists the tool results in a user event as entries of {@link CallContext.failed}, or none for
+ * any other event.
+ *
+ * @param event - A transcript event.
+ * @returns Each answered call's id, and whether it failed.
+ */
+function resultsIn(event: unknown): [string, boolean][] {
+  const user = USER.safeParse(event)
+  if (!user.success) return []
+  return user.data.message.content.flatMap((block): [string, boolean][] => {
+    const result = TOOL_RESULT.safeParse(block)
+    return result.success ? [[result.data.tool_use_id, result.data.is_error]] : []
   })
 }
 
@@ -83,10 +127,12 @@ function toolCallsIn(event: unknown, skillsRoot: string): ToolCall[] {
  */
 export function parseClaudeTranscript(text: string, skillsRoot: string): Transcript {
   const events = parseJsonLines(text)
-  const toolCalls = events.flatMap((event) => toolCallsIn(event, skillsRoot))
   const init = events.map((event) => INIT.safeParse(event)).find(({ success }) => success)
   const result = events.map((event) => RESULT.safeParse(event)).findLast(({ success }) => success)
   const visibleSkills = init?.data?.skills ?? null
+  const failed = new Map(events.flatMap((event) => resultsIn(event)))
+  const context = { skillsRoot, skills: visibleSkills ?? [], failed }
+  const toolCalls = events.flatMap((event) => toolCallsIn(event, context))
   const mcpServers = init?.data?.mcp_servers.map(({ name }) => name) ?? null
   if (result?.data === undefined) {
     return { ...EMPTY_TRANSCRIPT, visibleSkills, mcpServers, toolCalls }

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { activationLog, invokedSkills } from '../src/activation-log.ts'
+import { type Activation, activationLog, invokedSkills } from '../src/activation-log.ts'
 import { claude } from '../src/harnesses/claude.ts'
 import { codex } from '../src/harnesses/codex.ts'
 
@@ -17,6 +17,18 @@ const HOME = '/sandbox/home'
  */
 async function transcript(name: string): Promise<string> {
   return readFile(join(import.meta.dirname, 'transcripts', name), 'utf8')
+}
+
+/**
+ * Reads which skill files a Claude Code transcript shows the agent opened.
+ *
+ * @param text - The transcript.
+ * @returns Its activation log.
+ */
+function claudeActivation(text: string): Activation[] {
+  const { skillsDir } = claude.home
+  const { toolCalls } = claude.parseTranscript(text, join(HOME, skillsDir))
+  return activationLog(toolCalls, { home: HOME, skillsDir })
 }
 
 describe('claude.parseTranscript', () => {
@@ -46,6 +58,45 @@ describe('claude.parseTranscript', () => {
       { skill: 'shell-style', file: 'SKILL.md', tool: 'Skill' },
       { skill: 'shell-style', file: 'references/quoting.md', tool: 'Read' },
     ])
+  })
+
+  it('logs no skill a recorded run was refused, but the relative read that opened one', async () => {
+    expect(claudeActivation(await transcript('claude-refused-skill.jsonl'))).toEqual([
+      { skill: 'benfeather-skills:start', file: 'SKILL.md', tool: 'Bash' },
+    ])
+  })
+
+  it('logs a recorded run’s reads by absolute path and by a path relative to a cd', async () => {
+    expect(claudeActivation(await transcript('claude-relative-read.jsonl'))).toEqual([
+      { skill: 'benfeather-skills:start', file: 'SKILL.md', tool: 'Bash' },
+      { skill: 'benfeather-skills:setup', file: 'SKILL.md', tool: 'Bash' },
+      { skill: 'benfeather-skills:verify', file: 'SKILL.md', tool: 'Bash' },
+    ])
+  })
+
+  it('logs a recorded run’s reads through a variable it set to the skills folder', async () => {
+    expect(claudeActivation(await transcript('claude-variable-read.jsonl'))).toEqual([
+      { skill: 'benfeather-skills:setup', file: 'SKILL.md', tool: 'Bash' },
+      { skill: 'benfeather-skills:verify', file: 'SKILL.md', tool: 'Bash' },
+      {
+        skill: 'benfeather-skills:start',
+        file: 'references/attack-the-premise.md',
+        tool: 'Bash',
+      },
+    ])
+  })
+
+  it('logs no Skill call for a skill the session did not start with, even one that ran', async () => {
+    const text = await transcript('claude.jsonl')
+    const outside = text.replace('"skill":"shell-style"', '"skill":"bundled"')
+    expect(claudeActivation(outside).map(({ file }) => file)).toEqual(['references/quoting.md'])
+  })
+
+  it('logs no skill file whose Read failed', async () => {
+    const failed =
+      '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t2","is_error":true}]}}'
+    const text = `${await transcript('claude.jsonl')}\n${failed}`
+    expect(claudeActivation(text).map(({ file }) => file)).toEqual(['SKILL.md'])
   })
 
   it('marks a transcript cut off before its result as incomplete', async () => {
