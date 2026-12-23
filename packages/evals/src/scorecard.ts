@@ -378,10 +378,34 @@ function shorterOf(
 }
 
 /**
- * Settles the keep rule's tie pair: the condition that passes the smaller share of checks loses;
- * else the higher median score wins when it is ahead by the margin; else the one with fewer words
- * wins. No winner is given when too few of either's judgements could be read, or when the words
- * must settle it and are equal or unknown.
+ * Settles two conditions: the one that passes the smaller share of checks loses; else the higher
+ * median score wins when it is ahead by the margin; else the one with fewer words wins.
+ *
+ * @param one - A condition's summary.
+ * @param other - The other's.
+ * @param rule - The fixture's keep rule, for its margin.
+ * @returns The verdict.
+ */
+function settle(one: ConditionSummary, other: ConditionSummary, rule: KeepRule): TieVerdict {
+  const pair = [one.condition, other.condition] as const
+  const compared = compareScores(one, other)
+  if (compared.margin === null) return { pair, winner: null, withheld: compared.withheld }
+  const { margin } = compared
+  const ahead = (difference: number): string => (difference > 0 ? pair[0] : pair[1])
+  const checksAhead = (one.checkPassRate ?? 0) - (other.checkPassRate ?? 0)
+  if (checksAhead !== 0) return { pair, winner: ahead(checksAhead), by: 'checks', margin }
+  if (reaches(Math.abs(margin), rule.margin)) {
+    return { pair, winner: ahead(margin), by: 'score', margin }
+  }
+  const shorter = shorterOf(one, other)
+  return shorter.winner === null
+    ? { pair, ...shorter }
+    : { pair, winner: shorter.winner, by: 'words', margin }
+}
+
+/**
+ * Settles the keep rule's tie pair. No winner is given when too few of either's judgements could
+ * be read, or when the words must settle it and are equal or unknown.
  *
  * @param conditions - A cohort's summaries.
  * @param rule - The fixture's keep rule.
@@ -391,22 +415,8 @@ export function tieVerdict(
   conditions: readonly ConditionSummary[],
   rule: KeepRule,
 ): TieVerdict | null {
-  const { tie: pair } = rule
-  if (pair === undefined) return null
-  const [one, other] = pair.map((name) => conditions.find(({ condition }) => condition === name))
-  if (one === undefined || other === undefined) return null
-  const compared = compareScores(one, other)
-  if (compared.margin === null) return { pair, winner: null, withheld: compared.withheld }
-  const { margin } = compared
-  const checksAhead = (one.checkPassRate ?? 0) - (other.checkPassRate ?? 0)
-  if (checksAhead !== 0) {
-    return { pair, winner: checksAhead > 0 ? pair[0] : pair[1], by: 'checks', margin }
-  }
-  if (reaches(Math.abs(margin), rule.margin)) {
-    return { pair, winner: margin > 0 ? pair[0] : pair[1], by: 'score', margin }
-  }
-  const shorter = shorterOf(one, other)
-  return shorter.winner === null
-    ? { pair, ...shorter }
-    : { pair, winner: shorter.winner, by: 'words', margin }
+  const [one, other] = (rule.tie ?? []).map((name) =>
+    conditions.find(({ condition }) => condition === name),
+  )
+  return one === undefined || other === undefined ? null : settle(one, other, rule)
 }
