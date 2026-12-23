@@ -1,0 +1,65 @@
+{
+  "current": "0a70dd60e378fca1f9229e098a2e43b2dd0b6601",
+  "fixtures": {
+    "false-premise": {
+      "instruct": "Begin by loading the `start` skill.",
+      "rewrites": {
+        "start-rewrite": {
+          "ticket": 252,
+          "branch": "refactor/rewrite-start-skill",
+          "commit": "8bc06be8b6b754c9d7d8d4aafc15e913598e0793"
+        }
+      }
+    },
+    "correction": {
+      "instruct": "Begin by loading the `start` skill.",
+      "rewrites": {
+        "start-rewrite": {
+          "ticket": 252,
+          "branch": "refactor/rewrite-start-skill",
+          "commit": "8bc06be8b6b754c9d7d8d4aafc15e913598e0793"
+        }
+      }
+    },
+    "import-overhead": {
+      "rewrites": {
+        "verify-rewrite": {
+          "ticket": 253,
+          "branch": "refactor/rewrite-verify-skill",
+          "commit": "bcc4d6c9c85147d7e3cc24b1f1724cf20687905a"
+        },
+        "performance-rules": { "ticket": 254, "branch": null, "commit": null },
+        "typescript-rules": { "ticket": 255, "branch": null, "commit": null }
+      }
+    },
+    "even-resort-clock": {
+      "rewrites": {
+        "verify-rewrite": {
+          "ticket": 253,
+          "branch": "refactor/rewrite-verify-skill",
+          "commit": "bcc4d6c9c85147d7e3cc24b1f1724cf20687905a"
+        },
+        "performance-rules": { "ticket": 254, "branch": null, "commit": null }
+      }
+    },
+    "scene-bench-spec": {
+      "rewrites": {
+        "to-spec-rewrite": {
+          "ticket": 257,
+          "branch": "docs/rewrite-to-spec-grilling",
+          "commit": "4a19d032888789d72c40afcf6a9fbf7801fac9d7"
+        }
+      }
+    },
+    "dev-menu-tickets": {
+      "rewrites": {
+        "to-tickets-rewrite": { "ticket": 258, "branch": null, "commit": null }
+      }
+    },
+    "route-query-research": {
+      "rewrites": {
+        "brief-carried-research": { "ticket": 256, "branch": null, "commit": null }
+      }
+    }
+  }
+}

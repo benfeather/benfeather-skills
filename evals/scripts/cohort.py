@@ -1,0 +1,335 @@
+#!/usr/bin/env python3
+"""Runs one fixture's cohort and grades it, picking up wherever the last call stopped.
+
+A cohort is the fixture under `none`, under `current` (our skills at the commit cohorts.json names)
+and under each rewrite cohorts.json lists for it, the same number of runs each. Runs a folder
+already records are skipped, and judgements already made are reused. `current` is graded against
+`none`, and each rewrite against `current`, once both sides have all their runs.
+"""
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import threading
+from collections.abc import Callable, Iterable, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[2]
+COHORTS = ROOT / "evals/cohorts.json"
+AUDIT = ROOT / "evals/scripts/blinding_audit.py"
+BASELINE = "none"
+CURRENT = "current"
+# The agent every run is made with, as `evals run` takes it and run.json records it.
+AGENT = {"harness": "claude", "tier": "deep", "effort": "medium"}
+
+# Runs `evals` with these arguments, and returns how it ended.
+Evals = Callable[[Sequence[str]], "subprocess.CompletedProcess[str]"]
+
+
+class CohortError(Exception):
+    """The cohort can't be run or graded as asked; the message says why."""
+
+
+@dataclass(frozen=True)
+class Condition:
+    """What a run's agent is given: our skills at a commit, or none, and a line of instruction."""
+
+    name: str
+    commit: str | None = None
+    instruct: str | None = None
+
+    def arguments(self) -> list[str]:
+        """How `evals run` names it."""
+        if self.commit is None:
+            return ["--condition", self.name]
+        line = [] if self.instruct is None else ["--instruct", self.instruct]
+        return ["--condition", "ours", "--as", self.name, "--commit", self.commit, *line]
+
+
+@dataclass(frozen=True)
+class Plan:
+    """A fixture's conditions, how many runs each gets, and the rewrites that have no commit yet."""
+
+    fixture: Path
+    runs: Path
+    count: int
+    conditions: tuple[Condition, ...]
+    pending: tuple[str, ...]
+
+    @property
+    def folder(self) -> Path:
+        """Where the fixture's run folders and scorecards go."""
+        return self.runs / self.fixture.name
+
+    @property
+    def pairs(self) -> list[tuple[str, str]]:
+        """The pairs to grade: `current` against none, then each rewrite against `current`."""
+        rewrites = [each.name for each in self.conditions if each.name not in (BASELINE, CURRENT)]
+        return [(CURRENT, BASELINE), *((name, CURRENT) for name in rewrites)]
+
+
+@dataclass(frozen=True)
+class Run:
+    """A recorded run: its folder and what its run.json holds."""
+
+    folder: Path
+    record: dict[str, Any]
+
+    @property
+    def condition(self) -> str:
+        """The condition it was made under."""
+        return self.record["condition"]
+
+    @property
+    def failure(self) -> str | None:
+        """How the agent failed, or None when it finished."""
+        code, completed = self.record["exitCode"], self.record["completed"]
+        if code == 0 and completed:
+            return None
+        ending = "" if completed else ", incomplete"
+        return f"exit {code}{ending} after {self.record['durationMs'] / 1000:.0f} s"
+
+
+def load_plan(cohorts: dict[str, Any], fixture: Path, runs: Path, count: int) -> Plan:
+    """The plan for a fixture, from what cohorts.json lists for its folder's name."""
+    listed = cohorts["fixtures"].get(fixture.name)
+    if listed is None:
+        raise CohortError(f"cohorts.json lists no {fixture.name}: {', '.join(cohorts['fixtures'])}")
+    line = listed.get("instruct")
+    commits = {name: rewrite["commit"] for name, rewrite in listed["rewrites"].items()}
+    ours = {CURRENT: cohorts["current"], **{name: at for name, at in commits.items() if at}}
+    short = [name for name, commit in ours.items() if not re.fullmatch("[0-9a-f]{40}", commit)]
+    if short:
+        raise CohortError(f"cohorts.json gives no full commit id for {', '.join(short)}")
+    conditions = [Condition(name, commit, line) for name, commit in ours.items()]
+    pending = tuple(name for name, commit in commits.items() if not commit)
+    return Plan(fixture, runs, count, (Condition(BASELINE), *conditions), pending)
+
+
+def misfit(run: Run, plan: Plan) -> str | None:
+    """Why a run is no part of the plan's cohort, or None when it is."""
+    condition = next((each for each in plan.conditions if each.name == run.condition), None)
+    if condition is None:
+        return f"cohorts.json has no condition {run.condition}"
+    made_with = {key: run.record.get(key) for key in AGENT}
+    if made_with != AGENT:
+        return f"made with {made_with}, not {AGENT}"
+    if list(run.record["revisions"].values()) != ([condition.commit] if condition.commit else []):
+        return f"made from {run.record['revisions']}, not {condition.commit}"
+    lines = run.record.get("instructions", "").splitlines()
+    told = {each.instruct for each in plan.conditions if each.instruct in lines}
+    if told != ({condition.instruct} if condition.instruct else set()):
+        return f"its instructions hold {sorted(map(str, told))}, not {condition.instruct!r}"
+    return None
+
+
+def recorded(plan: Plan) -> list[Run]:
+    """The cohort's recorded runs, oldest first; a folder that isn't one of its runs is an error."""
+    folders = sorted(path for path in plan.folder.glob("*") if path.is_dir())
+    runs: list[Run] = []
+    problems: list[str] = []
+    for folder in folders:
+        try:
+            run = Run(folder, json.loads((folder / "run.json").read_text()))
+        except (FileNotFoundError, json.JSONDecodeError):
+            problems.append(f"{folder.name}: no readable run.json")
+            continue
+        problem = misfit(run, plan)
+        if problem is not None:
+            problems.append(f"{folder.name}: {problem}")
+        runs.append(run)
+    if problems:
+        raise CohortError("\n  ".join([f"move these out of {plan.folder}:", *problems]))
+    return runs
+
+
+def tally(plan: Plan, runs: Iterable[Run]) -> dict[str, int]:
+    """How many runs each condition has."""
+    made = [run.condition for run in runs]
+    return {each.name: made.count(each.name) for each in plan.conditions}
+
+
+def to_make(plan: Plan, runs: Iterable[Run]) -> list[Condition]:
+    """The runs left to make, a round of every condition at a time, so none is made all at once."""
+    made = tally(plan, runs)
+    rounds = range(plan.count)
+    return [each for turn in rounds for each in plan.conditions if made[each.name] <= turn]
+
+
+def why(result: "subprocess.CompletedProcess[str]") -> str:
+    """What `evals` said went wrong: its own error, else the last thing it printed."""
+    refusal = re.search(r"^skill-evals could not run.*", result.stderr, re.MULTILINE)
+    printed = (result.stdout.strip() or result.stderr.strip()).splitlines()
+    return refusal[0] if refusal else printed[-1] if printed else f"exit {result.returncode}"
+
+
+def at_once(jobs: Sequence[tuple[str, Sequence[str]]], limit: int, evals: Evals) -> list[str]:
+    """Runs named `evals` commands, a few at once, and returns what failed.
+
+    The first failure lets the ones under way finish and starts no more: a usage limit fails
+    everything after it too, and each would be recorded as a failed run.
+    """
+    stop = threading.Event()
+
+    def attempt(job: tuple[str, Sequence[str]]) -> str | None:
+        name, arguments = job
+        if stop.is_set():
+            return None
+        result = evals(arguments)
+        if result.returncode == 0:
+            print(f"{name}: done", file=sys.stderr, flush=True)
+            return None
+        stop.set()
+        return f"{name}: {why(result)}"
+
+    with ThreadPoolExecutor(limit) as pool:
+        return [failure for failure in pool.map(attempt, jobs) if failure is not None]
+
+
+def make_runs(plan: Plan, limit: int, evals: Evals) -> list[str]:
+    """Makes the runs left to make, and returns what failed."""
+    where = ["--fixture", str(plan.fixture), "--runs", str(plan.runs)]
+    agent = [part for key, value in AGENT.items() for part in (f"--{key}", value)]
+    left = to_make(plan, recorded(plan))
+    jobs = [(f"run {each.name}", ["run", *where, *each.arguments(), *agent]) for each in left]
+    return at_once(jobs, limit, evals)
+
+
+def scorecard(plan: Plan, pair: tuple[str, str]) -> Path:
+    """A pair's scorecard, as `evals scorecard --pair` names it."""
+    return plan.folder / f"scorecard-{pair[0]}-vs-{pair[1]}.json"
+
+
+def is_graded(plan: Plan, pair: tuple[str, str], runs: Iterable[Run]) -> bool:
+    """Whether a pair's scorecard covers exactly its recorded runs, with every judgement made."""
+    try:
+        cohorts = json.loads(scorecard(plan, pair).read_text())["cohorts"]
+    except (FileNotFoundError, json.JSONDecodeError):
+        return False
+    summaries = [each for cohort in cohorts for each in cohort["conditions"]]
+    covered = {check["run"] for each in summaries for check in each["checks"]}
+    judgements = [each for cohort in cohorts for each in cohort["judgements"]]
+    asked_again = any(each.get("unreadable") in ("failed", "skipped") for each in judgements)
+    return covered == {run.folder.name for run in runs if run.condition in pair} and not asked_again
+
+
+def to_grade(plan: Plan, runs: Sequence[Run]) -> list[tuple[str, str]]:
+    """The pairs with all their runs made and no whole scorecard yet."""
+    made = tally(plan, runs)
+    ready = [pair for pair in plan.pairs if min(made[name] for name in pair) >= plan.count]
+    return [pair for pair in ready if not is_graded(plan, pair, runs)]
+
+
+def grade(plan: Plan, limit: int, evals: Evals) -> list[str]:
+    """Grades each pair that is ready, and returns what failed."""
+    where = ["--fixture", str(plan.fixture), "--runs", str(plan.runs)]
+    jobs = [
+        (f"grade {one} against {other}", ["scorecard", *where, "--pair", f"{one},{other}"])
+        for one, other in to_grade(plan, recorded(plan))
+    ]
+    return at_once(jobs, limit, evals)
+
+
+def audit(runs: Sequence[Run]) -> dict[str, list[str]]:
+    """What the blinding audit finds, by run folder."""
+    if not runs:
+        return {}
+    command = [sys.executable, AUDIT, *(run.folder for run in runs)]
+    return json.loads(subprocess.run(command, check=True, stdout=subprocess.PIPE).stdout)
+
+
+def section(title: str, lines: Sequence[str]) -> list[str]:
+    """A titled list, or the title with `none`."""
+    return [f"{title}:", *(f"  {line}" for line in lines)] if lines else [f"{title}: none"]
+
+
+def left_over(plan: Plan, runs: Sequence[Run], grading: bool) -> list[str]:
+    """What is still to do in this mode: runs to make, then pairs to grade."""
+    made = tally(plan, runs)
+    left = [
+        f"{plan.count - number} runs of {name}"
+        for name, number in made.items()
+        if number < plan.count
+    ]
+    if grading:
+        ungraded = [pair for pair in plan.pairs if not is_graded(plan, pair, runs)]
+        left += [f"grade {one} against {other}" for one, other in ungraded]
+    return left
+
+
+def summary(plan: Plan, runs: Sequence[Run], left: Sequence[str]) -> list[str]:
+    """What is recorded, what the audit found, each verdict, and what is left."""
+    counts = ", ".join(f"{name} {number}" for name, number in tally(plan, runs).items())
+    failed = [f"{run.folder.name}: {run.failure}" for run in runs if run.failure]
+    hits = [f"{run}: {hit}" for run, found in audit(runs).items() for hit in found]
+    verdicts: list[str] = []
+    for pair in plan.pairs:
+        if is_graded(plan, pair, runs):
+            report = scorecard(plan, pair).with_suffix(".md")
+            lines = [line for line in report.read_text().splitlines() if line.startswith("- ")]
+            verdicts += [str(report), *(f"  {line}" for line in lines)]
+    return [
+        f"{plan.fixture.name}: {len(runs)} runs recorded, {plan.count} wanted of each ({counts})",
+        *section("failed runs (delete a folder to make it again)", failed),
+        *section("blinding defects", hits),
+        *section("scorecards", verdicts),
+        *section("waiting for a commit in cohorts.json", plan.pending),
+        *section("left", left),
+    ]
+
+
+def drive(plan: Plan, limit: int, stages: tuple[bool, bool], evals: Evals) -> int:
+    """Makes runs, grades them, or both, as `stages` says; prints the summary; returns the code."""
+    making, grading = stages
+    failures = make_runs(plan, limit, evals) if making else []
+    if grading and not failures:
+        failures = grade(plan, limit, evals)
+    runs = recorded(plan)
+    left = left_over(plan, runs, grading)
+    stopped = section("stopped by", failures) if failures else []
+    print("\n".join([*summary(plan, runs, left), *stopped]))
+    return 1 if left or failures else 0
+
+
+def bun_evals(arguments: Sequence[str]) -> "subprocess.CompletedProcess[str]":
+    """Runs this repo's `evals` from its root, where Bun reads the `.env` that holds the token."""
+    return subprocess.run(
+        ["bun", "run", "evals", *arguments], cwd=ROOT, capture_output=True, text=True
+    )
+
+
+def positive(text: str) -> int:
+    """A whole number of at least 1."""
+    number = int(text)
+    if number < 1:
+        raise ValueError
+    return number
+
+
+def main(arguments: Sequence[str], evals: Evals = bun_evals) -> int:
+    """Drives the cohort the command line names, and returns the exit code."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("fixture", type=Path, help="the fixture's folder, in this repo or another")
+    parser.add_argument("--runs", type=Path, required=True, help="where run folders go")
+    parser.add_argument("--count", type=positive, default=6, help="runs per condition (6)")
+    parser.add_argument("--at-once", type=positive, default=2, help="how many go at once (2)")
+    stage = parser.add_mutually_exclusive_group()
+    stage.add_argument("--runs-only", action="store_true", help="make runs, and grade nothing")
+    stage.add_argument("--grade", action="store_true", help="grade what is made, and run nothing")
+    given = parser.parse_args(arguments)
+    try:
+        cohorts = json.loads(COHORTS.read_text())
+        plan = load_plan(cohorts, given.fixture.resolve(), given.runs.resolve(), given.count)
+        return drive(plan, given.at_once, (not given.grade, not given.runs_only), evals)
+    except CohortError as error:
+        print(error, file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
