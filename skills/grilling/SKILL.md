@@ -25,6 +25,6 @@ Format a round like so:
 
 Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. A question whose answer depends on another still open in this round belongs to a _later_ round.
 
-When the frontier is empty (every branch visited, every fact looked up, nothing left silently assumed), the last round puts the destination and claims to the user, worded so "yes" confirms them. The destination is what is true when the work is done, in a sentence or two. A claim is a sentence the user would recognise, with how it will be observed.
+When the frontier is empty (every branch visited, every fact looked up, nothing left silently assumed) or holds only questions the user has deferred, the last round puts the destination and claims to the user, worded so "yes" confirms them, and lists those questions as **fog**: raised and not settled. The destination is what is true when the work is done, in a sentence or two. A claim is a sentence the user would recognise, with how it will be observed.
 
-The session is done on that yes: act on nothing before it. Then hand both to the skill that called this one, or else to **to-spec**.
+The session is done on that yes: act on nothing before it. Then hand what is decided and what is in fog to the skill that called this one, or else to **to-spec**.
