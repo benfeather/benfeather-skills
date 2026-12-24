@@ -24,7 +24,7 @@ function changesText(amendment: Amendment): string {
  * @returns A line each.
  */
 export function recheckLines(rechecks: readonly Recheck[], registration: string): string[] {
-  return rechecks.map(({ amendment, runs, changed }) => {
+  return rechecks.map(({ amendment, runs, unrecorded, changed }) => {
     const what =
       amendment === null
         ? `- Checks replayed (runs: ${runs.length}): the same checks were run again.`
@@ -32,6 +32,10 @@ export function recheckLines(rechecks: readonly Recheck[], registration: string)
     const results = changed.map(
       ({ run, check, passed }) => `${run} now ${passed ? 'passes' : 'fails'} "${check}"`,
     )
-    return results.length === 0 ? what : `${what} Results changed: ${results.join('; ')}.`
+    return [
+      what,
+      ...(results.length === 0 ? [] : [`Results changed: ${results.join('; ')}.`]),
+      ...(unrecorded === 0 ? [] : [`Results before weren't recorded (runs: ${unrecorded}).`]),
+    ].join(' ')
   })
 }

@@ -103,6 +103,7 @@ describe('recheck', () => {
     await kept.edit('fixture.json', text)
     const { rechecks } = await recheck(await kept.read(), kept.runsDir, context)
     expect(rechecks[0]?.amendment?.checks).toEqual([GREETS, 'new'])
+    expect(rechecks[0]?.unrecorded).toBe(2)
   })
 
   it('amends a run again after a fix that was never committed', async () => {

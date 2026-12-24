@@ -10,6 +10,7 @@ const NOW = 'b'.repeat(64)
 const AMENDED: Recheck = {
   amendment: { from: WAS, checks: ['the spec is whole'], files: ['whole.py'] },
   runs: ['run-1', 'run-2'],
+  unrecorded: 0,
   changed: [
     { run: 'run-1', check: 'the spec is whole', passed: true },
     { run: 'run-2', check: 'one issue', passed: false },
@@ -29,5 +30,10 @@ describe('recheckLines', () => {
     const [replayed, amended] = recheckLines([{ ...AMENDED, amendment: null }, AMENDED], NOW)
     expect(replayed).toMatch(/replayed/u)
     expect(amended).toMatch(/amended/u)
+  })
+  it('says so when what the checks found before is unknown', () => {
+    const unknown = { ...AMENDED, unrecorded: 2, changed: [] }
+    expect(recheckLines([unknown], NOW)[0]).toMatch(/weren't recorded/u)
+    expect(recheckLines([AMENDED], NOW)[0]).not.toMatch(/weren't recorded/u)
   })
 })

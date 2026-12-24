@@ -16,9 +16,14 @@ export interface Recheck {
   readonly amendment: Amendment | null
   /** The run folders' names. */
   readonly runs: readonly string[]
-  /** Only for runs whose first results are on record. */
+  /** How many of the runs were first checked by the recheck, so what changed isn't known. */
+  readonly unrecorded: number
+  /** The results that differ from the first recorded, on the other runs. */
   readonly changed: readonly ChangedResult[]
 }
+
+/** A recheck before its first run is counted. */
+const NO_RUNS: Omit<Recheck, 'amendment'> = { runs: [], unrecorded: 0, changed: [] }
 
 /**
  * Finds the checks whose standing result on a run isn't the one first recorded.
@@ -49,10 +54,11 @@ export function rechecksOf(runs: readonly Pick<StoredRun, 'id' | 'checks'>[]): R
     const amendment = checks.at(-1)?.amendment ?? null
     if (amendment === null && checks.length < 2) continue
     const key = JSON.stringify(amendment)
-    const { runs: ids, changed } = groups.get(key) ?? { runs: [], changed: [] }
+    const { runs: ids, unrecorded, changed } = groups.get(key) ?? NO_RUNS
     groups.set(key, {
       amendment,
       runs: [...ids, id],
+      unrecorded: unrecorded + (checks.length === 1 ? 1 : 0),
       changed: [...changed, ...changedIn(id, checks)],
     })
   }
