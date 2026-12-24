@@ -22,6 +22,7 @@
       }
     },
     "import-overhead": {
+      "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:verify/SKILL.md` before you call the work done, and follow it.",
       "rewrites": {
         "verify-rewrite": {
           "ticket": 253,
