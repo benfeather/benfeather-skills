@@ -8,7 +8,7 @@ import { spawnExec } from '../src/exec.ts'
 import { loadFixture } from '../src/load-fixture.ts'
 import { runFixture, type RunRequest } from '../src/run-fixture.ts'
 import { RUN_FILES } from '../src/run-record.ts'
-import { fakeHarness } from './fake-harness.ts'
+import { fakeHarness, takingTurns } from './fake-harness.ts'
 import { loadGreet, noSeal, STUB_GH } from './harness-fixtures.ts'
 
 let runsDir = ''
@@ -289,5 +289,66 @@ describe('runFixture with a harness that lists its skills before the agent start
       runFixture({ ...request!, harness: listing('true', marker) }, context),
     ).rejects.toMatchObject({ reason: 'missing-skills' })
     await expect(access(marker)).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+})
+
+describe('runFixture on a trigger run', () => {
+  let scratch = ''
+
+  beforeAll(async () => {
+    scratch = await mkdtemp(join(tmpdir(), 'evals-trigger-'))
+  })
+
+  afterAll(async () => {
+    await rm(scratch, { recursive: true, force: true })
+  })
+
+  it('stops the agent at the limit, and records that it did and what it had opened', async () => {
+    const harness = takingTurns(5)
+    const { dir, run, ending } = await runFixture(
+      { ...request!, harness, maxTurns: 2, runsDir: join(scratch, 'stopped') },
+      context,
+    )
+    expect(run.record.turns).toBe(2)
+    expect(JSON.parse(await readFile(join(dir, RUN_FILES.record), 'utf8'))).toMatchObject({
+      trigger: { maxTurns: 2, stopped: true },
+    })
+    expect(JSON.parse(await readFile(join(dir, RUN_FILES.activation), 'utf8'))).toEqual([])
+    expect(ending.ok).toBe(true)
+  })
+
+  it('records an agent that finished within the limit as a trigger run it did not stop', async () => {
+    const { run, ending } = await runFixture(
+      { ...request!, harness: takingTurns(2), maxTurns: 5, runsDir: join(scratch, 'finished') },
+      context,
+    )
+    expect(run.record.trigger).toEqual({ maxTurns: 5, stopped: false })
+    expect(ending.ok).toBe(true)
+  })
+
+  it('marks no full run as a trigger run', async () => {
+    const { run } = await runFixture(
+      { ...request!, harness: takingTurns(3), runsDir: join(scratch, 'full') },
+      context,
+    )
+    expect(run.record.turns).toBe(3)
+    expect(run.record).not.toHaveProperty('trigger')
+  })
+
+  it('tells an agent that failed from one its limit stopped', async () => {
+    const harness = { ...takingTurns(1), command: () => ['sh', '-c', 'exit 1'] as const }
+    const { ending } = await runFixture(
+      { ...request!, harness, maxTurns: 2, runsDir: join(scratch, 'failed') },
+      context,
+    )
+    expect(ending.ok).toBe(false)
+  })
+
+  it('refuses a harness that can’t be told to stop, before its agent starts', async () => {
+    const runs = join(scratch, 'refused')
+    await expect(
+      runFixture({ ...request!, maxTurns: 2, runsDir: runs }, context),
+    ).rejects.toMatchObject({ reason: 'no-turn-limit' })
+    await expect(access(runs)).rejects.toMatchObject({ code: 'ENOENT' })
   })
 })

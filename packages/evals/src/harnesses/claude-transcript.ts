@@ -152,6 +152,18 @@ export function parseClaudeTranscript(text: string, skillsRoot: string): Transcr
   }
 }
 
+const TURN_LIMIT = z.object({ type: z.literal('result'), subtype: z.literal('error_max_turns') })
+
+/**
+ * Tells whether `--max-turns` ended the session a `--output-format stream-json` transcript records.
+ *
+ * @param text - The transcript.
+ * @returns True when it did.
+ */
+export function reachedMaxTurns(text: string): boolean {
+  return parseJsonLines(text).some((event) => TURN_LIMIT.safeParse(event).success)
+}
+
 /** What Claude Code reported loading at start, beyond the condition. */
 export interface ClaudeBuiltins {
   readonly skills: readonly string[]

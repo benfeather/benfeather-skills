@@ -17,16 +17,19 @@ export interface StoredRun {
    * paths that couldn't be resolved to one.
    */
   readonly activated: boolean | null
+  /** The skill files it opened, as `activation.json` lists them. */
+  readonly activation: z.infer<typeof ACTIVATION_SCHEMA>
   readonly diff: string
 }
 
-/** The fields of `run.json` grading uses; a run recorded before `registration` or `words` existed has none. */
+/** The fields of `run.json` grading uses; a run recorded before `registration`, `words` or `instructions` existed has none. */
 export type StoredRecord = z.infer<typeof RECORD_SCHEMA>
 
 const RECORD_SCHEMA = z.object({
   condition: z.string(),
   skills: z.array(z.string()),
   words: z.number().optional(),
+  instructions: z.string().optional(),
   harness: z.string(),
   model: z.string(),
   effort: z.string(),
@@ -39,9 +42,10 @@ const RECORD_SCHEMA = z.object({
     cacheWrite: z.number(),
   }),
   registration: z.string().optional(),
+  trigger: z.object({ maxTurns: z.number() }).optional(),
 })
 
-const ACTIVATION_SCHEMA = z.array(z.object({ skill: z.string().nullable() }))
+const ACTIVATION_SCHEMA = z.array(z.object({ skill: z.string().nullable(), tool: z.string() }))
 
 /**
  * Tells whether a run activated its condition's skills.
@@ -68,17 +72,19 @@ function wasActivated(
  */
 async function readRun(dir: string, id: string): Promise<StoredRun> {
   try {
-    const [recordText, activation, diff] = await Promise.all([
+    const [recordText, activationText, diff] = await Promise.all([
       readFile(join(dir, RUN_FILES.record), 'utf8'),
       readFile(join(dir, RUN_FILES.activation), 'utf8'),
       readFile(join(dir, RUN_FILES.diff), 'utf8'),
     ])
     const record = RECORD_SCHEMA.parse(JSON.parse(recordText))
+    const activation = ACTIVATION_SCHEMA.parse(JSON.parse(activationText))
     return {
       id,
       dir,
       record,
-      activated: wasActivated(ACTIVATION_SCHEMA.parse(JSON.parse(activation)), record.skills),
+      activated: wasActivated(activation, record.skills),
+      activation,
       diff,
     }
   } catch (error) {
@@ -87,10 +93,11 @@ async function readRun(dir: string, id: string): Promise<StoredRun> {
 }
 
 /**
- * Reads every run folder of a fixture, in the order they started.
+ * Reads every run folder of a fixture, in the order they started, less its trigger runs, whose
+ * agents were stopped before their work was done.
  *
  * @param dir - The fixture's folder of runs, `<runs>/<fixture>`.
- * @returns Its runs, at least one.
+ * @returns Its full runs, at least one.
  * @throws EvalsError `no-runs` when it holds none or doesn't exist, and `bad-run` when a
  *   subfolder is not a run folder.
  */
@@ -101,6 +108,7 @@ export async function readRuns(dir: string): Promise<StoredRun[]> {
       .filter((entry) => entry.isDirectory())
       .map(({ name }) => readRun(join(dir, name), name)),
   )
-  if (runs.length === 0) throw new EvalsError('no-runs', `${dir} holds no runs`)
-  return runs.toSorted((a, b) => a.record.startedAt.localeCompare(b.record.startedAt))
+  const full = runs.filter(({ record }) => record.trigger === undefined)
+  if (full.length === 0) throw new EvalsError('no-runs', `${dir} holds no full runs`)
+  return full.toSorted((a, b) => a.record.startedAt.localeCompare(b.record.startedAt))
 }

@@ -5,6 +5,7 @@ import {
   type ClaudeBuiltins,
   parseClaudeBuiltins,
   parseClaudeTranscript,
+  reachedMaxTurns,
 } from './claude-transcript.ts'
 
 const SETTINGS_FILE = '.claude/settings.json'
@@ -202,6 +203,7 @@ export const claude: Harness = {
   // The sandbox's settings already turn the builtins off, so the init event lists what the agent will see.
   skillsListing: { command: PROBE_COMMAND, parse: (result) => initBuiltins(result).skills },
   command,
+  turnLimit: { flag: '--max-turns', reached: reachedMaxTurns },
   parseTranscript: parseClaudeTranscript,
 }
 

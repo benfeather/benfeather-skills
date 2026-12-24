@@ -6,8 +6,15 @@ import type { Effort, Harness, Tier } from './harness.ts'
 import { assertSawCondition, type Condition } from './load-condition.ts'
 import type { Fixture } from './load-fixture.ts'
 import { registrationOf } from './registration.ts'
-import { AGENT_TIMEOUT_MS, runAgent, type RunContext } from './run-agent.ts'
-import { type Run, RUN_WORK_PREFIX, type RunRecord, writeRun } from './run-record.ts'
+import { AGENT_TIMEOUT_MS, type AgentOutcome, runAgent, type RunContext } from './run-agent.ts'
+import {
+  type Ending,
+  endingOf,
+  type Run,
+  RUN_WORK_PREFIX,
+  type RunRecord,
+  writeRun,
+} from './run-record.ts'
 import { diffSince, prepareRunClone } from './worktree.ts'
 
 /** One replicate: a fixture under a condition, in a harness, on a tier and effort. */
@@ -19,19 +26,52 @@ export interface RunRequest {
   readonly effort: Effort
   /** Where run folders go, one subfolder per fixture. */
   readonly runsDir: string
+  /** Makes it a trigger run, stopped after this many turns; undefined for a full run. */
+  readonly maxTurns?: number | undefined
+}
+
+/** What a run found out before and during its agent's session. */
+interface Session {
+  /** ISO 8601. */
+  readonly startedAt: string
+  readonly strippedSkillDirs: readonly string[]
+  readonly outcome: AgentOutcome
 }
 
 /**
- * What a run records of its condition.
+ * Builds a run's record.
  *
- * @param condition - The condition.
- * @returns Its part of the run's record.
+ * @param request - What was run.
+ * @param session - What its session showed.
+ * @returns The record.
  */
-function conditionFacts(
-  condition: Condition,
-): Pick<RunRecord, 'condition' | 'skills' | 'words' | 'revisions' | 'instructions'> {
+function recordOf(request: RunRequest, session: Session): RunRecord {
+  const { fixture, condition, harness, tier, effort, maxTurns } = request
   const { name, skills, words, revisions, instructions } = condition
-  return { condition: name, skills, words, revisions, instructions }
+  const { startedAt, strippedSkillDirs, outcome } = session
+  const { sealRefusal, stoppedAtLimit: stopped } = outcome
+  return {
+    fixture: fixture.name,
+    commit: fixture.commit,
+    condition: name,
+    skills,
+    words,
+    revisions,
+    instructions,
+    harness: harness.name,
+    tier,
+    model: harness.models[tier],
+    effort,
+    startedAt,
+    durationMs: outcome.durationMs,
+    exitCode: outcome.result.exitCode,
+    strippedSkillDirs,
+    ...outcome.transcript,
+    sealed: sealRefusal === null,
+    sealRefusal,
+    registration: registrationOf(fixture),
+    ...(maxTurns === undefined ? {} : { trigger: { maxTurns, stopped } }),
+  }
 }
 
 /**
@@ -43,8 +83,10 @@ function conditionFacts(
  *
  * @param request - What to run.
  * @param context - Commands, clock, parent environment and seal.
- * @returns The run folder (`<runsDir>/<fixture>/<startedAt>-<harness>-<condition>`) and what it holds.
- * @throws EvalsError when there is no credential, git fails, or the harness would load or did load
+ * @returns The run folder (`<runsDir>/<fixture>/<startedAt>-<harness>-<condition>`), what it holds and how
+ * the run ended.
+ * @throws EvalsError when there is no credential, git fails, a trigger run's harness has no turn
+ * limit (`no-turn-limit`), or the harness would load or did load
  * skills its condition doesn't hold (`stray-skills`) or lack one it does (`missing-skills`),
  * checked before the agent starts where the harness can list them and again after; an agent that
  * fails is recorded, not thrown.
@@ -52,57 +94,41 @@ function conditionFacts(
 export async function runFixture(
   request: RunRequest,
   context: RunContext,
-): Promise<{ readonly dir: string; readonly run: Run }> {
-  const { fixture, condition, harness, tier, effort, runsDir } = request
+): Promise<{ readonly dir: string; readonly run: Run; readonly ending: Ending }> {
+  const { fixture, condition, harness, tier, effort, runsDir, maxTurns } = request
   const startedAt = context.now().toISOString()
-  const model = harness.models[tier]
   const work = await realpath(await mkdtemp(join(tmpdir(), RUN_WORK_PREFIX)))
   try {
     const cwd = join(work, 'repo')
     const strippedSkillDirs = await prepareRunClone(fixture, cwd, context.exec)
-    const { result, durationMs, transcript, activation, sealRefusal } = await runAgent(
+    const outcome = await runAgent(
       {
         harness,
         condition,
-        request: { prompt: fixture.prompt, model, effort },
+        request: { prompt: fixture.prompt, model: harness.models[tier], effort },
         cwd,
         bin: fixture.bin,
         homeDir: join(work, 'home'),
         timeoutMs: AGENT_TIMEOUT_MS,
+        maxTurns,
         listSkillsFirst: true,
         sealing: { seal: context.seal, tmpDir: join(work, 'tmp') },
       },
       context,
     )
-    assertSawCondition(condition, transcript.visibleSkills)
+    assertSawCondition(condition, outcome.transcript.visibleSkills)
     const run: Run = {
-      record: {
-        fixture: fixture.name,
-        commit: fixture.commit,
-        ...conditionFacts(condition),
-        harness: harness.name,
-        tier,
-        model,
-        effort,
-        startedAt,
-        durationMs,
-        exitCode: result.exitCode,
-        strippedSkillDirs,
-        ...transcript,
-        sealed: sealRefusal === null,
-        sealRefusal,
-        registration: registrationOf(fixture),
-      },
-      activation,
-      transcript: result.stdout,
-      stderr: result.stderr,
+      record: recordOf(request, { startedAt, strippedSkillDirs, outcome }),
+      activation: outcome.activation,
+      transcript: outcome.result.stdout,
+      stderr: outcome.result.stderr,
       diff: await diffSince(cwd, fixture.commit, context.exec),
     }
     const name = `${startedAt.replaceAll(':', '-')}-${harness.name}-${condition.name}`
     const dir = join(runsDir, fixture.name, name)
     await mkdir(join(runsDir, fixture.name), { recursive: true })
     await writeRun(dir, run)
-    return { dir, run }
+    return { dir, run, ending: endingOf(run.record) }
   } finally {
     await rm(work, { recursive: true, force: true })
   }

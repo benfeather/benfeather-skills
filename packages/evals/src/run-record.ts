@@ -24,6 +24,14 @@ export const RUN_FILES = {
   diff: 'diff.patch',
 } as const
 
+/** How a trigger run was cut short. */
+export interface Trigger {
+  /** The turns it was given. */
+  readonly maxTurns: number
+  /** Whether the limit ended it, rather than its agent finishing or failing within it. */
+  readonly stopped: boolean
+}
+
 /** What one run was and what it cost. */
 export interface RunRecord {
   readonly fixture: string
@@ -65,6 +73,30 @@ export interface RunRecord {
   readonly sealRefusal: string | null
   /** The fixture's rubric, keep rule, checks and check scripts when it ran, as `registrationOf` digests them. */
   readonly registration: string
+  /**
+   * Present on a trigger run alone: one stopped after a few turns to see which skills its agent
+   * opens. Its work is unfinished, so it is never graded or counted toward a cohort.
+   */
+  readonly trigger?: Trigger
+}
+
+/** How a run ended, in a few words, and whether that is how it was meant to. */
+export interface Ending {
+  readonly ok: boolean
+  readonly text: string
+}
+
+/**
+ * Says how a run ended. A trigger run stopped at its turn limit ended as it was meant to, though
+ * its CLI reports a failure.
+ *
+ * @param record - The run's record.
+ * @returns Its ending, which isn't ok when the agent failed or was cut off.
+ */
+export function endingOf(record: RunRecord): Ending {
+  if (record.trigger?.stopped === true) return { ok: true, text: 'stopped at its turn limit' }
+  const text = record.completed ? 'completed' : 'incomplete'
+  return { ok: record.exitCode === 0 && record.completed, text }
 }
 
 /** Everything a run folder holds. */

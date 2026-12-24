@@ -15,8 +15,12 @@ export interface FakeRun {
   readonly skills?: readonly string[]
   readonly words?: number
   readonly turns?: number
+  /** Its user-level instructions; none by default. */
+  readonly instructions?: string
   /** Its activation log; by default it opened each of its skills. */
   readonly activation?: readonly Activation[]
+  /** The turns it was given, for a trigger run; a full run by default. */
+  readonly maxTurns?: number
   /** What its harness printed; nothing by default. */
   readonly transcript?: string
 }
@@ -45,7 +49,7 @@ export async function writeFakeRuns(
         commit: fixture.commit,
         condition,
         revisions: {},
-        instructions: '',
+        instructions: run.instructions ?? '',
         skills,
         words,
         strippedSkillDirs: [],
@@ -62,6 +66,9 @@ export async function writeFakeRuns(
         turns,
         tokens: { input: 10, output: 5, cacheRead: 100, cacheWrite: 0 },
         registration: registrationOf(fixture),
+        ...(run.maxTurns === undefined
+          ? {}
+          : { trigger: { maxTurns: run.maxTurns, stopped: true } }),
       }
       const opened = skills.map((skill) => ({ skill, file: 'SKILL.md', tool: 'sh' }))
       const name = `${startedAt.replaceAll(':', '-')}-${harness}-${condition}`

@@ -27,6 +27,7 @@ const USAGE = `Usage: skill-evals run --fixture <dir> --condition <${BUILT_CONDI
                        --harness <${[...HARNESSES.keys()].join('|')}> --runs <dir>
                        [--skills <dir>] [--commit <rev>] [--as <name>] [--plant <skill-dir>]...
                        [--instruct <line>] [--tier <${TIERS.join('|')}>] [--effort <${EFFORTS.join('|')}>]
+                       [--trigger <turns>]
 
 Runs the fixture's prompt once, headlessly, in a clone of its repo at the pinned
 commit, with a HOME holding only the condition's skills and instructions. Writes
@@ -43,6 +44,9 @@ setup-token) or ANTHROPIC_API_KEY for claude, CODEX_API_KEY or
 CODEX_ACCESS_TOKEN for codex. On Linux the agent is sealed: it sees its clone, its
 HOME and its programs, and nothing else of the machine. Elsewhere, or without
 bwrap, the run is made unsealed, and says so on stderr and in run.json.
+--trigger makes a trigger run, for claude alone: the agent is stopped after that
+many turns, and activation.json says which skills it had opened. run.json marks it,
+and scorecard leaves it out.
 
        skill-evals seal --harness <harness>
 
@@ -101,6 +105,18 @@ function chosenHarness(name: string | undefined): Harness {
   return harness
 }
 
+/**
+ * Reads the turn limit `--trigger` sets.
+ *
+ * @param text - The flag's value.
+ * @returns The limit, or undefined for a full run.
+ */
+function chosenTurns(text: string | undefined): number | undefined {
+  if (text === undefined) return undefined
+  if (!/^[1-9]\d*$/u.test(text)) throw new UsageError('--trigger must be a whole number of turns')
+  return Number(text)
+}
+
 /** The command line is wrong. */
 class UsageError extends Error {}
 
@@ -134,6 +150,7 @@ const { values, positionals } = parseArgs({
     grader: { type: 'string' },
     pair: { type: 'string' },
     instruct: { type: 'string' },
+    trigger: { type: 'string' },
     tier: { type: 'string', default: 'standard' },
     effort: { type: 'string', default: 'medium' },
     help: { type: 'boolean', default: false },
@@ -176,8 +193,9 @@ try {
     const fixture = await loadFixture(values.fixture, machine.exec)
     const tier = oneOf<Tier>('tier', values.tier, TIERS)
     const effort = oneOf<Effort>('effort', values.effort, EFFORTS)
+    const maxTurns = chosenTurns(values.trigger)
     const { condition: chosen, plant, runs, skills, commit, as, instruct } = values
-    const { dir, run } = await withCondition(
+    const { dir, run, ending } = await withCondition(
       { condition: chosen, plant, skills, commit, as, instruct },
       (condition) =>
         runFixture(
@@ -188,6 +206,7 @@ try {
             tier,
             effort,
             runsDir: runs,
+            maxTurns,
           },
           machine,
         ),
@@ -195,11 +214,11 @@ try {
     const { record, activation } = run
     console.log(relative(process.cwd(), dir))
     console.log(
-      `exit ${record.exitCode}, ${record.completed ? 'completed' : 'incomplete'}, ${record.turns} turns, ` +
+      `exit ${record.exitCode}, ${ending.text}, ${record.turns} turns, ` +
         `${record.tokens.output} output tokens, cost ${record.costUsd ?? 'n/a'}, ${activation.length} skill files opened`,
     )
     if (record.sealRefusal !== null) console.error(`not sealed: ${record.sealRefusal}`)
-    process.exitCode = record.exitCode === 0 && record.completed ? 0 : 1
+    process.exitCode = ending.ok ? 0 : 1
   }
 } catch (error) {
   if (error instanceof UsageError) {

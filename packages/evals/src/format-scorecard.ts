@@ -1,5 +1,6 @@
 import type { Unreadable } from './judge.ts'
 import { alphaOf, type KeepRule } from './keep-rule.ts'
+import { reachText } from './format-reach.ts'
 import {
   type Cohort,
   type ConditionSummary,
@@ -94,6 +95,17 @@ function verdictLine(verdict: KeepVerdict): string {
 }
 
 /**
+ * Formats how a condition's skills were reached.
+ *
+ * @param summary - The condition's summary.
+ * @returns A Markdown list item, or none for a condition without skills.
+ */
+function reachLines(summary: ConditionSummary): string[] {
+  const { condition, reach } = summary
+  return reach === null ? [] : [`- Skills of ${condition}: ${reachText(reach)}`]
+}
+
+/**
  * Formats the tie pair's verdict.
  *
  * @param verdict - The verdict.
@@ -156,6 +168,7 @@ function section(cohort: Cohort): string {
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...cohort.conditions.map(row),
     '',
+    ...cohort.conditions.flatMap(reachLines),
     ...cohort.verdicts.map(verdictLine),
     ...(cohort.tie === null ? [] : [tieLine(cohort.tie)]),
     `- ${cohort.judgements.length} pairwise judgements: ${count('failed')} failed (the grader gave no verdict), ${count('malformed')} malformed, ${count('skipped')} skipped`,
@@ -170,8 +183,8 @@ function section(cohort: Cohort): string {
 
 /**
  * Formats a scorecard for a reader: per cohort, a table of conditions (word count, mean score
- * with its spread, check pass rate, median turns and tokens, activation rate), each keep verdict
- * and the tie pair's, with the margin and p-value it rests on, then why each pair's preferred
+ * with its spread, check pass rate, median turns and tokens, activation rate), how each
+ * condition's skills were reached, each keep verdict and the tie pair's, with the margin and p-value it rests on, then why each pair's preferred
  * side was preferred.
  *
  * @param scorecard - The scorecard.

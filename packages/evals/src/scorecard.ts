@@ -3,6 +3,7 @@ import { alphaOf, type KeepRule, reaches } from './keep-rule.ts'
 import { lowestP, permutationP } from './permutation-test.ts'
 import type { StoredRun } from './read-runs.ts'
 import type { CheckResult } from './run-checks.ts'
+import { type SkillReach, skillReach } from './skill-reach.ts'
 import type { WhySummary } from './why-log.ts'
 
 /** A judgement not asked for, because its grader had stopped; a rerun asks for it. */
@@ -61,6 +62,11 @@ export interface ConditionSummary {
   readonly activationRate: number | null
   /** How many runs {@link activationRate} leaves out, since their log can't tell. */
   readonly unknownActivations: number
+  /**
+   * Whether its runs were told to open its skills or found them, and how many opened each; null
+   * when it has no skills, or a run was recorded before its instructions were.
+   */
+  readonly reach: SkillReach | null
   /** The judgements of this condition's runs: how many were asked, and how many gave a verdict. */
   readonly judgements: { readonly readable: number; readonly total: number }
 }
@@ -298,6 +304,7 @@ export function summarise(
       },
       activationRate: share(known, ({ run }) => run.activated === true),
       unknownActivations: withSkills.length - known.length,
+      reach: skillReach(group.map(({ run }) => run)),
       judgements: countReadable(
         judgements.filter(
           ({ a, b }) => conditionOf.get(a) === condition || conditionOf.get(b) === condition,
