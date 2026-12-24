@@ -1,9 +1,8 @@
-import { graderInput } from './grader-input.ts'
+import { crossPairInputs } from './cohort-pairs.ts'
 import type { Harness } from './harness.ts'
 import { inSequence } from './in-sequence.ts'
 import type { JudgeContext } from './judge.ts'
-import { type GraderStops, graderLabel, judgePairs } from './judge-pairs.ts'
-import type { JudgementLog } from './judgement-log.ts'
+import { graderLabel, judgePairs, type PairJudging } from './judge-pairs.ts'
 import type { Fixture } from './load-fixture.ts'
 import type { StoredRun } from './read-runs.ts'
 import { runChecks } from './run-checks.ts'
@@ -21,33 +20,15 @@ export interface GradingContext extends JudgeContext {
 /** A cohort's runs: all of one harness, model and effort, and at least one. */
 export type CohortRuns = readonly [StoredRun, ...StoredRun[]]
 
-/** What grading a cohort needs besides its runs. */
-export interface CohortGrading {
+/**
+ * What grading a cohort needs besides its runs. The log and the stopped graders are the
+ * fixture's, shared by its cohorts.
+ */
+export interface CohortGrading extends Pick<PairJudging, 'log' | 'stops'> {
   readonly fixture: Fixture
   /** Each run's folder name, harness, model and skills, for the grader's input to leave out. */
   readonly labels: readonly string[]
-  /** The fixture's judgement log, to resume from and record to. */
-  readonly log: JudgementLog
-  /** The fixture's stopped graders, to skip and to add to. */
-  readonly stops: GraderStops
   readonly context: GradingContext
-}
-
-/**
- * Pairs every two runs of different conditions, each pair in both orders, so a grader's
- * preference for the first or second change cancels out.
- *
- * @param runs - A cohort's runs.
- * @returns The ordered pairs: change A, then change B.
- */
-function crossPairs(runs: readonly StoredRun[]): (readonly [StoredRun, StoredRun])[] {
-  return runs.flatMap((a, index) =>
-    runs
-      .slice(index + 1)
-      .flatMap((b) =>
-        b.record.condition === a.record.condition ? [] : [[a, b] as const, [b, a] as const],
-      ),
-  )
 }
 
 /**
@@ -68,11 +49,7 @@ export async function gradeCohort(runs: CohortRuns, grading: CohortGrading): Pro
     run,
     checks: await runChecks(fixture, run, context),
   }))
-  const pairs = crossPairs(runs).map(([a, b]) => ({
-    a: a.id,
-    b: b.id,
-    input: graderInput(fixture, [a.diff, b.diff], labels),
-  }))
+  const pairs = await crossPairInputs(runs, fixture, labels)
   const judgements = await judgePairs(pairs, { grader, log, stops, context })
   const conditions = summarise(checked, judgements)
   return {

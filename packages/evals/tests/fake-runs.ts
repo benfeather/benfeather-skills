@@ -17,6 +17,8 @@ export interface FakeRun {
   readonly turns?: number
   /** Its activation log; by default it opened each of its skills. */
   readonly activation?: readonly Activation[]
+  /** What its harness printed; nothing by default. */
+  readonly transcript?: string
 }
 
 /**
@@ -66,7 +68,7 @@ export async function writeFakeRuns(
       await writeRun(join(runsDir, fixture.name, name), {
         record,
         activation: run.activation ?? opened,
-        transcript: '',
+        transcript: run.transcript ?? '',
         stderr: '',
         diff,
       })
