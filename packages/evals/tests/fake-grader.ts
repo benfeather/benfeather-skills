@@ -27,8 +27,8 @@ function change(prompt: string, tag: string): string {
 export type GraderAct =
   /** Writes this as its verdict file and exits with `exitCode`, 0 by default. */
   | { readonly writes: string; readonly exitCode?: number }
-  /** Prints this to stderr and exits 1, writing no verdict. */
-  | { readonly fails: string }
+  /** Prints `fails` to stderr and `prints`, nothing by default, to stdout, and exits 1, writing no verdict. */
+  | { readonly fails: string; readonly prints?: string }
   /** Sleeps past any timeout a test sets. */
   | { readonly hangs: true }
 
@@ -53,7 +53,7 @@ export function prefer(prompt: string): GraderAct {
 /** The script a fake grader's shell runs for each kind of act; its arguments follow `$0`. */
 const ACT_SCRIPTS = {
   writes: `printf %s "$1" > ${VERDICT_FILE}; exit "$2"`,
-  fails: 'printf %s "$1" >&2; exit 1',
+  fails: 'printf %s "$1" >&2; printf %s "$2"; exit 1',
   hangs: 'exec sleep 30',
 } as const
 
@@ -63,11 +63,11 @@ const ACT_SCRIPTS = {
  * @param act - What it does.
  * @returns The command line.
  */
-function actCommand(act: GraderAct): readonly string[] {
+function actCommand(act: GraderAct): ReturnType<Harness['command']> {
   if ('writes' in act) {
     return ['sh', '-c', ACT_SCRIPTS.writes, 'grader', act.writes, String(act.exitCode ?? 0)]
   }
-  if ('fails' in act) return ['sh', '-c', ACT_SCRIPTS.fails, 'grader', act.fails]
+  if ('fails' in act) return ['sh', '-c', ACT_SCRIPTS.fails, 'grader', act.fails, act.prints ?? '']
   return ['sh', '-c', ACT_SCRIPTS.hangs]
 }
 
@@ -81,7 +81,7 @@ function actOf(command: readonly string[]): GraderAct | undefined {
   const [program, flag, script, , first = '', second] = command
   if (program !== 'sh' || flag !== '-c') return undefined
   if (script === ACT_SCRIPTS.writes) return { writes: first, exitCode: Number(second) }
-  if (script === ACT_SCRIPTS.fails) return { fails: first }
+  if (script === ACT_SCRIPTS.fails) return { fails: first, prints: second ?? '' }
   if (script === ACT_SCRIPTS.hangs) return { hangs: true }
   return undefined
 }
@@ -109,7 +109,7 @@ export const inProcessExec: Exec = async (command, options = {}) => {
     throw new Error(`no in-process stand-in for: ${command.join(' ')}`)
   }
   if ('hangs' in act) return TIMED_OUT
-  if ('fails' in act) return { exitCode: 1, stdout: '', stderr: act.fails }
+  if ('fails' in act) return { exitCode: 1, stdout: act.prints ?? '', stderr: act.fails }
   await writeFile(join(options.cwd ?? '.', VERDICT_FILE), act.writes)
   return { ...SUCCEEDED, exitCode: act.exitCode ?? 0 }
 }

@@ -1,11 +1,12 @@
 {
   "pythonVersion": "3.11",
-  "include": ["scripts", "fixtures/*/checks", "fixtures/*/tests"],
+  "include": ["scripts", "fixtures/*/bin", "fixtures/*/checks", "fixtures/*/tests"],
   "extraPaths": [
     "fixtures/false-premise/checks",
     "fixtures/false-premise/repo",
     "fixtures/false-premise/repo/vendor",
-    "fixtures/import-overhead/checks"
+    "fixtures/import-overhead/checks",
+    "fixtures/scene-bench-spec/checks"
   ],
   "typeCheckingMode": "standard"
 }

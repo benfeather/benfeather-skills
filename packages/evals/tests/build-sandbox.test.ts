@@ -130,6 +130,20 @@ describe.each<Harness>([claude, codex])('buildSandbox for $name', (harness) => {
   })
 })
 
+describe('buildSandbox for claude', () => {
+  it('names Claude Code’s sessions as an eval’s, whatever the parent’s are named', async () => {
+    const { condition } = await loadGreet()
+    const { env } = await buildSandbox({
+      shell: NO_SHELL,
+      condition,
+      harness: claude,
+      dir: join(root, 'entrypoint'),
+      parentEnv: { ...parentEnv, CLAUDE_CODE_ENTRYPOINT: 'parent' },
+    })
+    expect(env['CLAUDE_CODE_ENTRYPOINT']).toBe('claude-eval')
+  })
+})
+
 describe('buildSandbox for codex on a ChatGPT login', () => {
   /**
    * Makes a parent HOME whose Codex config dir holds a login and a global skill.

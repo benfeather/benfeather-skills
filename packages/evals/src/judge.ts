@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { EvalsError } from './evals-error.ts'
 import { VERDICT_FILE } from './grader-input.ts'
 import type { ExecResult } from './exec.ts'
-import type { Harness } from './harness.ts'
+import type { Effort, Harness } from './harness.ts'
 import { type AgentContext, type AgentOutcome, runAgent } from './run-agent.ts'
 import { initRepo } from './worktree.ts'
 
@@ -40,7 +40,10 @@ export interface JudgeContext extends AgentContext {
   readonly graderTimeoutMs: number
 }
 
-/** How much of a failed grader's output its judgement keeps. */
+/** The reasoning effort every grader judges at. */
+export const GRADER_EFFORT: Effort = 'medium'
+
+/** How much of each of a failed grader's output streams its judgement keeps. */
 const OUTPUT_TAIL_CHARS = 500
 
 /** How much of a malformed verdict its judgement keeps. */
@@ -49,16 +52,18 @@ const VERDICT_HEAD_CHARS = 200
 const VERDICT_SCHEMA = z.object({ better: z.enum(['A', 'B', 'tie']), reason: z.string() })
 
 /**
- * The tail of what a failed grader printed: its stderr, or its stdout when stderr is empty, as
- * a CLI that reports errors in its JSON transcript does.
+ * The tails of what a failed grader printed: its stdout, where a CLI with a JSON transcript
+ * reports its errors, and its stderr, which can hold only a harmless warning.
  *
  * @param result - The grader's process.
- * @returns The stream's name and its tail, quoted.
+ * @returns Each stream that isn't empty: its name and its tail, quoted.
  */
-function outputTail(result: ExecResult): string {
-  const stderr = result.stderr.trim()
-  const [stream, text] = stderr === '' ? ['stdout', result.stdout.trim()] : ['stderr', stderr]
-  return `${stream} ${JSON.stringify(text.slice(-OUTPUT_TAIL_CHARS))}`
+function outputTails(result: ExecResult): string {
+  const tails = (['stdout', 'stderr'] as const).flatMap((stream) => {
+    const text = result[stream].trim()
+    return text === '' ? [] : [`${stream} ${JSON.stringify(text.slice(-OUTPUT_TAIL_CHARS))}`]
+  })
+  return tails.length === 0 ? 'it printed nothing' : tails.join('; ')
 }
 
 /**
@@ -110,7 +115,7 @@ function readVerdict(text: string | undefined, outcome: AgentOutcome): Verdict {
     return {
       better: null,
       unreadable: 'failed',
-      reason: `grader exited ${exitCode} after ${seconds} s and wrote ${wrote}; ${outputTail(outcome.result)}`,
+      reason: `grader exited ${exitCode} after ${seconds} s and wrote ${wrote}; ${outputTails(outcome.result)}`,
     }
   }
   return {
@@ -121,11 +126,11 @@ function readVerdict(text: string | undefined, outcome: AgentOutcome): Verdict {
 }
 
 /**
- * Asks a grader for one pairwise verdict: it runs headlessly on its standard tier with no
- * skills or instructions, in an empty repo, and writes its verdict there. The harness's
- * skills listing is skipped: it guards a run against skills its condition lacks before an agent
- * is paid for, and a grader's empty repo holds none, so it would only add a CLI start and its
- * timeout to every judgement.
+ * Asks a grader for one pairwise verdict: it runs headlessly on its standard tier, at
+ * {@link GRADER_EFFORT}, with no skills or instructions, in an empty repo, and writes its
+ * verdict there. The harness's skills listing is skipped: it guards a run against skills its
+ * condition lacks before an agent is paid for, and a grader's empty repo holds none, so it
+ * would only add a CLI start and its timeout to every judgement.
  *
  * @param input - The grader's whole input, from `graderInput`.
  * @param grader - The grader's harness.
@@ -156,12 +161,13 @@ export async function judge(
           instructions: '',
           revisions: {},
         },
-        request: { prompt: input, model: grader.models.standard, effort: 'medium' },
+        request: { prompt: input, model: grader.models.standard, effort: GRADER_EFFORT },
         cwd,
         bin: undefined,
         homeDir: join(work, 'home'),
         timeoutMs: context.graderTimeoutMs,
         listSkillsFirst: false,
+        sealing: undefined,
       },
       context,
     )

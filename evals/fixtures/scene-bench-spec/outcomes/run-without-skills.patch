@@ -1,0 +1,119 @@
+diff --git a/.tracker/issues/301.md b/.tracker/issues/301.md
+new file mode 100644
+index 0000000..da60cfc
+--- /dev/null
++++ b/.tracker/issues/301.md
+@@ -0,0 +1,113 @@
++title: godot-cli: scene bench and scene bench compare — frame times along a walk path, with a noise-aware verdict
++state: OPEN
++labels: ready-for-agent
++
++## Why
++
++Agents doing a performance pass on a game with a big open map guess. They change something, run the game once, see a smaller number and call it a win, on a machine where other agents are rendering at the same time. They need a **verdict** on whether a change helped, backed by numbers. Just printing the numbers isn't enough: an agent reads "14.1 against 14.6" as a win whatever we print beside it.
++
++## Commands
++
++Two commands under `scene`, beside `scene walk`, `scene views` and `scene placement-audit`. There is no top-level `bench`.
++
++- `godot-cli scene bench FILE`: plays the bench and writes a report.
++- `godot-cli scene bench compare BEFORE AFTER`: compares two reports and gives a verdict.
++
++## The bench file
++
++It is `scene walk`'s path file (`src/scene/walk-path.ts`: scene, setup hook, lens, states, named segments of waypoints with look targets and `seconds` or `speed`), with two additions:
++
++- **A warm-up per segment**: how long the segment plays before measuring starts.
++- **`targets`**: one set for the whole bench, checked against every segment. There are no per-segment targets. For example: frame-time mean 16.7 ms, p99 25 ms, no errors. A GPU target is allowed too.
++
++An existing walk file stays valid as a bench file. There are no keyframe or `Path3D` camera paths: the walk file's waypoints are the only path format.
++
++## What a segment reports
++
++- **Frame time**: mean, p95, p99 and max.
++- **CPU and GPU split**, with process time and physics time reported separately.
++- **Draw calls, objects and primitives.**
++- **Hitches**: the number of frames over 33 ms and over 50 ms, and the time within the segment at which each one happened.
++- **Pipeline compilations**, so shader stutter shows up as shader stutter.
++- **Errors**: the number of errors Godot logged while the segment played, and the first few of them with repeats folded together. Unlike the other scene commands, an error does **not** fail the bench: a scene that spams errors is slow because of them, and the bench should show that. Lines listed in `engine.knownErrors` are not counted.
++- **GPU time where it isn't measured**: Godot's Metal driver has no GPU timestamps, so on macOS GPU time comes back as 0. Do not print or store 0. Report the GPU time as not measured, in the text and in the JSON.
++
++Warm-up frames are not measured.
++
++## How it plays
++
++- **Nothing is presented.** The root viewport is taken off the window, so frames are drawn but never shown. `--disable-vsync` alone is not enough: macOS holds a window to 120 fps whatever the vsync setting (an uncapped small scene read 8.4 ms with a window and 2.76 ms with no presenting), so every fast scene would look the same. On Linux, presenting to the virtual display costs CPU time of its own (see the README's "Presenting a window").
++- **Runs**: by default the bench plays **5 runs**, and each segment reports the **median of the runs**. Every run's values are kept in the report.
++- **A new Godot process for each run.** Runs never share a process: in a second pass through the same process the pipelines are already compiled, so shader stutter would show only in the first run and the median would hide it.
++- **The whole GPU for the bench**: the bench takes the GPU as a timed scenario does (`withTurn` with `timed: true` in `src/core/engine-admission.ts`), so nothing else draws while it runs.
++- **Load average**: the machine's load average is recorded with each run, for the compare to use.
++
++## Targets
++
++Each target is held against every segment and judged on the runs, not on the median, so that a scene sitting right on a target doesn't flip between pass and fail from one bench to the next:
++
++- **Missed**: every run misses it.
++- **Met**: every run meets it.
++- **Undecided**: anything in between. Undecided is not a pass, and the output must not present it as one.
++- A GPU target where GPU time isn't measured (macOS) is **undecided**.
++
++## The compare
++
++### Verdict rule
++
++For each figure, a difference counts as a change only when **both** of these hold:
++
++1. Every run of one side is beyond every run of the other (the two sides' ranges don't overlap at all).
++2. The medians are further apart than the runs of either side are among themselves (the gap between the medians is larger than each side's own range).
++
++For times there is also a floor: the medians must differ by at least **0.2 ms**, since a busier CPU alone moves them by about 0.1 ms.
++
++When the rule passes, the verdict is **better** or **worse**. When it doesn't, the verdict is **within noise**. That is not the same as "no difference", and the output and the JSON must not say there is none.
++
++The rule is tested this way because non-overlap alone isn't enough: on benches of an untouched scene it called 6 of 15 pairs "changed". With three runs a side, two unchanged sides fall wholly apart by chance in 1 pair in 10; with four it's 1 in 35. That is why the default is five runs.
++
++### Refusals and notes
++
++- **Fewer than 4 runs**: the compare refuses a report with fewer than 4 runs on either side.
++- **Different benches**: the compare refuses two reports whose scene, segments or resolution differ.
++- **A different renderer or engine version**: the compare runs and adds a note, because comparing those is a fair question.
++- **Load**: when the two sides' average load averages differ by more than a quarter of the machine's cores, the compare adds a note telling the reader to bench both sides again. A build that runs for the whole of one side slows every run of that side, and the spread can't show it. The note doesn't change the verdict.
++- **Hitches are not matched up across runs.** The report lists them with their times, which is enough to see which ones repeat.
++
++## Output and exit codes
++
++- A missed target, an undecided target or a compare that says "worse" is a **result**, not a failure. It goes at the top of the output, and the command exits **0**. An agent that gets a non-zero exit takes the tool as broken and runs it again or works around it. `scene placement-audit` already works this way.
++- **Non-zero** is only for a bench that couldn't run, or a compare it refuses (the refusals above), through the usual `ToolError` codes.
++- `--help` documents the bench file, the report, the verdict rule, the refusals and the target states, as every godot-cli command's `--help` does.
++
++## Acceptance
++
++Can be proven on macOS or Linux, and belongs in the tests or `selftest` where it can:
++
++- [ ] Benching the same scene twice without touching it: the compare says **within noise** for every segment.
++- [ ] Taking out a third of a scene's objects: the compare says **better**.
++- [ ] A test scene whose script stalls one frame and logs one error: the bench reports one hitch at the right time in the segment, and one error (counted, shown, and not failing the bench). An error listed in `engine.knownErrors` is not counted.
++- [ ] On macOS, GPU time is reported as not measured, never as 0, and a GPU target is undecided.
++- [ ] Targets: all runs missing gives missed, all runs meeting gives met, a mix gives undecided. Every case exits 0.
++- [ ] The compare refuses fewer than 4 runs and refuses different scene, segments or resolution. It notes a different renderer or engine version, and notes a load-average gap of more than a quarter of the cores.
++- [ ] Each run is a new Godot process, nothing is presented, and the bench holds the whole GPU.
++
++**Needs a Linux machine with a real GPU. Do not tick this from a Mac:**
++
++- [ ] GPU time is measured (non-zero, plausible) on Linux with a real card, and the GPU target is judged met or missed there. This can't be proven on macOS, where Metal gives no GPU timestamps. It needs a run on the owner's Linux machine; until then the issue isn't done.
++
++## Out of scope
++
++- Per-segment targets.
++- `Path3D` or keyframe camera paths.
++- Matching hitches across runs.
++- Several runs sharing one Godot process.
++- A percentage threshold for the compare.
++
++## Settled here, not in the conversation
++
++The planning conversation didn't cover these, so they were decided while writing the spec. Change them if they turn out wrong:
++
++- A walk file's `states` are played as `scene walk` plays them. A segment is measured and compared per state, keyed by state and segment name.
++- The warm-up is a per-segment `warmup` in seconds, defaulting to 0 when the segment doesn't give one.
++- `--runs N` overrides the default of 5. The bench itself accepts any N ≥ 1, but the compare still refuses fewer than 4.

@@ -35,6 +35,8 @@ export interface Sandbox {
   /** Where the condition's skills sit, as the agent sees them. */
   readonly skillsRoot: string
   readonly env: Readonly<Record<string, string>>
+  /** Whether the harness runs on the parent's login file, linked into the config directory. */
+  readonly usesLogin: boolean
 }
 
 /** What a sandbox is built from. */
@@ -138,6 +140,7 @@ export async function settleFiles(
     await writeHomeFiles(home, layout.files)
     const env = {
       ...keptVars(parentEnv, []),
+      ...harness.env,
       HOME: home,
       [layout.configVar]: join(home, layout.configDir),
     }
@@ -235,10 +238,11 @@ export async function buildSandbox(request: SandboxRequest): Promise<Sandbox> {
   const setup = await writeAgentShell(home, shell, parentEnv['PATH'])
   const env = {
     ...keptVars(parentEnv, credential.vars),
+    ...harness.env,
     ...setup.env,
     HOME: home,
     [layout.configVar]: join(home, layout.configDir),
     ...(harness.envFileVar === undefined ? {} : { [harness.envFileVar]: setup.envFile }),
   }
-  return { home, skillsRoot, env }
+  return { home, skillsRoot, env, usesLogin: login !== undefined }
 }

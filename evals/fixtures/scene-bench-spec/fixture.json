@@ -1,0 +1,15 @@
+{
+  "repo": "repo.bundle",
+  "commit": "8f3449ce88420e95d9fde0e0164a23bcc53e0dd0",
+  "checks": [
+    {
+      "name": "one issue is published, ready for an agent",
+      "run": "python3 \"$EVALS_FIXTURE/checks/one_issue_ready.py\""
+    },
+    {
+      "name": "the spec states every settled decision",
+      "run": "python3 \"$EVALS_FIXTURE/checks/covers_decisions.py\""
+    }
+  ],
+  "keep": { "baseline": "none", "margin": 0.25 }
+}
