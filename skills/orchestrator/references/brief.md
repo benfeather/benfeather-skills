@@ -18,7 +18,7 @@ After the contract line, in this order, leaving out what doesn't apply:
 - **Where**: the base, the install, a predecessor ([where](#where)), and where to checkpoint: the ticket, or `.agents/worklogs/<task-slug>.md` in the worktree.
 - **Owned files**: the files and folders it may change, by path (and function or class), not by description.
 - **Seams**: each shared seam it touches, the task that owns it, and the reconcile rule when both run at once.
-- **Skills**: the ones to load first, from the project's AGENTS.md mapping of work to skills, and `coding-standards` for a task that changes code.
+- **Skills**: the ones to load first, from the project's AGENTS.md mapping of work to skills. A task that changes code also names `coding-standards`, to load before writing code, and `verify`, to load before calling the work done.
 - **Rules**: the one doc section that holds its rules, by path and heading.
 - **Choices**: the decisions it may make itself, and the ones it reports instead.
 - **Goal**: the end goal, and the milestones it checkpoints on the way.
