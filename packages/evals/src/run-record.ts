@@ -22,7 +22,29 @@ export const RUN_FILES = {
   stderr: 'stderr.log',
   /** The worktree's change against the pinned commit, committed or not. */
   diff: 'diff.patch',
+  /**
+   * What the fixture's checks found, as `check-record.ts` reads it; absent for a trigger run, and
+   * for a run recorded before checks were, until a scorecard replays them.
+   */
+  checks: 'checks.json',
 } as const
+
+/** The machine's load averages over the last 1, 5 and 15 minutes. */
+export type LoadAverage = readonly number[]
+
+/** The machine a run is on, and how busy it is now. */
+export interface HostState {
+  readonly name: string
+  /** The processors its programs can use. */
+  readonly cores: number
+  readonly load: LoadAverage
+}
+
+/** The machine a run was made on, and how busy it was. */
+export interface RunMachine extends Omit<HostState, 'load'> {
+  /** Its load before the run's clone was made, and once its agent had exited. */
+  readonly load: { readonly start: LoadAverage; readonly end: LoadAverage }
+}
 
 /** How a trigger run was cut short. */
 export interface Trigger {
@@ -52,6 +74,8 @@ export interface RunRecord {
   /** ISO 8601. */
   readonly startedAt: string
   readonly durationMs: number
+  /** Where it ran, and how loaded that machine was, so a run cut short by other work shows it. */
+  readonly machine: RunMachine
   readonly exitCode: number
   /** Whether the transcript reached the harness's end-of-run event. */
   readonly completed: boolean
@@ -114,7 +138,7 @@ export interface Run {
  * @param value - The value.
  * @returns Indented JSON with a trailing newline.
  */
-function toJson(value: unknown): string {
+export function toJson(value: unknown): string {
   return `${JSON.stringify(value, undefined, 2)}\n`
 }
 

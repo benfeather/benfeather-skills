@@ -6,20 +6,21 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { spawnExec } from '../src/exec.ts'
 import { loadFixture } from '../src/load-fixture.ts'
-import { runFixture, type RunRequest } from '../src/run-fixture.ts'
+import { runFixture } from '../src/run-fixture.ts'
 import { RUN_FILES } from '../src/run-record.ts'
 import { fakeHarness, takingTurns } from './fake-harness.ts'
-import { loadGreet, noSeal, STUB_GH } from './harness-fixtures.ts'
+import { idleHost, loadGreet, noSeal, STUB_GH } from './harness-fixtures.ts'
 
 let runsDir = ''
 let runDir = ''
-let request: RunRequest | undefined
+let request: Parameters<typeof runFixture>[0] | undefined
 
 const context = {
   exec: spawnExec,
   now: () => new Date('2026-12-07T01:02:03.004Z'),
   parentEnv: { PATH: Bun.env['PATH'], FAKE_TOKEN: 'token' },
   seal: noSeal,
+  host: idleHost,
 }
 
 /**
@@ -73,6 +74,22 @@ describe('runFixture', () => {
       exitCode: 0,
       completed: true,
     })
+  })
+
+  it('records the machine, and how loaded it was before and after the agent ran', async () => {
+    const loads = [idleHost(), { ...idleHost(), load: [8, 4, 2] }]
+    const dir = await mkdtemp(join(tmpdir(), 'evals-runs-'))
+    try {
+      const host = (): ReturnType<typeof idleHost> => loads.shift() ?? idleHost()
+      const { run } = await runFixture({ ...request!, runsDir: dir }, { ...context, host })
+      expect(run.record.machine).toEqual({
+        name: idleHost().name,
+        cores: idleHost().cores,
+        load: { start: [0, 0, 0], end: [8, 4, 2] },
+      })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 
   it('keeps the transcript and stderr verbatim', async () => {

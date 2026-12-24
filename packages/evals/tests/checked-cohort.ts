@@ -37,6 +37,7 @@ function checkedRun(run: PlacedRun): CheckedRun {
       activated: false,
       activation: [],
       diff: '',
+      checks: [],
     },
     checks: [],
   }

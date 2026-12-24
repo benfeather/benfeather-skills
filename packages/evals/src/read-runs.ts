@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { z } from 'zod'
 
+import { type CheckRecord, readCheckRecord } from './check-record.ts'
 import { EvalsError } from './evals-error.ts'
 import { RUN_FILES } from './run-record.ts'
 
@@ -20,6 +21,8 @@ export interface StoredRun {
   /** The skill files it opened, as `activation.json` lists them. */
   readonly activation: z.infer<typeof ACTIVATION_SCHEMA>
   readonly diff: string
+  /** What the fixture's checks found on it; empty until they have run. */
+  readonly checks: CheckRecord
 }
 
 /** The fields of `run.json` grading uses; a run recorded before `registration`, `words` or `instructions` existed has none. */
@@ -72,10 +75,11 @@ function wasActivated(
  */
 async function readRun(dir: string, id: string): Promise<StoredRun> {
   try {
-    const [recordText, activationText, diff] = await Promise.all([
+    const [recordText, activationText, diff, checks] = await Promise.all([
       readFile(join(dir, RUN_FILES.record), 'utf8'),
       readFile(join(dir, RUN_FILES.activation), 'utf8'),
       readFile(join(dir, RUN_FILES.diff), 'utf8'),
+      readCheckRecord(dir),
     ])
     const record = RECORD_SCHEMA.parse(JSON.parse(recordText))
     const activation = ACTIVATION_SCHEMA.parse(JSON.parse(activationText))
@@ -86,6 +90,7 @@ async function readRun(dir: string, id: string): Promise<StoredRun> {
       activated: wasActivated(activation, record.skills),
       activation,
       diff,
+      checks,
     }
   } catch (error) {
     throw new EvalsError('bad-run', `${dir} is not a run folder`, { cause: error })

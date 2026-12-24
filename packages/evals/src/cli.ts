@@ -57,7 +57,7 @@ it can't.
                              [--pair <condition>,<condition>]
 
 Grades every run of the fixture under <runs>/<fixture>/: replays the fixture's
-checks on each run's diff, has a grader judge each cross-condition pair of runs
+checks on each run that has no recorded results, has a grader judge each cross-condition pair of runs
 blind, at medium effort, in both orders, and writes scorecard.json and
 scorecard.md there. Prints the scorecard. Refuses runs made under another
 rubric, keep rule, checks or check scripts. Needs the grader's credential.
@@ -72,7 +72,18 @@ files of their own: by the keep rule when one is its baseline, else as its tie
 pair, leaving the fixture's registration as it is.
 A grader that fails 3 judgements in a row, as on a usage limit, is stopped and its
 remaining judgements skipped; the other grader's cohorts are still graded, and the
-command exits 1. Rerun it later to ask only for the skipped and failed judgements.`
+command exits 1. Rerun it later to ask only for the skipped and failed judgements.
+
+       skill-evals recheck --fixture <dir> --runs <dir>
+
+Replays the fixture's checks on its recorded runs, for a check that misread the
+outcome or gave way on a busy machine, and records what they find beside what they
+found before. Runs made before the checks changed are amended to them, and
+scorecard then grades them, naming the amendment, on the judgements they have.
+Refuses, changing nothing, when the rubric, keep rule or graderSeesRun changed
+too, or when no commit of the fixture's repo holds the version a run was made
+under. When no run needs amending, replays every run's checks. Existing scorecards
+are renamed superseded-<time>-…; make them again with scorecard. Needs no credential.`
 
 /**
  * Checks a flag's value against its allowed values.
@@ -176,12 +187,19 @@ try {
     )
     console.log(report)
     process.exitCode = scorecard.cohorts.some(({ stopped }) => stopped !== null) ? 1 : 0
+  } else if (positionals[0] === 'recheck') {
+    if (values.fixture === undefined || values.runs === undefined) {
+      throw new UsageError('--fixture and --runs are required')
+    }
+    const { recheckCommand } = await import('./recheck-command.ts')
+    console.log(await recheckCommand(values.fixture, values.runs, machine))
   } else if (positionals[0] === 'seal') {
     const refusal = await whyUnsealed(chosenHarness(values.harness), machine)
     console.log(refusal ?? 'agents run sealed here')
     process.exitCode = refusal === null ? 0 : 1
   } else {
-    if (positionals[0] !== 'run') throw new UsageError('the commands are run, seal and scorecard')
+    if (positionals[0] !== 'run')
+      throw new UsageError('the commands are run, seal, scorecard and recheck')
     if (
       values.fixture === undefined ||
       values.condition === undefined ||

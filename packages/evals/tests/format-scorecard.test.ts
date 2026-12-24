@@ -36,6 +36,7 @@ function summary(condition: string, meanScore: number | null): ConditionSummary 
 
 const SCORECARD: Scorecard = {
   fixture: 'synthetic-greet',
+  rechecks: [],
   registration: 'digest',
   keep: { baseline: 'none', margin: 0.2 },
   cohorts: [

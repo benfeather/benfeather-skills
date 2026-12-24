@@ -1,5 +1,6 @@
 import type { Unreadable } from './judge.ts'
 import { alphaOf, type KeepRule } from './keep-rule.ts'
+import { recheckLines } from './format-rechecks.ts'
 import { reachText } from './format-reach.ts'
 import {
   type Cohort,
@@ -182,7 +183,7 @@ function section(cohort: Cohort): string {
 }
 
 /**
- * Formats a scorecard for a reader: per cohort, a table of conditions (word count, mean score
+ * Formats a scorecard for a reader: which runs' checks were amended or replayed, then per cohort, a table of conditions (word count, mean score
  * with its spread, check pass rate, median turns and tokens, activation rate), how each
  * condition's skills were reached, each keep verdict and the tie pair's, with the margin and p-value it rests on, then why each pair's preferred
  * side was preferred.
@@ -191,7 +192,9 @@ function section(cohort: Cohort): string {
  * @returns Markdown.
  */
 export function formatScorecard(scorecard: Scorecard): string {
-  const { fixture, keep } = scorecard
+  const { fixture, keep, registration } = scorecard
+  const rechecks = recheckLines(scorecard.rechecks, registration).join('\n')
   const head = `# ${fixture}\n\nScore: share of pairwise wins, ties half. ${ruleText(keep)}`
-  return [head, ...scorecard.cohorts.map(section)].join('\n\n') + '\n'
+  const parts = [head, rechecks, ...scorecard.cohorts.map(section)]
+  return parts.filter((part) => part !== '').join('\n\n') + '\n'
 }

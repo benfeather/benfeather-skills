@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises'
+import { readdir, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { formatScorecard } from './format-scorecard.ts'
@@ -26,4 +26,23 @@ export async function writeScorecard(
     writeFile(join(dir, `${name}.md`), report),
   ])
   return report
+}
+
+/**
+ * Renames a fixture's scorecards, whose check results are about to be replaced, so none is taken
+ * for the current one.
+ *
+ * @param dir - The fixture's folder of runs.
+ * @param at - When, ISO 8601.
+ * @returns Their new names.
+ */
+export async function setScorecardsAside(dir: string, at: string): Promise<string[]> {
+  const names = (await readdir(dir)).filter((name) => /^scorecard.*\.(?:json|md)$/u.test(name))
+  return Promise.all(
+    names.map(async (name) => {
+      const aside = `superseded-${at.replaceAll(':', '-')}-${name}`
+      await rename(join(dir, name), join(dir, aside))
+      return aside
+    }),
+  )
 }

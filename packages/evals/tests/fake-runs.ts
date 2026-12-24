@@ -61,6 +61,7 @@ export async function writeFakeRuns(
         effort: 'medium',
         startedAt,
         durationMs: 1,
+        machine: { name: 'test-machine', cores: 4, load: { start: [0, 0, 0], end: [0, 0, 0] } },
         exitCode: 0,
         completed: true,
         turns,

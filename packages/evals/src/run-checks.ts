@@ -4,8 +4,7 @@ import { join, resolve } from 'node:path'
 
 import { EVALS_VARS } from './evals-vars.ts'
 import { inSequence } from './in-sequence.ts'
-import type { Fixture } from './load-fixture.ts'
-import type { StoredRun } from './read-runs.ts'
+import { assertScriptsUnchanged, type Fixture } from './load-fixture.ts'
 import type { AgentContext } from './run-agent.ts'
 import { applyDiff, checkoutFixture } from './worktree.ts'
 
@@ -22,6 +21,12 @@ export interface CheckResult {
 /** What checks reach outside themselves: commands, and the environment they inherit. */
 export type CheckContext = Pick<AgentContext, 'exec' | 'parentEnv'>
 
+/** What checks are run on: a run's folder, and its diff against the pinned commit. */
+export interface CheckedChange {
+  readonly dir: string
+  readonly diff: string
+}
+
 /**
  * Replays a run's diff on a fresh clone of the fixture at its pinned commit and runs each of
  * the fixture's checks there, one at a time and in order, with `sh -c`, in the parent's
@@ -29,17 +34,19 @@ export type CheckContext = Pick<AgentContext, 'exec' | 'parentEnv'>
  * `EVALS_RUN` (the run folder, absolute). The clone is deleted afterwards.
  *
  * @param fixture - The fixture whose checks to run.
- * @param run - The run to check: its folder, and its diff against the pinned commit.
+ * @param run - The run to check.
  * @param context - Commands and the parent environment.
  * @returns Each check's outcome, in the fixture's order.
- * @throws EvalsError `command-failed` when the clone fails or the diff does not apply.
+ * @throws EvalsError `command-failed` when the clone fails or the diff does not apply, and
+ *   `not-registered` when the check scripts were edited since the fixture was read.
  */
 export async function runChecks(
   fixture: Fixture,
-  run: Pick<StoredRun, 'dir' | 'diff'>,
+  run: CheckedChange,
   context: CheckContext,
 ): Promise<CheckResult[]> {
   const { exec, parentEnv } = context
+  await assertScriptsUnchanged(fixture, exec)
   const work = await realpath(await mkdtemp(join(tmpdir(), 'evals-checks-')))
   try {
     const cwd = join(work, 'repo')
