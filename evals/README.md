@@ -4,15 +4,15 @@ The fixtures that decide which of this repo's skills stay. `packages/evals` is t
 
 A fixture is `fixtures/<name>/`:
 
-| Path                                     | Holds                                                                                                  |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `fixture.json`, `prompt.md`, `rubric.md` | What the harness reads.                                                                                |
-| `repo.bundle`                            | The repo a run starts from, as a git bundle holding the pinned commit.                                 |
-| `build-repo.sh [out.bundle]`             | Builds the bundle and prints its commit id, the same id on every machine.                              |
-| `repo/`                                  | A synthetic repo's files, which its `build-repo.sh` commits through `scripts/bundle-synthetic.sh`.     |
-| `checks/`                                | The scripts `fixture.json`'s checks run. Changing one invalidates the runs already made.               |
-| `tests/*_test.py`                        | Unit tests for a check script with logic of its own, outside `checks/` so they can change freely.      |
-| `outcomes/*.patch`, `outcomes.json`      | The self-test's cases: diffs a run could leave, and the exact checks each fails (`[]` for a good one). |
+| Path                                     | Holds                                                                                                   |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `fixture.json`, `prompt.md`, `rubric.md` | What the harness reads.                                                                                 |
+| `repo.bundle`                            | The repo a run starts from, as a git bundle holding the pinned commit.                                  |
+| `build-repo.sh [out.bundle]`             | Builds the bundle and prints its commit id, the same id on every machine.                               |
+| `repo/`                                  | A synthetic repo's files, which its `build-repo.sh` commits through `scripts/bundle-synthetic.sh`.      |
+| `checks/`                                | The scripts `fixture.json`'s checks run. After runs are made, fix one only through `recheck` (Cohorts). |
+| `tests/*_test.py`                        | Unit tests for a check script with logic of its own, outside `checks/` so they can change freely.       |
+| `outcomes/*.patch`, `outcomes.json`      | The self-test's cases: diffs a run could leave, and the exact checks each fails (`[]` for a good one).  |
 
 ## Self-test
 
@@ -39,8 +39,9 @@ nix develop --command evals/scripts/cohort.py evals/fixtures/false-premise --run
 - **Linux only**: runs are made only where the agent can be sealed off from the machine's files (`packages/evals/README.md`, Seal). Elsewhere the driver starts none and says why; `--grade` works on any machine.
 - **Resuming**: rerun the same command. It makes only the runs and judgements that aren't recorded. After a failure it starts nothing more, since a usage limit would fail every run after it. A failed run stays recorded and is graded, so delete its folder first if the cause wasn't the agent's.
 - **Grading**: `current` against `none` by the keep rule, and each rewrite against `current` by the tie rule and against `none` by the keep rule, since a rewrite can beat a skill that itself loses to no skills. Each pair is graded once both sides have `--count` runs, so no verdict rests on a part of the cohort. Each pair has its own `scorecard-<one>-vs-<other>.md` beside the runs.
-- **Several machines**: `--runs-only` on a machine that makes runs, each with its share as `--count`; then copy the run folders into one `<runs>/<fixture>/` and run `--grade` there, so one machine replays every check. Each needs the rewrites' commits: fetch their branches.
+- **Several machines**: `--runs-only` on a machine that makes runs, each with its share as `--count`; then copy the run folders into one `<runs>/<fixture>/` and run `--grade` there. Each run's checks ran where it was made, and `run.json` says how loaded that machine was. Each needs the rewrites' commits: fetch their branches.
 - **One cohort a folder**: a run made from another commit, without the line, or by another agent stops the driver, which names it. Move it out: when a rewrite's commit changes, its old runs go.
+- **Fixing a check**: a check that misread the outcome doesn't cost the runs. Fix it, add the case to `outcomes/`, commit, and run `bun run evals recheck --fixture evals/fixtures/<name> --runs <runs>`, then the driver with `--grade`. Each scorecard names the amendment. A rubric or keep rule can't change this way: that takes a new fixture. The same command replays the checks when one gave way on a loaded machine (`packages/evals/README.md`, Recheck).
 - **Blinding defects**: `scripts/blinding_audit.py` reports each run whose agent wasn't sealed, and searches each diff, final reply and command for skill names, and each tool call for paths outside the run's sandbox. The reply and commands are searched as recorded, so a name the grader's input already cuts is still listed. A sealed run can name any path, so its call is a hit only when it got one back. The summary lists each hit by run; judge each one, since an ordinary phrase can match.
 
 The summary ends with what is left. The exit code is 0 when nothing is, 1 when something is, and 2 when the folder or `cohorts.json` is wrong.
