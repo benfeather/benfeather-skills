@@ -1,24 +1,42 @@
-"""Counts how many trigger runs of a condition opened each of its skills, for `cohort.py`."""
+"""Counts how many trigger runs of each condition opened each skill, for `cohort.py`."""
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 
-def opened_by(folder: Path) -> set[str | None]:
-    """The skills a run opened, with None for a skill file its log can't name."""
-    return {each["skill"] for each in json.loads((folder / "activation.json").read_text())}
+@dataclass(frozen=True)
+class Made:
+    """A condition's skills, and the folders of the runs made under it."""
+
+    skills: Sequence[str]
+    folders: Sequence[Path]
+
+    def opened(self) -> list[set[str | None]]:
+        """The skills each run opened, with None for a skill file its log can't name."""
+        logs = [json.loads((folder / "activation.json").read_text()) for folder in self.folders]
+        return [{each["skill"] for each in log} for log in logs]
 
 
-def openings(skills: Sequence[str], folders: Sequence[Path]) -> list[str]:
-    """Each skill the runs opened with how many did, most first, then the skills none did."""
-    opened = [opened_by(folder) for folder in folders]
-    counts = {skill: sum(skill in each for each in opened) for skill in skills}
-    short = {skill: skill.rpartition(":")[2] for skill in skills}
-    found = sorted((skill for skill in skills if counts[skill]), key=lambda skill: -counts[skill])
-    never = [short[skill] for skill in skills if not counts[skill]]
-    unnamed = sum(None in each for each in opened)
-    notes = [f"opened in none: {', '.join(never)}"] if never else []
-    if unnamed:
-        notes.append(f"{unnamed} runs opened skill files their logs can't name")
-    return [*(f"{short[skill]:<28} {counts[skill]} of {len(folders)}" for skill in found), *notes]
+def openings(made: Mapping[str, Made]) -> list[str]:
+    """A row per condition for each skill any run opened, then the skills none did."""
+    opened = {name: each.opened() for name, each in made.items()}
+    seen = {skill for runs in opened.values() for run in runs for skill in run}
+    held = list(dict.fromkeys(skill for each in made.values() for skill in each.skills))
+    short = {skill: skill.rpartition(":")[2] for skill in held}
+    width = max((len(name) for name in made), default=0)
+    rows = [
+        f"{name:<{width}}  {short[skill]}: {sum(skill in run for run in runs)} of {len(runs)}"
+        for skill in held
+        if skill in seen
+        for name, runs in opened.items()
+        if skill in made[name].skills
+    ]
+    unnamed = [
+        f"{name:<{width}}  {sum(None in run for run in runs)} runs opened files with no name logged"
+        for name, runs in opened.items()
+        if any(None in run for run in runs)
+    ]
+    never = [short[skill] for skill in held if skill not in seen]
+    return [*rows, *unnamed, *([f"opened by no run: {', '.join(never)}"] if never else [])]

@@ -24,7 +24,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from openings import openings
+from openings import Made, openings
 
 ROOT = Path(__file__).resolve().parents[2]
 COHORTS = ROOT / "evals/cohorts.json"
@@ -36,8 +36,6 @@ AGENT = {"harness": "claude", "tier": "deep", "effort": "medium"}
 # How many turns a trigger run gets. In #243's cohorts, 64 of the 74 skills an agent opened with no
 # line or other skill sending it there were open by its third reply; most later ones came mid-task.
 TRIGGER_TURNS = 3
-# Fits every condition name cohorts.json holds, so the trigger table's columns line up.
-NAME_WIDTH = 25
 # How much of a failed step's stderr to show: enough for a Bun crash's error, code and stack.
 ERROR_LINES = 25
 
@@ -349,17 +347,19 @@ def drive(plan: Plan, limit: int, stages: tuple[bool, bool], evals: Evals) -> in
 
 def trigger_summary(plan: Plan, runs: Sequence[Run], left: Sequence[str]) -> list[str]:
     """How many trigger runs of each condition opened each skill, what they cost, what is left."""
-    rows: list[str] = []
-    for name in (each.name for each in plan.conditions):
-        whole = [run for run in runs if run.condition == name and run.failure is None]
-        if whole:
-            skills = whole[0].record["skills"]
-            counts = openings(skills, [run.folder for run in whole])
-            rows += [f"{name:<{NAME_WIDTH}} {count}" for count in counts]
+    whole = {
+        each.name: [run for run in runs if run.condition == each.name and run.failure is None]
+        for each in plan.conditions
+    }
+    made = {
+        name: Made(ran[0].record["skills"], [run.folder for run in ran])
+        for name, ran in whole.items()
+        if ran
+    }
     cost = sum(run.record["costUsd"] or 0 for run in runs)
     return [
         f"{plan.fixture.name}: {len(runs)} unbriefed runs, {plan.turns} turns each, ${cost:.2f}",
-        *section("runs that opened each skill", rows),
+        *section("runs that opened each skill", openings(made)),
         *section(
             "failed runs (delete a folder to make it again)",
             [f"{run.folder.name}: {run.failure}" for run in runs if run.failure],

@@ -289,10 +289,10 @@ class TriggerMode(DriverCase):
     def test_prints_how_many_runs_opened_each_skill_by_condition(self) -> None:
         self.evals.opens = {"current": ["ours:tdd", "ours:tdd", None], "rewrite": []}
         _, output = self.drive("--count", "2", "--trigger")
-        self.assertRegex(output, r"current +tdd +2 of 2")
-        self.assertRegex(output, r"current +opened in none: to-spec, verify")
-        self.assertRegex(output, r"current +2 runs opened skill files their logs can't name")
-        self.assertRegex(output, r"rewrite +opened in none: to-spec, verify, tdd")
+        self.assertRegex(output, r"current +tdd: 2 of 2")
+        self.assertRegex(output, r"rewrite +tdd: 0 of 2")
+        self.assertRegex(output, r"current +2 runs opened files with no name logged")
+        self.assertIn("opened by no run: to-spec, verify\n", output)
         self.assertIn("$0.20", output)
 
     def test_makes_only_the_trigger_runs_that_are_missing(self) -> None:
@@ -321,7 +321,7 @@ class TriggerMode(DriverCase):
         self.evals.failing = "current"
         code, output = self.drive("--count", "2", "--trigger", "--at-once", "1")
         self.assertEqual(code, 1)
-        self.assertRegex(output, r"current +tdd +1 of 1")
+        self.assertRegex(output, r"current +tdd: 1 of 1")
         self.assertRegex(output, r"claude-current: exit 1, incomplete")
 
     def test_refuses_a_trigger_run_that_was_briefed(self) -> None:
