@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -92,7 +91,7 @@ describe('a fixture that doesn’t say its grader sees the runs', () => {
       checks: [],
       checkFiles: {},
     }
-    expect(registrationOf(fixture)).toBe(createHash('sha256').update(fixed).digest('hex'))
+    expect(registrationOf(fixture)).toBe(new Bun.CryptoHasher('sha256').update(fixed).digest('hex'))
   })
 
   it('shows it the diffs alone', async () => {
