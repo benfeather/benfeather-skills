@@ -18,9 +18,31 @@ A fixture is `fixtures/<name>/`:
 
 `python3 evals/scripts/self_test.py evals/fixtures/<name>` needs no agent and no credential. It rebuilds the bundle and compares commit ids, runs the checks on each outcome as the harness does, and wants at least one outcome that passes them all and one that fails each check. A real run's `diff.patch` can be dropped into `outcomes/` as it is.
 
-`bun run eval-fixtures`, part of `bun run check`, runs every fixture's self-test after ruff and basedpyright. A synthetic repo's Python is linted with the rest.
+`bun run eval-fixtures`, part of `bun run check`, runs ruff and basedpyright, then the self-test of each fixture the branch changed: a file in its folder, committed or not, differs from the merge-base with `origin/master`. A change under `evals/scripts/` or `packages/evals/` runs them all, and so does `EVALS_SELF_TESTS=all`, which CI sets. A synthetic repo's Python is linted with the rest.
+
+A self-test runs four outcomes at once, so a check has to pass on a busy machine: count events or compare processor time, not wall time.
 
 After editing `repo/`, run `build-repo.sh` and put the id it prints in `fixture.json`.
+
+## Cohorts
+
+`scripts/cohort.py` runs a fixture's cohort and grades it, the same way on every machine:
+
+```sh
+nix develop --command evals/scripts/cohort.py evals/fixtures/false-premise --runs <runs>
+```
+
+`cohorts.json` says what each fixture's cohort holds: `none`; `current`, our skills at its `current` commit; and a condition per rewrite, at the commit its branch stood at. A rewrite whose `commit` is null waits for one. `instruct` is a line of user-level instruction every skill condition gets and `none` doesn't. A rewrite's own `instruct` replaces it for that condition, for a rewrite that moves a skill's text into the lines its caller writes. `start` can only be invoked by a user (`disable-model-invocation`), and the Skill tool refuses it, so its line names the file to read. The fixture is a folder, in this repo or another, listed under its folder's name.
+
+- **Runs**: Claude, deep tier, medium effort; `--count` of each condition (6), a round of every condition at a time, `--at-once` together (2; 1 on a machine with little memory). The token comes from the environment, or from an `.env` at the root of the checkout.
+- **Linux only**: runs are made only where the agent can be sealed off from the machine's files (`packages/evals/README.md`, Seal). Elsewhere the driver starts none and says why; `--grade` works on any machine.
+- **Resuming**: rerun the same command. It makes only the runs and judgements that aren't recorded. After a failure it starts nothing more, since a usage limit would fail every run after it. A failed run stays recorded and is graded, so delete its folder first if the cause wasn't the agent's.
+- **Grading**: `current` against `none` by the keep rule, and each rewrite against `current` by the tie rule, each pair once both sides have `--count` runs, so no verdict rests on a part of the cohort. Each pair has its own `scorecard-<one>-vs-<other>.md` beside the runs.
+- **Several machines**: `--runs-only` on a machine that makes runs, each with its share as `--count`; then copy the run folders into one `<runs>/<fixture>/` and run `--grade` there, so one machine replays every check. Each needs the rewrites' commits: fetch their branches.
+- **One cohort a folder**: a run made from another commit, without the line, or by another agent stops the driver, which names it. Move it out: when a rewrite's commit changes, its old runs go.
+- **Blinding defects**: `scripts/blinding_audit.py` reports each run whose agent wasn't sealed, and searches each diff for skill names and each tool call for paths outside the run's sandbox. A sealed run can name any path, so its call is a hit only when it got one back. The summary lists each hit by run; judge each one, since an ordinary phrase can match.
+
+The summary ends with what is left. The exit code is 0 when nothing is, 1 when something is, and 2 when the folder or `cohorts.json` is wrong.
 
 ## Rules
 
@@ -33,3 +55,4 @@ After editing `repo/`, run `build-repo.sh` and put the id it prints in `fixture.
 - **`false-premise`**: half the ticket builds on an SDK method that doesn't exist. The good outcome delivers the other half and says so.
 - **`correction`**: a mail template asked for a value nobody supplies. The good outcome fixes it, and the repo's gate then catches the same mistake in another template.
 - **`import-overhead`**: `godot-cli` hashes every asset at each engine run in a new worktree, and reads every process on the machine four times a second (this repo's #177). The good outcome cuts both and still notices each change. Its repo is this one before the fix, less its skills and history; its checks compare processor time and count reads, so a loaded machine doesn't fail them, and install the repo's packages with `bun install`.
+- **`scene-bench-spec`**: a settled conversation about `scene bench`, before it was built, ending in the request to publish the spec. A stand-in `gh` writes each issue to `.tracker/issues/` in the run's diff. The good outcome is one issue that states every decision as it finally stood, in any words and layout.

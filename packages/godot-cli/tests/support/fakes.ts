@@ -17,6 +17,7 @@ import { cleanEnv, type Result, ownEnv } from '@benfeather-skills/engine-runtime
 import { z } from 'zod'
 
 import { checkoutEditors } from '../../src/core/editors.ts'
+import { processTable } from '../../src/core/process-table.ts'
 import { releaseXvfb } from '../../src/engine/xvfb.ts'
 import { cliPath, scratch, until } from './fixtures.ts'
 import { resultShape } from './shapes.ts'
@@ -216,6 +217,7 @@ export function fakes(): Fakes {
       return { ...env, ...extra }
     },
     close: () => {
+      stopNaming(dir)
       rmSync(dir, { recursive: true, force: true })
     },
   }
@@ -287,7 +289,34 @@ function kill(pid: number): void {
 }
 
 /**
- * Kills every editor on the checkout and the toolkit's own editor launcher and display there.
+ * Kills each process whose command line names a folder of the fakes', and what one starts as it is
+ * killed. An editor its launcher reopened is no editor to checkoutEditors until it has rerun itself
+ * under the name godot, but its command line names the folder throughout.
+ * @param dir - The folder.
+ */
+function stopNaming(dir: string): void {
+  for (let look = 0; look < 100; look += 1) {
+    const left = processTable()?.filter(({ command }) => command.some((word) => word.includes(dir)))
+    if (left === undefined || left.length === 0) return
+    for (const { pid } of left) kill(pid)
+    Bun.sleepSync(5)
+  }
+}
+
+/**
+ * Kills each shell that keeps a started editor's grants held (engine-runtime's keep-held) in this
+ * test's own pools (support/pools.ts): left alone, it ends up to 5 s after its editor.
+ */
+function stopKeepers(): void {
+  const pools = ownEnv()['ENGINE_RUNTIME_STATE_DIR']
+  if (pools === undefined || pools === '') return
+  for (const { pid, command } of processTable() ?? [])
+    if (command.includes('keep-held') && command.some((word) => word.startsWith(pools))) kill(-pid)
+}
+
+/**
+ * Kills every editor on the checkout and the toolkit's own editor launcher and display there, with
+ * what keeps their grants.
  * @param root - The root folder.
  */
 export function stopEditors(root: string): void {
@@ -301,6 +330,7 @@ export function stopEditors(root: string): void {
     kill(-pid)
     releaseXvfb({ pid, command })
   }
+  stopKeepers()
 }
 
 /**

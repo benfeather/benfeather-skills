@@ -5,7 +5,18 @@ import { claude } from '../src/harnesses/claude.ts'
 import { codex } from '../src/harnesses/codex.ts'
 
 const HOME = '/sandbox/home'
-const SKILLS = { home: HOME, skillsDir: '.agents/skills' }
+const SKILLS = {
+  home: HOME,
+  skillsDir: '.agents/skills',
+  skills: [
+    'tdd',
+    'pr',
+    'grilling',
+    'triage',
+    'benfeather-skills:verify',
+    'benfeather-skills:godot',
+  ],
+}
 
 describe('activationLog', () => {
   it('lists each skill file a call opened, by skill and path, in first-open order', () => {
@@ -55,7 +66,7 @@ describe('activationLog', () => {
 
   it('attributes a `for` loop over literal words to each skill it names', () => {
     const command = String.raw`for skill in verify 'godot'; do cat "$HOME/.agents/skills/benfeather-skills:$skill/SKILL.md"; done`
-    const skills = (text: string): string[] =>
+    const skills = (text: string): (string | null)[] =>
       activationLog([{ tool: 'shell', text }], SKILLS).map(({ skill }) => skill)
     expect(skills(command)).toEqual(['benfeather-skills:verify', 'benfeather-skills:godot'])
     expect(skills(JSON.stringify({ command }))).toEqual([
@@ -112,20 +123,58 @@ describe('activationLog', () => {
     ])
   })
 
-  it('leaves out a path it cannot resolve to concrete skills', () => {
-    const log = activationLog(
-      [
-        { tool: 'shell', text: 'cat "$HOME/.agents/skills/$skill/SKILL.md"' },
-        {
-          tool: 'shell',
-          text: 'for s in $(ls ~/.agents/skills) *; do cat ~/.agents/skills/$s/SKILL.md; done',
-        },
-        { tool: 'shell', text: 'cat ~/.agents/skills/{tdd/SKILL.md' },
-        { tool: 'shell', text: 'cat ~/.agents/skills/tdd/{SKILL,*}.md' },
-      ],
-      SKILLS,
-    )
-    expect(log).toEqual([{ skill: 'tdd', file: 'SKILL.md', tool: 'shell' }])
+  it.each([
+    ['a variable', 'cat "$HOME/.agents/skills/$skill/SKILL.md"'],
+    ['a glob', 'cat ~/.agents/skills/tdd/*.md'],
+    [
+      'a loop over a command’s output',
+      'for s in $(ls ~/.agents/skills | head) *; do cat ~/.agents/skills/$s/SKILL.md; done',
+    ],
+    ['a brace left open', 'cat ~/.agents/skills/{tdd/SKILL.md'],
+    ['a skill under a folder a command names', 'S=$(find ~ -name skills); cat "$S"/tdd/SKILL.md'],
+  ])('logs %s it cannot resolve as an unknown skill, never as nothing', (_, text) => {
+    const log = activationLog([{ tool: 'shell', text }], SKILLS)
+    expect(log).toEqual([{ skill: null, file: expect.any(String), tool: 'shell' }])
+  })
+
+  it.each([
+    ['after a cd', 'cd ~/.agents/skills && cat tdd/SKILL.md'],
+    [
+      'after a cd inside a shell the harness wraps',
+      `/bin/zsh -lc 'cd ~/.agents/skills; cat tdd/SKILL.md'`,
+    ],
+    ['after a cd to HOME', 'cd; cat .agents/skills/tdd/SKILL.md'],
+    ['after two cds', 'cd ~/.agents/skills/pr; cd ../tdd; cat SKILL.md'],
+    ['in a loop after a cd', 'cd ~/.agents/skills; for s in tdd; do cat $s/SKILL.md; done'],
+    ['in a case arm', 'cd ~/.agents/skills; case $s in tdd) cat tdd/SKILL.md; esac'],
+    ['through a variable', 'S="$HOME/.agents/skills"; cat "$S"/tdd/SKILL.md'],
+    ['through a loop over folders', 'for d in ~/.agents/skills/tdd; do cat "$d/SKILL.md"; done'],
+  ])('finds a skill file read by a path relative to a folder: %s', (_, text) => {
+    expect(activationLog([{ tool: 'shell', text }], SKILLS)).toEqual([
+      { skill: 'tdd', file: 'SKILL.md', tool: 'shell' },
+    ])
+  })
+
+  it.each([
+    ['a relative path in the run’s own folder', 'cat tdd/SKILL.md .agents/skills/tdd/SKILL.md'],
+    ['a path read after leaving the skills folder', 'cd ~/.agents/skills; cd /repo; cat docs/a.md'],
+    ['a path read after a subshell’s cd', '(cd ~/.agents/skills && pwd); cat docs/a.md'],
+    ['a loop over the run’s own folders', 'for s in docs lib; do cat $s/a.md; done'],
+    ['a listing', 'cd ~/.agents/skills; ls */SKILL.md tdd/SKILL.md'],
+  ])('ignores %s', (_, text) => {
+    expect(activationLog([{ tool: 'shell', text }], SKILLS)).toEqual([])
+  })
+
+  it('ignores a skill file only named in what the agent wrote', () => {
+    const text = '{"file_path":"/repo/REPLY.md","content":"See ~/.agents/skills/tdd/SKILL.md"}'
+    expect(activationLog([{ tool: 'Write', text }], SKILLS)).toEqual([])
+  })
+
+  it('ignores a shell read of a skill the condition lacks', () => {
+    const text = 'cat ~/.agents/skills/start/SKILL.md || cat ~/.agents/skills/tdd/SKILL.md'
+    expect(activationLog([{ tool: 'shell', text }], SKILLS)).toEqual([
+      { skill: 'tdd', file: 'SKILL.md', tool: 'shell' },
+    ])
   })
 
   it('is empty when nothing touched the skills', () => {

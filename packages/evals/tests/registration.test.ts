@@ -9,11 +9,11 @@ import { loadFixture } from '../src/load-fixture.ts'
 import { runFixture } from '../src/run-fixture.ts'
 import { fakeGradingContext } from './fake-grader.ts'
 import { fakeHarness } from './fake-harness.ts'
-import { loadGreet, TASKS } from './harness-fixtures.ts'
+import { loadGreet, noSeal, TASKS } from './harness-fixtures.ts'
 
 let work = ''
 
-const context = fakeGradingContext()
+const context = { ...fakeGradingContext(), seal: noSeal }
 
 /**
  * Copies the synthetic greet fixture, with a script in its checks folder, and runs it once.

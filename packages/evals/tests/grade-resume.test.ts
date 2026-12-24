@@ -70,7 +70,8 @@ async function writeRuns(fixture: Fixture, runsDir: string): Promise<void> {
 
 /**
  * Records three cohorts: harness `one` with {@link writeRuns}' runs, enough judgements for a
- * failing grader to stop, then `two` and `three` with one run of each condition.
+ * failing grader to stop, then `two`, with the fewest runs that get a verdict, and `three`, with
+ * one run of each condition.
  *
  * @param fixture - The fixture.
  * @param runsDir - Where run folders go.
@@ -83,7 +84,7 @@ async function writeCohorts(fixture: Fixture, runsDir: string): Promise<void> {
   await writeFakeRuns(runsDir, fixture, [
     { harness: 'one', condition: 'none', diff: GREET_FIX },
     ...eachCondition('one'),
-    ...eachCondition('two'),
+    ...Array.from({ length: 3 }, () => eachCondition('two')).flat(),
     ...eachCondition('three'),
   ])
 }

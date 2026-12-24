@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { settleFiles } from '../src/build-sandbox.ts'
 import { type Exec, spawnExec } from '../src/exec.ts'
 import type { Harness, Probe } from '../src/harness.ts'
-import { claude } from '../src/harnesses/claude.ts'
+import { claude, claudeGrader } from '../src/harnesses/claude.ts'
 import { codex } from '../src/harnesses/codex.ts'
 
 /** What Claude Code 2.1.337 printed, uncredentialed, with only `disableBundledSkills` set. */
@@ -62,7 +62,7 @@ describe('claude.settle', () => {
     const stdout = await readFile(BUILTINS_TRANSCRIPT, 'utf8')
     const probe: Probe = async () => ({ exitCode: 1, stdout, stderr: '' })
     const files = (await claude.settle?.(probe, ['shell-style'])) ?? {}
-    expect(JSON.parse(files['.claude/settings.json'] ?? '')).toEqual({
+    expect(JSON.parse(files['.claude/settings.json'] ?? '')).toMatchObject({
       disableBundledSkills: true,
       enabledPlugins: {
         'cc-plugin-agents-md@builtin': false,
@@ -72,6 +72,37 @@ describe('claude.settle', () => {
         'cc-plugin-verbs@builtin': false,
       },
       skillOverrides: { design: 'off', doctor: 'off', 'plugin-authoring': 'off' },
+    })
+  })
+
+  it('keeps a run’s cache an hour, a sub-agent’s too, and compacts at 400K tokens', async () => {
+    const stdout = await readFile(BUILTINS_TRANSCRIPT, 'utf8')
+    const probe: Probe = async () => ({ exitCode: 1, stdout, stderr: '' })
+    const files = (await claude.settle?.(probe, [])) ?? {}
+    expect(JSON.parse(files['.claude/settings.json'] ?? '')).toMatchObject({
+      promptCacheTtl: '1h',
+      subagentPromptCacheTtl: '1h',
+      autoCompactEnabled: true,
+      autoCompactWindow: 400_000,
+    })
+    expect(JSON.parse(claude.home.files['.claude/settings.json'] ?? '')).toMatchObject({
+      promptCacheTtl: '1h',
+      autoCompactWindow: 400_000,
+    })
+  })
+
+  it('keeps a grader’s cache five minutes, with the builtins off as a run’s are', async () => {
+    const stdout = await readFile(BUILTINS_TRANSCRIPT, 'utf8')
+    const probe: Probe = async () => ({ exitCode: 1, stdout, stderr: '' })
+    const files = (await claudeGrader.settle?.(probe, [])) ?? {}
+    expect(JSON.parse(files['.claude/settings.json'] ?? '')).toMatchObject({
+      disableBundledSkills: true,
+      promptCacheTtl: '5m',
+      subagentPromptCacheTtl: '5m',
+      skillOverrides: { design: 'off', doctor: 'off', 'plugin-authoring': 'off' },
+    })
+    expect(JSON.parse(claudeGrader.home.files['.claude/settings.json'] ?? '')).toMatchObject({
+      promptCacheTtl: '5m',
     })
   })
 

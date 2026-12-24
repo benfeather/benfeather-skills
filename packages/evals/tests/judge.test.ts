@@ -41,6 +41,13 @@ describe('judge', () => {
     expect(verdict.reason).toContain('usage limit')
   })
 
+  it('keeps a refusal a failed grader printed to stdout, whatever it warned of on stderr', async () => {
+    const grader = fakeGrader(() => ({ fails: 'WARNING: no aliases', prints: USAGE_LIMIT }))
+    const { reason } = await judge('input', grader, context)
+    expect(reason).toContain('usage limit')
+    expect(reason).toContain('no aliases')
+  })
+
   it('fails a judgement whose grader hangs past its timeout', async () => {
     const verdict = await judge(
       'input',

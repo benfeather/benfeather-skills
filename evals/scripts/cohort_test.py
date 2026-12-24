@@ -1,0 +1,281 @@
+"""Tests the cohort driver with a stand-in for `evals`: no agent, grader, git or credential."""
+
+import contextlib
+import io
+import json
+import subprocess
+import tempfile
+import threading
+import unittest
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+import cohort
+
+OURS, REWRITE = "a" * 40, "b" * 40
+LINE = "Begin by loading the `start` skill."
+COHORTS = {
+    "current": OURS,
+    "fixtures": {
+        "led": {"instruct": LINE, "rewrites": {"rewrite": {"commit": REWRITE}}},
+        "waiting": {"rewrites": {"later": {"commit": None}}},
+    },
+}
+
+
+class FakeEvals:
+    """Stands in for `bun run evals`: writes the run folders and scorecards it would."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict[str, str]] = []
+        self.failing: str | None = None
+        self.errors = ""
+        self.unsealable: str | None = None
+        self.most_at_once = 0
+        self.under_way = 0
+        self.started = 0
+        self.lock = threading.Lock()
+
+    def __call__(self, arguments: Sequence[str]) -> "subprocess.CompletedProcess[str]":
+        if arguments[0] == "seal":
+            refusal = self.unsealable
+            return subprocess.CompletedProcess(arguments, int(refusal is not None), refusal, "")
+        flags = dict(zip(arguments[1::2], arguments[2::2], strict=True))
+        with self.lock:
+            self.calls.append(flags)
+            self.started += 1
+            number = self.started
+            self.under_way += 1
+            self.most_at_once = max(self.most_at_once, self.under_way)
+        name = flags.get("--as", flags.get("--condition", ""))
+        folder = Path(flags["--runs"]) / Path(flags["--fixture"]).name
+        fails = self.failing is not None and self.failing in (name, flags.get("--pair"))
+        if arguments[0] == "run":
+            self.write_run(folder / f"{number:03}-claude-{name}", flags, fails)
+        elif not fails:
+            self.write_scorecard(folder, flags["--pair"].split(","))
+        with self.lock:
+            self.under_way -= 1
+        printed = "" if self.errors else f"{name} fell over\n"
+        return subprocess.CompletedProcess(arguments, int(fails), printed, self.errors)
+
+    def write_run(self, folder: Path, flags: dict[str, str], fails: bool) -> None:
+        commit = flags.get("--commit")
+        record = {
+            "condition": flags.get("--as", flags["--condition"]),
+            "skills": ["ours:to-spec"] if commit else [],
+            "revisions": {"ours": commit} if commit else {},
+            "instructions": f"Shared.\n\n{flags.get('--instruct', '')}\n",
+            **{key: flags[f"--{key}"] for key in ("harness", "tier", "effort")},
+            "exitCode": int(fails),
+            "completed": not fails,
+            "durationMs": 3000,
+            "sealed": True,
+        }
+        folder.mkdir(parents=True)
+        (folder / "run.json").write_text(json.dumps(record))
+        (folder / "diff.patch").write_text("")
+        init = {"subtype": "init", "cwd": "/tmp/evals-run-x/repo"}
+        (folder / "transcript.jsonl").write_text(json.dumps(init))
+
+    def write_scorecard(self, folder: Path, pair: list[str]) -> None:
+        runs = [path.name for path in folder.iterdir() if path.name.endswith(tuple(pair))]
+        conditions = [{"checks": [{"run": run} for run in runs]}]
+        card = {"cohorts": [{"conditions": conditions, "judgements": [{"better": "A"}]}]}
+        name = f"scorecard-{'-vs-'.join(pair)}"
+        (folder / f"{name}.json").write_text(json.dumps(card))
+        (folder / f"{name}.md").write_text(f"# led\n\n- {pair[0]}: **settled**\n")
+
+
+class CohortDriver(unittest.TestCase):
+    """The driver on a fixture of three conditions, in a scratch runs folder."""
+
+    def setUp(self) -> None:
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.scratch = Path(scratch.name).resolve()
+        cohorts = self.scratch / "cohorts.json"
+        cohorts.write_text(json.dumps(COHORTS))
+        patched = mock.patch.object(cohort, "COHORTS", cohorts)
+        patched.start()
+        self.addCleanup(patched.stop)
+        self.evals = FakeEvals()
+
+    def drive(self, *flags: str, fixture: str = "led") -> tuple[int, str]:
+        """The driver's exit code and everything it printed."""
+        output = io.StringIO()
+        given = [str(self.scratch / "elsewhere" / fixture), "--runs", str(self.scratch / "runs")]
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+            code = cohort.main([*given, *flags], self.evals)
+        return code, output.getvalue()
+
+    def folders(self) -> list[Path]:
+        return sorted(path for path in (self.scratch / "runs/led").iterdir() if path.is_dir())
+
+    def conditions(self) -> list[str]:
+        return [path.name.partition("claude-")[2] for path in self.folders()]
+
+    def edit(self, folder: Path, **changes: Any) -> None:
+        file = folder / "run.json"
+        file.write_text(json.dumps(json.loads(file.read_text()) | changes))
+
+    def test_makes_each_condition_its_runs_and_grades_the_named_pairs(self) -> None:
+        code, output = self.drive("--count", "2")
+        self.assertEqual(code, 0, output)
+        for name in ("none", "current", "rewrite"):
+            self.assertEqual(self.conditions().count(name), 2)
+        pairs = [call["--pair"] for call in self.evals.calls if "--pair" in call]
+        self.assertCountEqual(pairs, ["current,none", "rewrite,current"])
+        self.assertIn("rewrite: **settled**", output)
+
+    def test_makes_a_round_of_every_condition_before_the_next(self) -> None:
+        self.drive("--count", "2", "--at-once", "1", "--runs-only")
+        names = self.conditions()
+        self.assertEqual(sorted(names[:3]), sorted(names[3:]))
+        self.assertEqual(len(set(names[:3])), 3)
+
+    def test_gives_the_line_to_every_skill_condition_and_not_to_none(self) -> None:
+        self.drive("--count", "1", "--runs-only")
+        lines = {call.get("--as", "none"): call.get("--instruct") for call in self.evals.calls}
+        self.assertEqual(lines, {"none": None, "current": LINE, "rewrite": LINE})
+
+    def test_makes_only_what_is_missing(self) -> None:
+        self.drive("--count", "1", "--runs-only")
+        self.evals.calls.clear()
+        self.drive("--count", "2", "--runs-only")
+        self.assertEqual(len(self.evals.calls), 3)
+        self.assertEqual(len(self.folders()), 6)
+
+    def test_a_finished_cohort_costs_nothing_to_rerun(self) -> None:
+        self.drive("--count", "1")
+        self.evals.calls.clear()
+        code, _ = self.drive("--count", "1")
+        self.assertEqual((code, self.evals.calls), (0, []))
+
+    def test_grades_a_pair_again_when_it_gains_runs(self) -> None:
+        self.drive("--count", "1")
+        self.drive("--count", "2", "--runs-only")
+        self.evals.calls.clear()
+        self.drive("--count", "2", "--grade")
+        self.assertEqual(len(self.evals.calls), 2)
+
+    def test_runs_only_grades_nothing(self) -> None:
+        code, _ = self.drive("--count", "1", "--runs-only")
+        self.assertEqual(code, 0)
+        self.assertFalse([call for call in self.evals.calls if "--pair" in call])
+
+    def test_grade_makes_no_run_and_waits_for_both_sides(self) -> None:
+        self.drive("--count", "1", "--runs-only")
+        next(path for path in self.folders() if path.name.endswith("rewrite")).rename(
+            self.scratch / "aside"
+        )
+        self.evals.calls.clear()
+        code, output = self.drive("--count", "1", "--grade")
+        self.assertEqual([call["--pair"] for call in self.evals.calls], ["current,none"])
+        self.assertEqual(code, 1)
+        self.assertIn("1 runs of rewrite", output)
+        self.assertIn("grade rewrite against current", output)
+
+    def test_never_exceeds_the_cap(self) -> None:
+        self.drive("--count", "4", "--at-once", "1", "--runs-only")
+        self.assertEqual(self.evals.most_at_once, 1)
+
+    def test_a_failure_starts_nothing_more_and_is_named(self) -> None:
+        self.evals.failing = "current"
+        code, output = self.drive("--count", "3", "--at-once", "1")
+        self.assertEqual(code, 1)
+        self.assertEqual(self.conditions(), ["none", "current"])
+        self.assertRegex(output, r"002-claude-current: exit 1, incomplete after 3 s")
+        self.assertIn("run current: current fell over", output)
+
+    def test_a_crash_shows_the_end_of_its_errors(self) -> None:
+        self.evals.failing = "current,none"
+        self.evals.errors = (
+            "started\n" * 1000 + 'code: "E2BIG"\nerror: "evals" exited with code 1\n'
+        )
+        _, output = self.drive("--count", "1", "--at-once", "1")
+        self.assertIn("grade current against none: exit 1\n", output)
+        self.assertIn('code: "E2BIG"\n', output)
+        self.assertLess(output.count("started"), 1000)
+
+    def test_a_grader_that_stops_leaves_its_pair_to_grade(self) -> None:
+        self.evals.failing = "current,none"
+        code, output = self.drive("--count", "1", "--at-once", "1")
+        self.assertEqual(code, 1)
+        self.assertIn("  grade current against none", output)
+
+    def test_starts_no_run_on_a_machine_that_cannot_seal(self) -> None:
+        self.evals.unsealable = "only Linux can seal an agent, not darwin"
+        code, output = self.drive("--count", "1")
+        self.assertEqual((code, self.evals.calls), (2, []))
+        self.assertIn("only Linux can seal", output)
+
+    def test_grades_on_a_machine_that_cannot_seal(self) -> None:
+        self.drive("--count", "1", "--runs-only")
+        self.evals.unsealable = "only Linux can seal an agent, not darwin"
+        code, output = self.drive("--count", "1", "--grade")
+        self.assertEqual(code, 0, output)
+
+    def test_refuses_runs_that_are_not_this_cohorts(self) -> None:
+        for changes in (
+            {"revisions": {"ours": "c" * 40}},
+            {"instructions": "Shared.\n"},
+            {"effort": "high"},
+            {"condition": "retired"},
+        ):
+            with self.subTest(changes):
+                self.drive("--count", "1", "--runs-only")
+                folder = next(path for path in self.folders() if path.name.endswith("rewrite"))
+                self.edit(folder, **changes)
+                code, output = self.drive("--count", "1")
+                self.assertEqual(code, 2)
+                self.assertIn(folder.name, output)
+                folder.rename(self.scratch / f"aside-{folder.name}")
+
+    def test_refuses_a_folder_a_crash_cut_short(self) -> None:
+        self.drive("--count", "1", "--runs-only")
+        (self.folders()[0] / "run.json").unlink()
+        self.assertEqual(self.drive("--count", "1")[0], 2)
+
+    def test_a_rewrite_with_no_commit_waits_without_holding_up_the_rest(self) -> None:
+        code, output = self.drive("--count", "1", fixture="waiting")
+        self.assertEqual(code, 0, output)
+        self.assertRegex(output, r"waiting for a commit.*\n  later")
+        self.assertNotIn("later", [call.get("--as") for call in self.evals.calls])
+
+    def test_refuses_a_fixture_the_manifest_does_not_list(self) -> None:
+        code, output = self.drive(fixture="unlisted")
+        self.assertEqual(code, 2)
+        self.assertIn("unlisted", output)
+
+    def test_reports_the_audits_hits_by_run(self) -> None:
+        self.drive("--count", "1", "--runs-only")
+        folder = next(path for path in self.folders() if path.name.endswith("current"))
+        diff = "diff --git a/n.md b/n.md\n--- a/n.md\n+++ b/n.md\n@@ -0,0 +1 @@\n+Per to-spec.\n"
+        (folder / "diff.patch").write_text(diff)
+        _, output = self.drive("--count", "1", "--runs-only")
+        self.assertRegex(output, rf"{folder.name}: .*to-spec.*n\.md")
+
+
+class CommittedManifest(unittest.TestCase):
+    """The cohorts.json the driver reads."""
+
+    def test_a_rewrite_can_carry_a_line_of_its_own(self) -> None:
+        rewrites = {"told": {"commit": REWRITE, "instruct": "Cite each source."}}
+        cohorts = {"current": OURS, "fixtures": {"asked": {"rewrites": rewrites}}}
+        plan = cohort.load_plan(cohorts, Path("asked"), Path("runs"), 6)
+        lines = {each.name: each.instruct for each in plan.conditions}
+        self.assertEqual(lines, {"none": None, "current": None, "told": "Cite each source."})
+
+    def test_every_fixture_has_a_plan(self) -> None:
+        cohorts = json.loads(cohort.COHORTS.read_text())
+        for name in cohorts["fixtures"]:
+            with self.subTest(name):
+                plan = cohort.load_plan(cohorts, Path(name), Path("runs"), 6)
+                self.assertIn((cohort.CURRENT, cohort.BASELINE), plan.pairs)
+
+
+if __name__ == "__main__":
+    unittest.main()

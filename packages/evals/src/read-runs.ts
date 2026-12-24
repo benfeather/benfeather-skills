@@ -12,8 +12,11 @@ export interface StoredRun {
   readonly id: string
   readonly dir: string
   readonly record: StoredRecord
-  /** How many skill files the agent opened. */
-  readonly activations: number
+  /**
+   * Whether the agent opened one of its condition's skills, or null when its log shows only
+   * paths that couldn't be resolved to one.
+   */
+  readonly activated: boolean | null
   readonly diff: string
 }
 
@@ -38,6 +41,23 @@ const RECORD_SCHEMA = z.object({
   registration: z.string().optional(),
 })
 
+const ACTIVATION_SCHEMA = z.array(z.object({ skill: z.string().nullable() }))
+
+/**
+ * Tells whether a run activated its condition's skills.
+ *
+ * @param log - The run's activation log.
+ * @param skills - The condition's skills.
+ * @returns Whether it opened one, or null when only an unresolved path says it may have.
+ */
+function wasActivated(
+  log: z.infer<typeof ACTIVATION_SCHEMA>,
+  skills: readonly string[],
+): boolean | null {
+  if (log.some(({ skill }) => skill !== null && skills.includes(skill))) return true
+  return log.some(({ skill }) => skill === null) ? null : false
+}
+
 /**
  * Reads one run folder.
  *
@@ -48,16 +68,17 @@ const RECORD_SCHEMA = z.object({
  */
 async function readRun(dir: string, id: string): Promise<StoredRun> {
   try {
-    const [record, activation, diff] = await Promise.all([
+    const [recordText, activation, diff] = await Promise.all([
       readFile(join(dir, RUN_FILES.record), 'utf8'),
       readFile(join(dir, RUN_FILES.activation), 'utf8'),
       readFile(join(dir, RUN_FILES.diff), 'utf8'),
     ])
+    const record = RECORD_SCHEMA.parse(JSON.parse(recordText))
     return {
       id,
       dir,
-      record: RECORD_SCHEMA.parse(JSON.parse(record)),
-      activations: z.array(z.unknown()).parse(JSON.parse(activation)).length,
+      record,
+      activated: wasActivated(ACTIVATION_SCHEMA.parse(JSON.parse(activation)), record.skills),
       diff,
     }
   } catch (error) {

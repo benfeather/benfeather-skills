@@ -8,7 +8,7 @@ import { macZombie } from './mac-processes.ts'
 
 /** The fields of /proc/<pid>/stat a record's holder is judged by. */
 export interface ProcessStat {
-  /** The state letter: `Z` for a zombie. */
+  /** The state letter: `Z` for a zombie, `X` for one its parent is reaping. */
   readonly state: string
   /** The start time in clock ticks since boot (field 22). */
   readonly startTime: string
@@ -51,7 +51,7 @@ function readStat(pid: number, proc: string): ProcessStat | undefined {
  * `proc` is where /proc is.
  * @param pid - The process.
  * @param proc - Where /proc is.
- * @returns Its start time, or an empty string where none is read.
+ * @returns Its start time, or its pid where none is read.
  */
 export function processIdentity(pid: number, proc = '/proc'): string {
   return readStat(pid, proc)?.startTime ?? String(pid)
@@ -59,19 +59,22 @@ export function processIdentity(pid: number, proc = '/proc'): string {
 
 /**
  * Whether `pid` runs and, given its identity, is still the process that recorded it, and not
- * a zombie, as `proc` (/proc) shows on Linux and libSystem on macOS.
+ * a zombie, as `proc` (/proc) shows on Linux and libSystem on macOS. One neither shows is judged by
+ * its pid alone: /proc may be unmounted, or hide it.
  * @param pid - The process.
  * @param identity - The identity it recorded, if any.
  * @param proc - Where /proc is.
  * @returns Whether it runs and is still that process.
  */
 export function alive(pid: number, identity?: string, proc = '/proc'): boolean {
+  const stat = readStat(pid, proc)
+  if (stat?.state === 'Z' || stat?.state === 'X') return false
+  if (process.platform === 'darwin' && macZombie(pid)) return false
+  // Last, since a signal reaches a zombie too: one reaped before its state was read has no pid now.
   try {
     process.kill(pid, 0)
   } catch (error) {
     return errorCode(error) === 'EPERM'
   }
-  if (process.platform === 'linux' && readStat(pid, proc)?.state === 'Z') return false
-  if (process.platform === 'darwin' && macZombie(pid)) return false
-  return identity === undefined || identity === '' || identity === processIdentity(pid, proc)
+  return identity === undefined || identity === '' || identity === (stat?.startTime ?? String(pid))
 }

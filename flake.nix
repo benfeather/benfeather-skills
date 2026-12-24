@@ -19,11 +19,11 @@
         let
           inherit (pkgs) lib stdenv;
           # Bun runs the workspace (scripts/dev-shell-check.sh holds it to package.json's
-          # packageManager); uv, ruff and basedpyright check blender-cli's Python, and gdtoolkit
-          # godot-cli's GDScript. The rest are what the tests run, so none skips for want of a
-          # program: ffmpeg and ImageMagick encode and draw, fontconfig finds a sheet's font, git-lfs
-          # fills a worktree, Python unzips the editor add-on and runs blendkit's tests, and Node runs
-          # the MCP server
+          # packageManager); uv, ruff and basedpyright check blender-cli's Python, gdtoolkit
+          # godot-cli's GDScript, and shellcheck the evals' doctor.sh. The rest are what the tests
+          # run, so none skips for want of a program: ffmpeg and ImageMagick encode and draw,
+          # fontconfig finds a sheet's font, git-lfs fills a worktree, Python unzips the editor
+          # add-on and runs blendkit's tests, and Node runs the MCP server
           everywhere = with pkgs; [
             basedpyright
             bun
@@ -36,6 +36,7 @@
             nodejs
             (python3.withPackages (ps: [ ps.numpy ]))
             ruff
+            shellcheck
             uv
           ];
           # Godot runs the engine tests. On macOS it is the official build, as nixpkgs' crashes drawing
@@ -65,11 +66,18 @@
           # selftests job fetches one on Linux
           macOnly = [ pkgs.blender ];
           # unshare and ip give each engine test a network of its own, Xvfb a display to record and
-          # sway a Wayland one
+          # sway a Wayland one. bubblewrap seals an eval run's agent, which sees no program from
+          # outside this shell, so curl, jq, ps, ripgrep and which are here for it
           linuxOnly = with pkgs; [
+            bubblewrap
+            curl
             iproute2
+            jq
+            procps
+            ripgrep
             sway-unwrapped
             util-linux
+            which
             xvfb
           ];
         in
