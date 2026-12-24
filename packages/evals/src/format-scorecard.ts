@@ -1,4 +1,4 @@
-import type { Unreadable } from './judge.ts'
+import type { Unreadable } from './grader-answer.ts'
 import { alphaOf, type KeepRule } from './keep-rule.ts'
 import {
   type Cohort,

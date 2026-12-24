@@ -2,9 +2,10 @@ import { dirname, join } from 'node:path'
 
 import { z } from 'zod'
 
+import type { Answer } from './grader-answer.ts'
 import { VERDICT_FILE } from './grader-input.ts'
 import { inSequence } from './in-sequence.ts'
-import { type Answer, askGrader } from './judge.ts'
+import { askGrader } from './judge.ts'
 import { graderLabel, type PairJudging } from './judge-pairs.ts'
 import type { Judgement, KeepVerdict, TieVerdict, Why } from './scorecard.ts'
 import { recallWhy, recordWhy, WHY_LOG_FILE, type WhySummary } from './why-log.ts'
