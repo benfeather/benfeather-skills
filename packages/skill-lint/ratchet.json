@@ -54,10 +54,6 @@
   "grilling": {
     "unslop-33": ["etc."]
   },
-  "implement-spec": {
-    "harness-names": ["Skill tool"],
-    "unslop-13": ["-", "-"]
-  },
   "improve-codebase-architecture": {
     "harness-names": ["Skill tool", "Skill tool", "Skill tool"],
     "unslop-31": ["leverage", "leverage", "leverage"],
@@ -72,15 +68,6 @@
   },
   "prototype": {
     "unslop-33": ["→", "→", "→", "→", "etc.", "e.g.", "e.g.", "e.g.", "e.g.", "e.g.", "e.g."]
-  },
-  "researcher": {
-    "description-budget": ["description"],
-    "model-names": ["claude-sonnet-5-5", "gpt-6.1-terra"],
-    "unslop-26": ["harness"]
-  },
-  "scout": {
-    "description-budget": ["description"],
-    "model-names": ["claude-haiku-5-5", "gpt-6-luna"]
   },
   "setup": {
     "unslop-33": ["etc.", "e.g."]

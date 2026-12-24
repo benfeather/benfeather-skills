@@ -17,7 +17,7 @@ Edit only the harness: `docs/agents/verify.md`, `docs/agents/verify/`, `scripts/
 ## Pass
 
 1. **Index.** Read `docs/agents/verify.md` and list `docs/agents/verify/`. Fix missing, extra, duplicate and dead entries.
-2. **Source reading.** For each recipe, read how the feature works in the source, note drift with `file:line` citations, and write one live recipe. Several features can go to scouts in parallel: one `delegate_task` per feature, fast tier, briefed to load `scout`, read-only, returning the feature's summary, its entry points, its drift or "none", and one recipe.
+2. **Source reading.** For each recipe, read how the feature works in the source, note drift with `file:line` citations, and write one live recipe. Several features can go to lookup delegates in parallel: one `delegate_task` per feature, fast tier, briefed by the `orchestrator` skill's lookup lines, read-only, returning the feature's summary, its entry points, its drift or "none", and one recipe.
 3. **Reconcile.** Every recipe has a summary. Merge overlapping recipes into as few app states as you can. Spot-check cited drift rather than re-proving clean claims. Sweep recent commits for features the map lacks, and name a source path before calling one missing.
 4. **Live pass**, even when the source looks clean. One agent drives, following the harness's own launch model. Drive every feature at least once and hold three rules throughout:
    - Run doctor before the first drive, on each fresh session, and after every failed drive. Where doctor cannot see the fault (a wedged screen on a healthy process), reset or relaunch.
