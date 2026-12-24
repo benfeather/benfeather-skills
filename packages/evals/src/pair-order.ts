@@ -8,21 +8,15 @@ import type { StoredRun } from './read-runs.ts'
 export type Orders = 'both' | 'one'
 
 /**
- * Finds each run's place among its condition's, by id, which starts with the time the run did.
+ * Finds a run's place among its condition's, by id, which starts with the time the run did.
  *
- * @param runs - A cohort's runs.
- * @returns The place, from 0, by run id.
+ * @param run - The run.
+ * @param runs - Its cohort's runs.
+ * @returns The place, from 0.
  */
-function placesOf(runs: readonly StoredRun[]): ReadonlyMap<string, number> {
-  const byCondition = Map.groupBy(runs, ({ record }) => record.condition)
-  return new Map(
-    [...byCondition.values()].flatMap((group) =>
-      group
-        .map(({ id }) => id)
-        .toSorted()
-        .map((id, place) => [id, place] as const),
-    ),
-  )
+function placeOf(run: StoredRun, runs: readonly StoredRun[]): number {
+  const { condition } = run.record
+  return runs.filter(({ id, record }) => record.condition === condition && id < run.id).length
 }
 
 /**
@@ -39,10 +33,9 @@ export function crossPairs<T extends StoredRun>(
   runs: readonly T[],
   orders: Orders,
 ): (readonly [T, T])[] {
-  const places = placesOf(runs)
   const isA = (run: T, other: T): boolean => {
-    const place = (places.get(run.id) ?? 0) + (places.get(other.id) ?? 0)
-    return (place % 2 === 0) === run.record.condition < other.record.condition
+    const evenSquare = (placeOf(run, runs) + placeOf(other, runs)) % 2 === 0
+    return evenSquare === run.record.condition < other.record.condition
   }
   return runs.flatMap((run, index) =>
     runs.slice(index + 1).flatMap((other) => {

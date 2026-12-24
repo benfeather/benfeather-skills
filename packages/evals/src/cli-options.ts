@@ -76,21 +76,19 @@ export interface GradingFlags {
  *
  * @param flags - The flags' values.
  * @returns That part of the grading context.
- * @throws UsageError when a flag's value is none it takes, or `--lean` comes with a `--grader`
- *   that has no lean call.
+ * @throws UsageError when a flag's value is none it takes. Its `graderFor` throws one when
+ *   `--lean` meets a grader that has no lean call.
  */
 export function gradingOptions(flags: GradingFlags): Pick<GradingContext, 'graderFor' | 'orders'> {
   const orders = oneOf('orders', flags.orders, ORDERS)
   const named = flags.grader === undefined ? undefined : chosenGrader(flags.grader)
-  const leanNamed = named === undefined ? undefined : leanGrader(named)
-  if (flags.lean && named !== undefined && leanNamed === undefined) {
-    throw new UsageError('--lean needs a claude grader')
-  }
   return {
     orders,
     graderFor: (harness) => {
       const grader = named ?? graderFor(harness)
-      return flags.lean ? (leanGrader(grader) ?? grader) : grader
+      const called = flags.lean ? leanGrader(grader) : grader
+      if (called === undefined) throw new UsageError('--lean needs a claude grader')
+      return called
     },
   }
 }
