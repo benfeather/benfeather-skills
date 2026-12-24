@@ -64,6 +64,7 @@ describe('claude.settle', () => {
     const files = (await claude.settle?.(probe, ['shell-style'])) ?? {}
     expect(JSON.parse(files['.claude/settings.json'] ?? '')).toEqual({
       disableBundledSkills: true,
+      promptCacheTtl: '5m',
       enabledPlugins: {
         'cc-plugin-agents-md@builtin': false,
         'cc-plugin-telemetry@builtin': false,

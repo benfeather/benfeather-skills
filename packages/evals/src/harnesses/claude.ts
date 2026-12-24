@@ -11,8 +11,12 @@ const SETTINGS_FILE = '.claude/settings.json'
 
 const MODELS = { fast: 'claude-haiku-5-5', standard: 'claude-sonnet-5-5', deep: 'claude-opus-5-6' }
 
-/** Turns off the skills Claude Code bundles, so the condition's are the only ones. */
-const BASE_SETTINGS = { disableBundledSkills: true }
+/**
+ * Turns off the skills Claude Code bundles, so the condition's are the only ones, and keeps the
+ * prompt cache for five minutes: a run or a judgement is over before an hour-long entry, written at
+ * a higher rate, is read again.
+ */
+const BASE_SETTINGS = { disableBundledSkills: true, promptCacheTtl: '5m' }
 
 /**
  * Formats Claude Code settings as `settings.json` holds them.
