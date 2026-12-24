@@ -37,13 +37,27 @@ export const USAGE_LIMIT =
   "ERROR: You've hit your usage limit. Upgrade to Pro or try again at 8:59 PM."
 
 /**
+ * Tells whether a grader's input asks for a verdict on two changes, rather than for why one
+ * condition was preferred.
+ *
+ * @param prompt - The grader's input.
+ * @returns True for a judgement.
+ */
+export function asksForVerdict(prompt: string): boolean {
+  return !prompt.includes('<reasons>')
+}
+
+/**
  * Decides like a grader with one taste: the change carrying {@link PREFERRED} is better, and
- * two changes alike in that are tied.
+ * two changes alike in that are tied. Asked why, it gives the one line its first reason supports.
  *
  * @param prompt - The grader's input.
  * @returns The verdict, written.
  */
 export function prefer(prompt: string): GraderAct {
+  if (!asksForVerdict(prompt)) {
+    return { writes: JSON.stringify({ why: [{ did: 'is marked as preferred', reasons: [1] }] }) }
+  }
   const a = change(prompt, 'change-a').includes(PREFERRED)
   const b = change(prompt, 'change-b').includes(PREFERRED)
   const better = a === b ? 'tie' : a ? 'A' : 'B'

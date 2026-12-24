@@ -7,6 +7,7 @@ import type { Fixture } from './load-fixture.ts'
 import type { StoredRun } from './read-runs.ts'
 import { runChecks } from './run-checks.ts'
 import { type Cohort, keepVerdicts, summarise, tieVerdict } from './scorecard.ts'
+import { whysOf } from './why.ts'
 
 /**
  * What grading reaches outside itself: an agent's context, how long a grader may run, and who
@@ -34,7 +35,8 @@ export interface CohortGrading extends Pick<PairJudging, 'log' | 'stops'> {
 /**
  * Grades one cohort: replays the fixture's checks on each run's diff, then has the grader for
  * the cohort's harness judge every cross-condition pair of runs, blinded, in both orders. A
- * stopped grader's pairs are skipped.
+ * stopped grader's pairs are skipped. The same grader then sums up why each settled pair's
+ * preferred side was preferred.
  *
  * @param runs - The cohort's runs.
  * @param grading - The fixture, labels and context.
@@ -50,8 +52,12 @@ export async function gradeCohort(runs: CohortRuns, grading: CohortGrading): Pro
     checks: await runChecks(fixture, run, context),
   }))
   const pairs = await crossPairInputs(runs, fixture, labels)
-  const judgements = await judgePairs(pairs, { grader, log, stops, context })
+  const judging = { grader, log, stops, context }
+  const judgements = await judgePairs(pairs, judging)
   const conditions = summarise(checked, judgements)
+  const verdicts = keepVerdicts(conditions, fixture.keep)
+  const tie = tieVerdict(conditions, fixture.keep)
+  const conditionOf = new Map(runs.map(({ id, record }) => [id, record.condition]))
   return {
     harness,
     model,
@@ -59,8 +65,9 @@ export async function gradeCohort(runs: CohortRuns, grading: CohortGrading): Pro
     grader: graderLabel(grader),
     stopped: stops.get(graderLabel(grader)) ?? null,
     conditions,
-    verdicts: keepVerdicts(conditions, fixture.keep),
-    tie: tieVerdict(conditions, fixture.keep),
+    verdicts,
+    tie,
+    why: await whysOf({ verdicts, tie, judgements }, conditionOf, judging),
     judgements,
   }
 }

@@ -171,6 +171,11 @@ describe('graderInput with the runs’ accounts', () => {
     expect(input).toContain('Run it to verify the fix.')
   })
 
+  it('changes nothing in a reply when no run has a label', () => {
+    const reply = 'I followed the verify skill.'
+    expect(inputWith({ reply }, [])).toContain(reply)
+  })
+
   it('hides the agent’s own folders, commit ids and temporary folder, and keeps the command', () => {
     const input = inputWith({
       commands: succeeded(

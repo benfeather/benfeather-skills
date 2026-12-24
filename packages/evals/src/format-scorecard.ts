@@ -7,6 +7,7 @@ import {
   type Scorecard,
   type Skipped,
   type TieVerdict,
+  type Why,
 } from './scorecard.ts'
 
 /** What a table shows for a value that does not apply. */
@@ -121,6 +122,24 @@ function ruleText(rule: KeepRule): string {
 }
 
 /**
+ * Formats why one condition was preferred: each thing it did, with how many judgements gave it.
+ *
+ * @param why - The why.
+ * @returns Markdown.
+ */
+function whySection(why: Why): string {
+  const { preferred, over, judgements } = why
+  const head = `### Why ${preferred} was preferred over ${over}`
+  const counts = `${judgements.preferring} of ${judgements.readable} judgements preferred it`
+  return 'withheld' in why
+    ? `${head}\n\n${counts}. No summary: ${why.withheld}`
+    : [
+        `${head}\n\n${counts}. In brackets, how many of them gave each reason:\n`,
+        ...why.lines.map((line) => `- ${line.did} (${line.judgements})`),
+      ].join('\n')
+}
+
+/**
  * Formats one cohort's section.
  *
  * @param cohort - The cohort.
@@ -145,13 +164,15 @@ function section(cohort: Cohort): string {
       : [
           `- ${cohort.grader} stopped: ${cohort.stopped}. Rerun the scorecard once it is back to ask for the skipped judgements`,
         ]),
+    ...cohort.why.map((why) => `\n${whySection(why)}`),
   ].join('\n')
 }
 
 /**
  * Formats a scorecard for a reader: per cohort, a table of conditions (word count, mean score
  * with its spread, check pass rate, median turns and tokens, activation rate), each keep verdict
- * and the tie pair's, with the margin and p-value it rests on.
+ * and the tie pair's, with the margin and p-value it rests on, then why each pair's preferred
+ * side was preferred.
  *
  * @param scorecard - The scorecard.
  * @returns Markdown.

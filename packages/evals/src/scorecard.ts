@@ -3,6 +3,7 @@ import { alphaOf, type KeepRule, reaches } from './keep-rule.ts'
 import { lowestP, permutationP } from './permutation-test.ts'
 import type { StoredRun } from './read-runs.ts'
 import type { CheckResult } from './run-checks.ts'
+import type { WhySummary } from './why-log.ts'
 
 /** A judgement not asked for, because its grader had stopped; a rerun asks for it. */
 export interface Skipped {
@@ -112,6 +113,17 @@ export type TieVerdict = { readonly pair: readonly [string, string] } & (
   | { readonly winner: null; readonly withheld: string }
 )
 
+/**
+ * What the condition more judgements preferred did that the other did not, or why nobody could
+ * say. It rests on the judgements between the two alone, and settles nothing.
+ */
+export type Why = {
+  readonly preferred: string
+  readonly over: string
+  /** The judgements between the two: how many preferred it, and how many gave a verdict. */
+  readonly judgements: { readonly preferring: number; readonly readable: number }
+} & (WhySummary | { readonly withheld: string })
+
 /** The runs of one harness, model and effort, graded against each other. */
 export interface Cohort {
   readonly harness: string
@@ -128,6 +140,8 @@ export interface Cohort {
   readonly verdicts: readonly KeepVerdict[]
   /** Null when the keep rule names no tie pair, or either of the pair did not run. */
   readonly tie: TieVerdict | null
+  /** One for each pair the verdicts settle, less those where neither side was preferred. */
+  readonly why: readonly Why[]
   readonly judgements: readonly Judgement[]
 }
 

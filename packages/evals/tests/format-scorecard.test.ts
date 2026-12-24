@@ -54,6 +54,7 @@ const SCORECARD: Scorecard = {
         },
       ],
       tie: { pair: ['mine', 'theirs'], winner: 'mine', by: 'words', margin: 0.1, p: 0.34 },
+      why: [],
       judgements: [],
     },
   ],

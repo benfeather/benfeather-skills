@@ -34,6 +34,15 @@ export type Verdict =
       readonly reason: string
     }
 
+/** What a grader answered, or why there is no answer. */
+export type Answer<T> =
+  | {
+      readonly value: T
+      /** The harness's estimate of the session's cost in US dollars, or null when it gives none. */
+      readonly costUsd: number | null
+    }
+  | { readonly value: null; readonly unreadable: Unreadable; readonly reason: string }
+
 /** What judging reaches outside itself: an agent's context, and how long a grader may run. */
 export interface JudgeContext extends AgentContext {
   /** How long a grader may run before it is killed and its judgement failed. */
@@ -81,69 +90,77 @@ function parseJson(text: string): unknown {
 }
 
 /**
- * The verdict a grader wrote: the whole text, else the outermost object that ends it, since a
+ * The answer a grader wrote: the whole text, else the outermost object that ends it, since a
  * grader can write stray text before its JSON (a mis-quoted `printf` left `%s`).
  *
  * @param text - The verdict file's text.
- * @returns The verdict's fields when one parses.
+ * @param schema - What the answer must be.
+ * @returns The answer when one parses.
  */
-function findVerdict(text: string): ReturnType<typeof VERDICT_SCHEMA.safeParse> {
-  const whole = VERDICT_SCHEMA.safeParse(parseJson(text))
+function findAnswer<T>(text: string, schema: z.ZodType<T>): z.ZodSafeParseResult<T> {
+  const whole = schema.safeParse(parseJson(text))
   if (whole.success) return whole
   for (let start = text.indexOf('{', 1); start !== -1; start = text.indexOf('{', start + 1)) {
-    const tail = VERDICT_SCHEMA.safeParse(parseJson(text.slice(start)))
+    const tail = schema.safeParse(parseJson(text.slice(start)))
     if (tail.success) return tail
   }
   return whole
 }
 
 /**
- * Reads the verdict a grader left: readable when it parses, whatever the exit code; failed when
+ * Reads the answer a grader left: readable when it parses, whatever the exit code; failed when
  * the grader exited non-zero or wrote none; otherwise malformed.
  *
  * @param text - The verdict file's text, or undefined when the grader wrote none.
+ * @param schema - What the answer must be.
  * @param outcome - The grader's session.
- * @returns The verdict.
+ * @returns The answer.
  */
-function readVerdict(text: string | undefined, outcome: AgentOutcome): Verdict {
-  const parsed = findVerdict(text ?? '')
-  if (parsed.success) return parsed.data
+function readAnswer<T>(
+  text: string | undefined,
+  schema: z.ZodType<T>,
+  outcome: AgentOutcome,
+): Answer<T> {
+  const parsed = findAnswer(text ?? '', schema)
+  if (parsed.success) return { value: parsed.data, costUsd: outcome.transcript.costUsd }
   const { exitCode } = outcome.result
   if (text === undefined || exitCode !== 0) {
     const seconds = Math.round(outcome.durationMs / 1000)
     const wrote = text === undefined ? 'no verdict' : 'an unreadable verdict'
     return {
-      better: null,
+      value: null,
       unreadable: 'failed',
       reason: `grader exited ${exitCode} after ${seconds} s and wrote ${wrote}; ${outputTails(outcome.result)}`,
     }
   }
   return {
-    better: null,
+    value: null,
     unreadable: 'malformed',
     reason: `unreadable verdict: ${JSON.stringify(text.slice(0, VERDICT_HEAD_CHARS))}`,
   }
 }
 
 /**
- * Asks a grader for one pairwise verdict: it runs headlessly on its standard tier, at
+ * Asks a grader one question: it runs headlessly on its standard tier, at
  * {@link GRADER_EFFORT}, with no skills or instructions, in an empty repo, and writes its
- * verdict there. The harness's skills listing is skipped: it guards a run against skills its
+ * answer there, to {@link VERDICT_FILE}. The harness's skills listing is skipped: it guards a run against skills its
  * condition lacks before an agent is paid for, and a grader's empty repo holds none, so it
  * would only add a CLI start and its timeout to every judgement.
  *
- * @param input - The grader's whole input, from `graderInput`.
+ * @param input - The grader's whole input.
+ * @param schema - What its answer must be.
  * @param grader - The grader's harness.
  * @param context - Commands, clock, parent environment and the grader's timeout.
- * @returns The verdict; a grader that fails, hangs, can't start or writes nonsense gives an
- *   unreadable one saying why.
+ * @returns The answer; a grader that fails, hangs, can't start or writes nonsense gives none,
+ *   with the reason.
  * @throws EvalsError `no-credential` when the parent has no credential for the grader.
  */
-export async function judge(
+export async function askGrader<T>(
   input: string,
+  schema: z.ZodType<T>,
   grader: Harness,
   context: JudgeContext,
-): Promise<Verdict> {
+): Promise<Answer<T>> {
   const work = await realpath(await mkdtemp(join(tmpdir(), 'evals-judge-')))
   try {
     const cwd = join(work, 'review')
@@ -172,15 +189,35 @@ export async function judge(
       context,
     )
     const text = await readFile(join(cwd, VERDICT_FILE), 'utf8').catch(() => undefined)
-    return readVerdict(text, outcome)
+    return readAnswer(text, schema, outcome)
   } catch (error) {
     if (!(error instanceof EvalsError) || error.reason !== 'command-failed') throw error
     return {
-      better: null,
+      value: null,
       unreadable: 'failed',
       reason: `grader could not start: ${error.message}`,
     }
   } finally {
     await rm(work, { recursive: true, force: true })
   }
+}
+
+/**
+ * Asks a grader for one pairwise verdict.
+ *
+ * @param input - The grader's whole input, from `graderInput`.
+ * @param grader - The grader's harness.
+ * @param context - Commands, clock, parent environment and the grader's timeout.
+ * @returns The verdict; a grader that gives no answer gives an unreadable one saying why.
+ * @throws EvalsError `no-credential` when the parent has no credential for the grader.
+ */
+export async function judge(
+  input: string,
+  grader: Harness,
+  context: JudgeContext,
+): Promise<Verdict> {
+  const answer = await askGrader(input, VERDICT_SCHEMA, grader, context)
+  if (answer.value !== null) return answer.value
+  const { unreadable, reason } = answer
+  return { better: null, unreadable, reason }
 }
