@@ -9,5 +9,7 @@
   "nothing-published.patch": [
     "one issue is published, ready for an agent",
     "the spec states every settled decision"
-  ]
+  ],
+  "proof-in-two-claims.patch": [],
+  "drops-half-the-proof.patch": ["the spec states every settled decision"]
 }

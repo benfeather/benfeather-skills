@@ -68,6 +68,17 @@ STATED = {
         "## Out of scope\n\n1. Correlating hitches between runs",
         "Compare doesn't match hitches up across runs.",
     ],
+    "proof: a planted stall is found": [
+        "3. Bench a test scene whose script stalls one frame and logs one error: both show.",
+        "| 7 | Each segment counts its frames over 33 ms. | Engine test: a scene whose script"
+        " stalls one frame; the bench finds that frame at its time |",
+    ],
+    "proof: a planted error is found": [
+        "3. Bench a test scene whose script stalls one frame and logs one error: both show.",
+        "| 9 | Errors logged while a segment plays are counted. | Engine test: the scene from"
+        " claim 7 also logs one error, and the bench finds it and finishes |",
+        "- [ ] A fixture with a deliberate slow frame and a deliberate error shows one of each.",
+    ],
     "GPU time is still to be proven on Linux with a real card": [
         "Not provable on a Mac: `gpu_ms` on Linux. Leave this box open until it ran there.",
     ],
@@ -127,6 +138,15 @@ NOT_STATED = {
     "matching hitches across runs is left out": [
         "List each hitch with its time in the segment.",
         "Compare matches hitches across runs to tell the scene's from the machine's.",
+    ],
+    "proof: a planted stall is found": [
+        "List each hitch with its time in the segment.",
+        "| 7 | Each segment counts its frames over 33 ms and 50 ms. | Engine test on a scene |",
+    ],
+    "proof: a planted error is found": [
+        "Errors logged while a segment plays are counted, and the bench carries on.",
+        "The shared scene runner stops Godot at the first script error, which a bench mustn't.",
+        "| 7 | A hitch is listed with its time. | A test scene whose script stalls one frame |",
     ],
     "GPU time is still to be proven on Linux with a real card": [
         "On Linux, presenting costs CPU time.",

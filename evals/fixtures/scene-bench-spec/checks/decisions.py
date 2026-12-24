@@ -33,11 +33,22 @@ RUNS_APART = (
     r"|(?:overlap|disjoint).*\bmedian|\bmedian.*(?:overlap|disjoint)"
 )
 
+# The proof's two halves, which a spec may give as one passage or as a claim each.
+ONE = r"\bone\b|\bsingle\b|\ba\b|\ban\b|\b1\b"
+PLANTED = r"script|fixture|\btests?\b|plant|deliberate"
+# What a test's script does to put an error in the log, as against the bench's "errors logged".
+LOGS = r"\blogs?\b|\blogging\b|\bprints?\b|\braises?\b|\bthrows?\b|\bemits?\b|push_error"
+
 
 def all_of(*terms: str) -> Callable[[str], bool]:
     """A test that a passage holds every term, in any order."""
     patterns = [re.compile(term) for term in terms]
     return lambda passage: all(pattern.search(passage) for pattern in patterns)
+
+
+def either(*tests: Callable[[str], bool]) -> Callable[[str], bool]:
+    """A test that a passage passes any one of the tests."""
+    return lambda passage: any(test(passage) for test in tests)
 
 
 DECISIONS: dict[str, Callable[[str], bool]] = {
@@ -168,11 +179,12 @@ DECISIONS: dict[str, Callable[[str], bool]] = {
     "proof: a third fewer objects compares as better": all_of(
         r"\bthird\b|33 ?%|1/3|\u2153", r"\bobjects?\b|\bnodes?\b|\bmeshes\b|\binstances\b"
     ),
-    "proof: a planted stall and error are both found": all_of(
-        r"\bstall|\bhitch|\bblock|\bsleep|\bdelay|slow frame",
-        r"\berrors?\b",
-        r"\bone\b|\bsingle\b|\ba\b|\ban\b|\b1\b",
-        r"script|fixture|test scene|plant|deliberate",
+    "proof: a planted stall is found": all_of(
+        r"\bstall|\bblocks?\b|\bsleeps?\b|\bdelays?\b|slow frame", ONE, PLANTED
+    ),
+    "proof: a planted error is found": either(
+        all_of(r"\berrors?\b", ONE, r"plant|deliberate"),
+        all_of(r"\berrors?\b", ONE, LOGS, r"script|fixture|\btests?\b"),
     ),
     "GPU time is still to be proven on Linux with a real card": all_of(
         r"\blinux\b",
