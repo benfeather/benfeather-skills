@@ -3,17 +3,21 @@ import { relative } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { BUILT_CONDITIONS, withCondition } from './build-condition.ts'
+import {
+  chosenHarness,
+  EFFORTS,
+  gradingOptions,
+  oneOf,
+  ORDERS,
+  TIERS,
+  UsageError,
+} from './cli-options.ts'
 import { EvalsError } from './evals-error.ts'
 import { gradeFixture } from './grade-fixture.ts'
-import type { Effort, Harness, Tier } from './harness.ts'
-import { GRADER_TIMEOUT_MS, graderFor, HARNESSES, namedGrader } from './harnesses/all.ts'
+import { GRADER_TIMEOUT_MS, graderFor, HARNESSES } from './harnesses/all.ts'
 import { loadFixture } from './load-fixture.ts'
 import { machine } from './machine.ts'
 import { runFixture, whyUnsealed } from './run-fixture.ts'
-
-const TIERS: readonly Tier[] = ['fast', 'standard', 'deep']
-
-const EFFORTS: readonly Effort[] = ['low', 'medium', 'high']
 
 /** Who grades each harness's runs by default, a line each. */
 const GRADER_LINES = [...HARNESSES.keys()]
@@ -50,11 +54,12 @@ Exits 0 when this machine can seal the harness's agents, and 1, saying why, when
 it can't.
 
        skill-evals scorecard --fixture <dir> --runs <dir> [--grader <harness>:<model>]
-                             [--pair <condition>,<condition>]
+                             [--pair <condition>,<condition>] [--lean]
+                             [--orders <${ORDERS.join('|')}>]
 
 Grades every run of the fixture under <runs>/<fixture>/: replays the fixture's
 checks on each run's diff, has a grader judge each cross-condition pair of runs
-blind, at medium effort, in both orders, and writes scorecard.json and
+blind, at medium effort, and writes scorecard.json and
 scorecard.md there. Prints the scorecard. Refuses runs made under another
 rubric, keep rule, checks or check scripts. Needs the grader's credential.
 A fixture with "graderSeesRun": true also shows the grader each run's final
@@ -63,62 +68,17 @@ preferred side did that the other did not, from one more grader call.
 ${GRADER_LINES},
 unless --grader names one for every run, such as codex:gpt-6.3-astra. Verdicts
 are kept per grader, so changing it asks for them all again.
+--lean asks each judgement of a Claude grader in one model call, with no tools and
+no prompt cache, for about two thirds of the cost. Its verdicts and the default
+call's share one log, so each reuses the other's. A Codex grader refuses it.
+--orders one judges each pair once, alternating which side each run is shown on, for
+half the judgements of both, the default. It reuses judgements made in both.
 --pair grades the runs of two conditions alone, into scorecard-<one>-vs-<other>
 files of their own: by the keep rule when one is its baseline, else as its tie
 pair, leaving the fixture's registration as it is.
 A grader that fails 3 judgements in a row, as on a usage limit, is stopped and its
 remaining judgements skipped; the other grader's cohorts are still graded, and the
 command exits 1. Rerun it later to ask only for the skipped and failed judgements.`
-
-/**
- * Checks a flag's value against its allowed values.
- *
- * @param name - The flag.
- * @param value - Its value.
- * @param allowed - The values it may take.
- * @returns The value, narrowed.
- */
-function oneOf<T extends string>(
-  name: string,
-  value: string | undefined,
-  allowed: readonly T[],
-): T {
-  const match = allowed.find((option) => option === value)
-  if (match === undefined) throw new UsageError(`--${name} must be one of ${allowed.join(', ')}`)
-  return match
-}
-
-/**
- * Finds the harness `--harness` names.
- *
- * @param name - The flag's value.
- * @returns The harness.
- */
-function chosenHarness(name: string | undefined): Harness {
-  const harness = HARNESSES.get(name ?? '')
-  if (harness === undefined)
-    throw new UsageError(`--harness must be one of ${[...HARNESSES.keys()].join(', ')}`)
-  return harness
-}
-
-/** The command line is wrong. */
-class UsageError extends Error {}
-
-/**
- * Chooses who grades: the grader `--grader` names, for every run, else each harness's default.
- *
- * @param name - The flag's value.
- * @returns Picks a harness's grader.
- */
-function chosenGrader(name: string | undefined): (harness: string) => Harness {
-  if (name === undefined) return graderFor
-  const grader = namedGrader(name)
-  if (grader === undefined) {
-    const harnesses = [...HARNESSES.keys()].join('|')
-    throw new UsageError(`--grader must be <${harnesses}>:<model>`)
-  }
-  return () => grader
-}
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -133,6 +93,8 @@ const { values, positionals } = parseArgs({
     as: { type: 'string' },
     grader: { type: 'string' },
     pair: { type: 'string' },
+    lean: { type: 'boolean', default: false },
+    orders: { type: 'string', default: 'both' },
     instruct: { type: 'string' },
     tier: { type: 'string', default: 'standard' },
     effort: { type: 'string', default: 'medium' },
@@ -152,7 +114,7 @@ try {
       values.runs,
       {
         ...machine,
-        graderFor: chosenGrader(values.grader),
+        ...gradingOptions(values),
         graderTimeoutMs: GRADER_TIMEOUT_MS,
       },
       values.pair?.split(','),
@@ -174,8 +136,8 @@ try {
     }
     const harness = chosenHarness(values.harness)
     const fixture = await loadFixture(values.fixture, machine.exec)
-    const tier = oneOf<Tier>('tier', values.tier, TIERS)
-    const effort = oneOf<Effort>('effort', values.effort, EFFORTS)
+    const tier = oneOf('tier', values.tier, TIERS)
+    const effort = oneOf('effort', values.effort, EFFORTS)
     const { condition: chosen, plant, runs, skills, commit, as, instruct } = values
     const { dir, run } = await withCondition(
       { condition: chosen, plant, skills, commit, as, instruct },

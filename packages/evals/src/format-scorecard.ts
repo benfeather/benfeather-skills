@@ -158,7 +158,7 @@ function section(cohort: Cohort): string {
     '',
     ...cohort.verdicts.map(verdictLine),
     ...(cohort.tie === null ? [] : [tieLine(cohort.tie)]),
-    `- ${cohort.judgements.length} pairwise judgements: ${count('failed')} failed (the grader gave no verdict), ${count('malformed')} malformed, ${count('skipped')} skipped`,
+    `- ${cohort.judgements.length} pairwise judgements, each pair in ${cohort.orders === 'one' ? 'one order' : 'both orders'}: ${count('failed')} failed (the grader gave no verdict), ${count('malformed')} malformed, ${count('skipped')} skipped`,
     ...(cohort.stopped === null
       ? []
       : [

@@ -4,6 +4,7 @@ import { EvalsError } from '../src/evals-error.ts'
 import type { Harness } from '../src/harness.ts'
 import { judge as judgeWithUsage, type JudgeContext, type Verdict } from '../src/judge.ts'
 import { EMPTY_TRANSCRIPT } from '../src/transcript.ts'
+import { running } from './fake-harness.ts'
 import { fakeGrader, fakeGradingContext, USAGE_LIMIT } from './fake-grader.ts'
 
 /** A grader timeout short enough for a test: only a hanging grader gets it. */
@@ -54,6 +55,22 @@ describe('judge', () => {
       writes: '%s\n {"better": "A", "reason": "kept {braces}"}\n',
     }))
     expect(await judge('input', grader, context)).toEqual({ better: 'A', reason: 'kept {braces}' })
+  })
+
+  it.each([
+    ['alone', '{"better": "B", "reason": "tidier"}'],
+    ['in a code block', '```json\n{"better": "B", "reason": "tidier"}\n```'],
+  ])('reads the verdict from the reply of a grader that wrote no file: %s', async (_, result) => {
+    const replies = running('printf %s "$1"', [JSON.stringify({ type: 'result', result })])
+    expect(await judge('input', replies, context)).toEqual({ better: 'B', reason: 'tidier' })
+  })
+
+  it('fails a judgement whose grader wrote no file and replied with no verdict, keeping the reply', async () => {
+    const result = 'I prefer the second.'
+    const replies = running('printf %s "$1"', [JSON.stringify({ type: 'result', result })])
+    const verdict = await judge('input', replies, context)
+    expect(verdict).toMatchObject({ better: null, unreadable: 'failed' })
+    expect(verdict.reason).toContain(`replying "${result}"`)
   })
 
   it('calls a verdict malformed when no object ending the file is a verdict', async () => {

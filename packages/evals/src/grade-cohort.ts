@@ -1,19 +1,18 @@
-import { crossPairInputs } from './cohort-pairs.ts'
+import { crossPairInputs, type PairShowing } from './cohort-pairs.ts'
 import type { Harness } from './harness.ts'
 import { inSequence } from './in-sequence.ts'
 import type { JudgeContext } from './judge.ts'
 import { graderLabel, judgePairs, type PairJudging } from './judge-pairs.ts'
-import type { Fixture } from './load-fixture.ts'
 import type { StoredRun } from './read-runs.ts'
 import { runChecks } from './run-checks.ts'
 import { type Cohort, keepVerdicts, summarise, tieVerdict } from './scorecard.ts'
 import { whysOf } from './why.ts'
 
 /**
- * What grading reaches outside itself: an agent's context, how long a grader may run, and who
- * grades each harness's runs.
+ * What grading reaches outside itself: an agent's context, how long a grader may run, who
+ * grades each harness's runs, and in how many orders.
  */
-export interface GradingContext extends JudgeContext {
+export interface GradingContext extends JudgeContext, Pick<PairShowing, 'orders'> {
   /** The grader for a harness's runs: its harness, whose standard tier is the model it judges on. */
   readonly graderFor: (harness: string) => Harness
 }
@@ -25,17 +24,15 @@ export type CohortRuns = readonly [StoredRun, ...StoredRun[]]
  * What grading a cohort needs besides its runs. The log and the stopped graders are the
  * fixture's, shared by its cohorts.
  */
-export interface CohortGrading extends Pick<PairJudging, 'log' | 'stops'> {
-  readonly fixture: Fixture
-  /** Each run's folder name, harness, model and skills, for the grader's input to leave out. */
-  readonly labels: readonly string[]
+export interface CohortGrading
+  extends Pick<PairJudging, 'log' | 'stops'>, Pick<PairShowing, 'fixture' | 'labels'> {
   readonly context: GradingContext
 }
 
 /**
  * Grades one cohort: replays the fixture's checks on each run's diff, then has the grader for
- * the cohort's harness judge every cross-condition pair of runs, blinded, in both orders. A
- * stopped grader's pairs are skipped. The same grader then sums up why each settled pair's
+ * the cohort's harness judge every cross-condition pair of runs, blinded, in the context's
+ * orders. A stopped grader's pairs are skipped. The same grader then sums up why each settled pair's
  * preferred side was preferred.
  *
  * @param runs - The cohort's runs.
@@ -51,7 +48,7 @@ export async function gradeCohort(runs: CohortRuns, grading: CohortGrading): Pro
     run,
     checks: await runChecks(fixture, run, context),
   }))
-  const pairs = await crossPairInputs(runs, fixture, labels)
+  const pairs = await crossPairInputs(runs, { fixture, labels, orders: context.orders })
   const judging = { grader, log, stops, context }
   const judgements = await judgePairs(pairs, judging)
   const conditions = summarise(checked, judgements)
@@ -63,6 +60,7 @@ export async function gradeCohort(runs: CohortRuns, grading: CohortGrading): Pro
     model,
     effort,
     grader: graderLabel(grader),
+    orders: context.orders,
     stopped: stops.get(graderLabel(grader)) ?? null,
     conditions,
     verdicts,

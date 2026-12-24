@@ -54,7 +54,7 @@ const VERDICT_SCHEMA = z.object({ better: z.enum(['A', 'B', 'tie']), reason: z.s
 /**
  * Asks a grader one question: it runs headlessly on its standard tier, at
  * {@link GRADER_EFFORT}, with no skills or instructions, in an empty repo, and writes its
- * answer there, to {@link VERDICT_FILE}. The harness's skills listing is skipped: it guards a run against skills its
+ * answer there, to {@link VERDICT_FILE}, or gives it as its reply. The harness's skills listing is skipped: it guards a run against skills its
  * condition lacks before an agent is paid for, and a grader's empty repo holds none, so it
  * would only add a CLI start and its timeout to every judgement.
  *
