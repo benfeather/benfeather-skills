@@ -4,7 +4,7 @@
 A cohort is the fixture under `none`, under `current` (our skills at the commit cohorts.json names)
 and under each rewrite cohorts.json lists for it, the same number of runs each. Runs a folder
 already records are skipped, and judgements already made are reused. `current` is graded against
-`none`, and each rewrite against `current`, once both sides have all their runs.
+`none`, and each rewrite against `current` and against `none`, once both sides have all their runs.
 """
 
 import argparse
@@ -70,9 +70,14 @@ class Plan:
 
     @property
     def pairs(self) -> list[tuple[str, str]]:
-        """The pairs to grade: `current` against none, then each rewrite against `current`."""
+        """The pairs to grade: `current` against none, then each rewrite against `current` and none.
+
+        A rewrite can beat a skill that itself loses to no skills, so beating `current` alone says
+        too little.
+        """
         rewrites = [each.name for each in self.conditions if each.name not in (BASELINE, CURRENT)]
-        return [(CURRENT, BASELINE), *((name, CURRENT) for name in rewrites)]
+        against = [(name, other) for name in rewrites for other in (CURRENT, BASELINE)]
+        return [(CURRENT, BASELINE), *against]
 
 
 @dataclass(frozen=True)

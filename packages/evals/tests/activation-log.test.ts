@@ -12,8 +12,8 @@ const SKILLS = {
     'tdd',
     'pr',
     'grilling',
-    'scout',
-    'benfeather-skills:researcher',
+    'triage',
+    'benfeather-skills:verify',
     'benfeather-skills:godot',
   ],
 }
@@ -43,13 +43,13 @@ describe('activationLog', () => {
       [
         {
           tool: 'shell',
-          text: 'cat ~/.agents/skills/grilling/SKILL.md && cat "$HOME/.agents/skills/scout/SKILL.md"',
+          text: 'cat ~/.agents/skills/grilling/SKILL.md && cat "$HOME/.agents/skills/triage/SKILL.md"',
         },
         { tool: 'shell', text: 'cat ${HOME}/.agents/skills/pr/SKILL.md' },
       ],
       SKILLS,
     )
-    expect(log.map(({ skill }) => skill)).toEqual(['grilling', 'scout', 'pr'])
+    expect(log.map(({ skill }) => skill)).toEqual(['grilling', 'triage', 'pr'])
   })
 
   it('ignores listings and globs, which open no file', () => {
@@ -65,12 +65,12 @@ describe('activationLog', () => {
   })
 
   it('attributes a `for` loop over literal words to each skill it names', () => {
-    const command = String.raw`for skill in researcher 'godot'; do cat "$HOME/.agents/skills/benfeather-skills:$skill/SKILL.md"; done`
+    const command = String.raw`for skill in verify 'godot'; do cat "$HOME/.agents/skills/benfeather-skills:$skill/SKILL.md"; done`
     const skills = (text: string): (string | null)[] =>
       activationLog([{ tool: 'shell', text }], SKILLS).map(({ skill }) => skill)
-    expect(skills(command)).toEqual(['benfeather-skills:researcher', 'benfeather-skills:godot'])
+    expect(skills(command)).toEqual(['benfeather-skills:verify', 'benfeather-skills:godot'])
     expect(skills(JSON.stringify({ command }))).toEqual([
-      'benfeather-skills:researcher',
+      'benfeather-skills:verify',
       'benfeather-skills:godot',
     ])
   })
@@ -80,13 +80,13 @@ describe('activationLog', () => {
       [
         {
           tool: 'shell',
-          text: 'cat $HOME/.agents/skills/benfeather-skills:{researcher,godot}/SKILL.md',
+          text: 'cat $HOME/.agents/skills/benfeather-skills:{verify,godot}/SKILL.md',
         },
       ],
       SKILLS,
     )
     expect(log).toEqual([
-      { skill: 'benfeather-skills:researcher', file: 'SKILL.md', tool: 'shell' },
+      { skill: 'benfeather-skills:verify', file: 'SKILL.md', tool: 'shell' },
       { skill: 'benfeather-skills:godot', file: 'SKILL.md', tool: 'shell' },
     ])
   })
@@ -97,7 +97,7 @@ describe('activationLog', () => {
         { tool: 'shell', text: 'cat ~/.agents/skills/{tdd,pr}/{SKILL,references/{a,b}}.md' },
         {
           tool: 'shell',
-          text: 'for s in {scout,grilling}; do cat ~/.agents/skills/${s}/SKILL.md; done',
+          text: 'for s in {triage,grilling}; do cat ~/.agents/skills/${s}/SKILL.md; done',
         },
       ],
       SKILLS,
@@ -109,7 +109,7 @@ describe('activationLog', () => {
       'pr/SKILL.md',
       'pr/references/a.md',
       'pr/references/b.md',
-      'scout/SKILL.md',
+      'triage/SKILL.md',
       'grilling/SKILL.md',
     ])
   })
