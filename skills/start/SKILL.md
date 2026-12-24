@@ -16,7 +16,7 @@ New work runs down this line. Join it at the step the work has reached: a change
 2. **prototype**: a fork an agent can settle by running something. Build the variants, let Ben try them, take the answer back to grilling.
 3. **to-spec**: the design is agreed. Publish a rolling spec: the destination and its proof predicate, the next milestone in full, the rest as one-liners.
 4. **to-tickets**: the spec's next milestone needs tickets. Riskiest unknown first.
-5. **implement-spec**: tickets are ready. It runs them through **orchestrator** and **worker**.
+5. **orchestrator**: tickets are ready. It runs them as tasks, each through a fresh worker.
 6. **no-comments**, then **code-review**: the spec's work is done.
 7. **verify**: the work is done. End on its ready-to-test handoff, the last thing Ben sees.
 8. **triage**: Ben's feedback or a bug report comes back. It lands as issues linked to the spec, and anything that contradicts a spec decision goes back through grilling.
