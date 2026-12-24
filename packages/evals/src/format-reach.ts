@@ -28,6 +28,6 @@ export function reachText(reach: SkillReach): string {
     unknown === 1
       ? '1 run opened skill files its log'
       : `${unknown} runs opened skill files their logs`
-  const more = unknown === 0 ? '' : `; ${many} can’t tell`
+  const more = unknown === 0 ? '' : `; ${many} can’t name`
   return `${told}${found}${more}`
 }

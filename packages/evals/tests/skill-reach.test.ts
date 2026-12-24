@@ -108,7 +108,7 @@ describe('how a condition’s skills were reached', () => {
   it('says how many runs may have opened more than their log can tell', async () => {
     const reach = await reachOf([{ instructions: '', activation: [open(null)] }])
     expect(reach?.unknown).toBe(1)
-    expect(reachText(reach!)).toContain('1 run opened skill files its log can’t tell')
+    expect(reachText(reach!)).toContain('1 run opened skill files its log can’t name')
   })
 
   it('says nothing for a condition with no skills', async () => {
