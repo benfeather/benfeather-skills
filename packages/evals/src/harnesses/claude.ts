@@ -11,8 +11,11 @@ const SETTINGS_FILE = '.claude/settings.json'
 
 const MODELS = { fast: 'claude-haiku-5-5', standard: 'claude-sonnet-5-5', deep: 'claude-opus-5-6' }
 
-/** Built-in tools no run needs: scheduling, plan mode, worktrees, and claude.ai and app features. */
+/** Built-in tools no run needs: sub-agents, scheduling, plan mode, worktrees, and claude.ai and app features. */
 const DENIED_TOOLS = [
+  'Agent',
+  'ListAgents',
+  'SendMessage',
   'Workflow',
   'Monitor',
   'RemoteTrigger',
