@@ -57,6 +57,9 @@ checks on each run's diff, has a grader judge each cross-condition pair of runs
 blind, at medium effort, in both orders, and writes scorecard.json and
 scorecard.md there. Prints the scorecard. Refuses runs made under another
 rubric, keep rule, checks or check scripts. Needs the grader's credential.
+A fixture with "graderSeesRun": true also shows the grader each run's final
+reply and the commands it ran. Each settled pair gets a Why section: what the
+preferred side did that the other did not, from one more grader call.
 ${GRADER_LINES},
 unless --grader names one for every run, such as codex:gpt-6.3-astra. Verdicts
 are kept per grader, so changing it asks for them all again.
