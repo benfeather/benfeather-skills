@@ -1,10 +1,11 @@
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 import { EVALS_VARS } from './evals-vars.ts'
 import { inSequence } from './in-sequence.ts'
 import type { Fixture } from './load-fixture.ts'
+import type { StoredRun } from './read-runs.ts'
 import type { AgentContext } from './run-agent.ts'
 import { applyDiff, checkoutFixture } from './worktree.ts'
 
@@ -24,18 +25,18 @@ export type CheckContext = Pick<AgentContext, 'exec' | 'parentEnv'>
 /**
  * Replays a run's diff on a fresh clone of the fixture at its pinned commit and runs each of
  * the fixture's checks there, one at a time and in order, with `sh -c`, in the parent's
- * environment plus `EVALS_WORKTREE` (the clone) and `EVALS_FIXTURE` (the fixture folder).
- * The clone is deleted afterwards.
+ * environment plus `EVALS_WORKTREE` (the clone), `EVALS_FIXTURE` (the fixture folder) and
+ * `EVALS_RUN` (the run folder, absolute). The clone is deleted afterwards.
  *
  * @param fixture - The fixture whose checks to run.
- * @param diff - The run's diff against the pinned commit.
+ * @param run - The run to check: its folder, and its diff against the pinned commit.
  * @param context - Commands and the parent environment.
  * @returns Each check's outcome, in the fixture's order.
  * @throws EvalsError `command-failed` when the clone fails or the diff does not apply.
  */
 export async function runChecks(
   fixture: Fixture,
-  diff: string,
+  run: Pick<StoredRun, 'dir' | 'diff'>,
   context: CheckContext,
 ): Promise<CheckResult[]> {
   const { exec, parentEnv } = context
@@ -43,7 +44,7 @@ export async function runChecks(
   try {
     const cwd = join(work, 'repo')
     await checkoutFixture(fixture, cwd, exec)
-    await applyDiff(cwd, diff, work, exec)
+    await applyDiff(cwd, run.diff, work, exec)
     const inherited = Object.entries(parentEnv).filter(
       (entry): entry is [string, string] => entry[1] !== undefined,
     )
@@ -51,9 +52,10 @@ export async function runChecks(
       ...Object.fromEntries(inherited),
       [EVALS_VARS.worktree]: cwd,
       [EVALS_VARS.fixture]: fixture.dir,
+      [EVALS_VARS.run]: resolve(run.dir),
     }
-    return await inSequence(fixture.checks, async ({ name, run }) => {
-      const { exitCode } = await exec(['sh', '-c', run], {
+    return await inSequence(fixture.checks, async ({ name, run: script }) => {
+      const { exitCode } = await exec(['sh', '-c', script], {
         cwd,
         env,
         timeoutMs: CHECK_TIMEOUT_MS,

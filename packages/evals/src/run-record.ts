@@ -35,6 +35,8 @@ export interface RunRecord {
   readonly words: number
   /** The commit each of the condition's skill sources was built from, by source. */
   readonly revisions: Readonly<Record<string, string>>
+  /** The user-level instructions the agent got, verbatim. */
+  readonly instructions: string
   readonly harness: string
   readonly tier: Tier
   readonly model: string
@@ -57,6 +59,10 @@ export interface RunRecord {
   readonly visibleSkills: readonly string[] | null
   /** The MCP servers the harness reported loading at start, or null when it doesn't say. */
   readonly mcpServers: readonly string[] | null
+  /** Whether the agent could see nothing of the machine but its own folders and the programs it runs. */
+  readonly sealed: boolean
+  /** Why it wasn't sealed, or null when it was. */
+  readonly sealRefusal: string | null
   /** The fixture's rubric, keep rule, checks and check scripts when it ran, as `registrationOf` digests them. */
   readonly registration: string
 }

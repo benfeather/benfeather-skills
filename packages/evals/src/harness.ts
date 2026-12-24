@@ -78,6 +78,8 @@ export interface Harness {
   readonly loginFile?: string
   /** A variable naming a script the CLI sources before each shell command, such as `CLAUDE_ENV_FILE`. */
   readonly envFileVar?: string
+  /** Variables each of the CLI's processes is given, such as the name its sessions are recorded under. */
+  readonly env?: Readonly<Record<string, string>>
   /**
    * Asks the installed CLI what it switches on by default that the fixed files leave on, and
    * returns the fixed files with it switched off. Absent when the fixed files are enough.
@@ -89,8 +91,12 @@ export interface Harness {
   settle?(probe: Probe, skills: readonly string[]): Promise<Readonly<Record<string, string>>>
   /** Lists the skills the CLI will load before the agent starts, so a run that would see the wrong ones costs nothing. */
   readonly skillsListing?: SkillsListing
-  /** The command line that runs the request headlessly in the current folder, printing a JSON Lines transcript. */
-  command(request: AgentRequest): readonly string[]
+  /**
+   * The command line that runs the request headlessly in the current folder, printing a JSON Lines
+   * transcript. It leaves the prompt out and reads it from standard input, since Linux refuses an
+   * argument over 128 KB.
+   */
+  command(request: AgentRequest): readonly [program: string, ...args: string[]]
   /**
    * Reads the transcript the command printed.
    *

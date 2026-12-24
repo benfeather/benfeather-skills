@@ -214,12 +214,15 @@ esac
 /**
  * A process whose command line reads as an editor open on root; returns its stop.
  * @param root - The root folder.
+ * @param args - The editor's further arguments.
  * @returns A process whose command line reads as an editor open on root.
  */
-export async function fakeEditor(root: string): Promise<() => void> {
-  const editor = spawn('sh', ['-c', 'sleep 600; true', 'godot', '--editor', '--path', root], {
+export async function fakeEditor(root: string, args: readonly string[] = []): Promise<() => void> {
+  // It waits on a builtin read of the pipe the test holds, so its stop leaves no child behind, and
+  // it ends with the test's process however that ends.
+  const editor = spawn('sh', ['-c', 'read -r _', 'godot', '--editor', '--path', root, ...args], {
     argv0: 'godot',
-    stdio: 'ignore',
+    stdio: ['pipe', 'ignore', 'ignore'],
   })
   // Until the shell execs, the child's command line is still this process's own.
   const open = () => processTable()?.find(({ pid }) => pid === editor.pid)

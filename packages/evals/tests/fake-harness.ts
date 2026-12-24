@@ -17,6 +17,9 @@ printf '{"tool":"probe","text":"%s"}\\n' "$seen"
 echo "model=$1 effort=$2" >&2
 `
 
+/** A prompt past the 128 KB Linux allows one argument, with an edge of white space and wide characters. */
+export const LARGE_PROMPT = `\n${'Fix “greet.sh”. 日本\r\n'.repeat(10_000)}  \n`
+
 /** The fake agent's harness: Codex's layout, a script for a CLI, and its JSON lines for a transcript. */
 export const fakeHarness: Harness = {
   name: 'fake',
@@ -38,4 +41,19 @@ export const fakeHarness: Harness = {
     )
     return { ...EMPTY_TRANSCRIPT, completed: true, turns: toolCalls.length, toolCalls }
   },
+}
+
+/**
+ * The fake harness with a script for its agent, whose output isn't read as a transcript.
+ *
+ * @param script - The script.
+ * @param args - Its arguments.
+ * @returns The harness.
+ */
+export function running(script: string, args: readonly string[] = []): Harness {
+  return {
+    ...fakeHarness,
+    command: () => ['sh', '-c', script, 'agent', ...args],
+    parseTranscript: () => EMPTY_TRANSCRIPT,
+  }
 }

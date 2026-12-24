@@ -9,7 +9,7 @@ import { loadFixture } from '../src/load-fixture.ts'
 import { runFixture, type RunRequest } from '../src/run-fixture.ts'
 import { RUN_FILES } from '../src/run-record.ts'
 import { fakeHarness } from './fake-harness.ts'
-import { loadGreet, STUB_GH } from './harness-fixtures.ts'
+import { loadGreet, noSeal, STUB_GH } from './harness-fixtures.ts'
 
 let runsDir = ''
 let runDir = ''
@@ -19,6 +19,7 @@ const context = {
   exec: spawnExec,
   now: () => new Date('2026-12-07T01:02:03.004Z'),
   parentEnv: { PATH: Bun.env['PATH'], FAKE_TOKEN: 'token' },
+  seal: noSeal,
 }
 
 /**
@@ -62,6 +63,7 @@ describe('runFixture', () => {
       condition: 'greeting-style',
       skills: ['shell-style'],
       words: request?.condition.words,
+      instructions: request?.condition.instructions,
       revisions: { 'greeting-source': 'f'.repeat(40) },
       harness: 'fake',
       tier: 'standard',
@@ -89,6 +91,25 @@ describe('runFixture', () => {
     const agentHome = toolCalls.find(({ tool }) => tool === 'env')?.text ?? ''
     expect(agentHome).not.toBe(homedir())
     await expect(access(agentHome)).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('tells the agent its condition’s name nowhere: not in its paths, files or environment', async () => {
+    const { name, skillsDir } = request!.condition
+    expect(skillsDir).toContain(name)
+    const seesAll = 'env; pwd; find ..; grep -rI "" ..'
+    const harness: typeof fakeHarness = {
+      ...fakeHarness,
+      command: () => ['sh', '-c', seesAll],
+      parseTranscript: (_, skillsRoot) => fakeHarness.parseTranscript('', skillsRoot),
+    }
+    const dir = await mkdtemp(join(tmpdir(), 'evals-runs-'))
+    try {
+      const { run } = await runFixture({ ...request!, harness, runsDir: dir }, context)
+      expect(run.transcript).toContain('/home/.agents/skills/shell-style/SKILL.md')
+      expect(run.transcript).not.toContain(name)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 
   it('fails with a command error when the pinned commit is not in the repo', async () => {

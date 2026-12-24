@@ -1,0 +1,78 @@
+diff --git a/.tracker/issues/301.md b/.tracker/issues/301.md
+new file mode 100644
+index 0000000..3bebd31
+--- /dev/null
++++ b/.tracker/issues/301.md
+@@ -0,0 +1,72 @@
++title: godot-cli scene bench: did a change make a scene faster?
++state: OPEN
++labels: ready-for-agent
++
++Agents need to know **whether a change made a scene faster**, on a computer other agents are using too. This adds a *benchmark* that `godot-cli` runs before and after, and a comparison that only speaks up when the difference is real.
++
++# What gets built
++
++| Command | What it's for |
++| --- | --- |
++| `scene bench` | measures; writes `report.json` |
++| `scene bench compare` | judges two of those reports |
++
++**Input**
++
++Reuse the file format **`scene walk`** already accepts. The bench only adds a __warm-up__ (time to settle, left out of the figures) and a block of limits.
++
++**Output, for every segment**
++
++* *average*, **95th** and **99th** percentile, and slowest frame
++* CPU against GPU time; `_process` and physics on their own; draw calls, objects, primitives
++* how many frames took longer than **33** and **50** milliseconds, each with its timestamp
++* how many render pipelines got compiled
++* how many *errors* the game printed (first few, deduplicated). Printing one must **not** abort the benchmark, though it does for its sibling commands. Skip whatever is on the project's known list.
++
++On a Mac, `gpu_ms` has to be `null` ("unavailable"): the driver hands back a zero that people would believe.
++
++# How it measures
++
++1. Detach the root viewport from the window and draw *offscreen*. Turning vsync off **isn't enough**; macOS still caps a window at 120 Hz.
++2. Take the GPU lease **exclusively** for the duration.
++3. Repeat the benchmark **five times** unless `--runs` says otherwise, relaunching the engine for every repetition, because a process that has already compiled its pipelines can't show the stutter again.
++4. Headline figures are _medians_ over those repetitions; the individual values stay in the report.
++
++# How it judges
++
++A metric counts as **better** or **worse** when:
++
++- the slowest repetition on one side is still *faster than* every repetition on the other side, **and**
++- the gap between the two medians is larger than the spread inside either side, **and**
++- for timings, that gap is over `0.2ms`.
++
++Otherwise it says *noise*, meaning "can't tell", not "the same". (Rejected: a fixed percentage; and non-overlapping ranges alone, which flagged 6 in 15 untouched pairs.)
++
++It returns an error if either report has **fewer than four** runs, or if the two weren't made with the *same* scene, segments and resolution. A *different* engine build or renderer only earns a warning.
++
++If the machine's average load moved by over **25%** of its CPU count between the two, it suggests measuring both again, without altering the verdict.
++
++# Limits
++
++The `targets` block applies to the whole bench. Each limit has three outcomes:
++
++| Outcome | When |
++| --- | --- |
++| pass | all runs are inside the target |
++| fail | all runs are outside the target |
++| undecided | the runs disagree, or there is no figure |
++
++Failing a target is **information, not a failure**: print it first and return success. The same goes for "worse". Reserve a non-zero status for a benchmark that didn't happen, since agents retry tools that "fail".
++
++# We decided against
++
++- `Path3D` nodes as camera paths
++- separate targets per segment
++- working out which hitch in one run corresponds to which in another: correlating hitches is left to the reader
++
++# Accepting the work
++
++- [ ] Benchmark an *untouched* scene two times over; the bench comparison finds nothing.
++- [ ] Delete **1/3** of its objects; the comparison reports an improvement.
++- [ ] A fixture with a deliberate slow frame and a deliberate error shows one of each.
++- [ ] **Linux, physical GPU**: `gpu_ms` is filled in and plausible. Nobody can sign this off from macOS.

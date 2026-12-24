@@ -26,6 +26,7 @@ jobs:
       # The engine tests fail, rather than skip, where the shell lacks Godot, Xvfb, sway or a
       # network namespace
       GODOT_CLI_ENGINE_TESTS: required
+      EVALS_SELF_TESTS: all # not only the fixtures the branch changed, as the local gate runs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
