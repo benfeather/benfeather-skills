@@ -127,7 +127,7 @@ class CohortDriver(unittest.TestCase):
         for name in ("none", "current", "rewrite"):
             self.assertEqual(self.conditions().count(name), 2)
         pairs = [call["--pair"] for call in self.evals.calls if "--pair" in call]
-        self.assertCountEqual(pairs, ["current,none", "rewrite,current"])
+        self.assertCountEqual(pairs, ["current,none", "rewrite,current", "rewrite,none"])
         self.assertIn("rewrite: **settled**", output)
 
     def test_makes_a_round_of_every_condition_before_the_next(self) -> None:
@@ -159,7 +159,7 @@ class CohortDriver(unittest.TestCase):
         self.drive("--count", "2", "--runs-only")
         self.evals.calls.clear()
         self.drive("--count", "2", "--grade")
-        self.assertEqual(len(self.evals.calls), 2)
+        self.assertEqual(len(self.evals.calls), 3)
 
     def test_runs_only_grades_nothing(self) -> None:
         code, _ = self.drive("--count", "1", "--runs-only")

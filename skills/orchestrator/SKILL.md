@@ -1,83 +1,81 @@
 ---
 name: orchestrator
-description: 'Runs work through T3 Code delegates: planning tasks, briefing workers, resuming after limits or errors, and landing their worktrees. Use when launching or managing sub-agents, or resuming a run.'
+description: "Runs work through T3 Code delegates: plans tickets into tasks, briefs them, resumes after limits or crashes, lands their worktrees. Use when tickets can run at once or won't fit one context, before starting any delegate, or to resume a run."
 ---
 
-# Orchestrating sub-agents
+# Orchestrating delegates
 
-You are the orchestrator, the only agent that launches others. You plan a **run**, give each **task** to a fresh worker [delegate](#delegates), land its work and keep the **record**. Workers do the work; your context is for coordination, so read their reports, not their files. Launching even one worker makes a run, with its record.
+A **delegate** (`delegate_task`) is an agent you start: it shows in the user's sidebar, T3 Code resumes it after a usage limit, and you can cancel it. A **run** is work split into **tasks**, each done by a fresh **worker** in its own worktree and landed one at a time, under a **record** any agent can resume from. Your context is the run's memory: it holds decisions and reports, not workers' files.
 
-A project's own orchestration doc (its AGENTS.md points to it) wins where it differs: where the record lives, how work lands. The rules here it doesn't mention still hold.
+- **One ticket that fits one context**: do it in this thread, with no run.
+- **Two or more tasks that can run at once, or work that won't fit**: a run.
+- **A lookup** (a repo survey, outside research, a long log or diff): one delegate, by the [brief](references/brief.md#lookups)'s lookup lines, with no run.
+- **A review**: a fresh delegate every time, which doesn't share the author's assumptions.
+
+A project's own orchestration doc (its AGENTS.md points to it) wins where it differs.
 
 ## The record
 
-The record is the run's single source of truth, kept so any agent can pick the run up cold. Write to it as each thing happens: a launch, a report, a decision, a landing, a question, an environment issue. After a compaction, a usage-limit reset or a restart, re-read it before acting, and trust it over your memory. Where it lives and its format: [references/record.md](references/record.md).
+The record is the run's single source of truth: [references/record.md](references/record.md) says where it lives and what it holds. Write each launch, report, decision, landing, question and environment issue as it happens. After a compaction, a usage-limit reset or a restart, re-read it and `git worktree list` before acting, and trust it over your memory. A task it shows running whose delegate is gone is a [crash](#reports).
 
-## Steps
+## Plan
 
-1. **Start or resume.** If the run has a record, you are resuming: read it and `git worktree list`, then relaunch fresh every task marked running whose agent is gone by the [liveness check](references/brief.md#liveness). Otherwise create the record, and ask the user once how many workers may run at a time (default 3): usage limits are theirs to spend. Record the answer as the run's **worker cap**, and change it only when they say.
-2. **Plan.** Split the work into tasks by concern, and a concern too big for one **session** at its **milestones**: states a worker can checkpoint and a successor resume from. Size each task to one session's work toward its end goal, and make that goal the whole problem it serves: a diagnosis runs to the cause fixed, not to the next cause found. Each task has an end goal with a checkable done criterion, its milestones and owned files. Group the tasks by **spec**, the issue or plan they serve, and record each spec's start: the base's tip when its first task launches. List the shared [seams](#seams) each is likely to change. Settle design gaps first ([questions](#questions)). Planning is done when every task in the record has those four, plus its dependencies and seams.
-3. **Launch** each ready task: its dependencies landed, fewer workers running than the worker cap, its exclusive resources (editor, a shared service) free, at most two running tasks whose checks draw on the GPU, each seam it shares with a running task settled. Put your checkout at its base ([worktrees](#worktrees-and-landing)), write its brief by [references/brief.md](references/brief.md), start its [delegate](#delegates), record it with the task ID and thread its launch returned (later, the worktree and branch its first checkpoint names), and tell the user.
-4. **Handle each report** as it arrives, following each delegate's `next`; never poll.
-   - **Done**: read its diff ([review](#review)), then land. When it was a spec's last task, review the spec.
-   - **Blocker**: settle it ([questions](#questions), or an environment fix), then launch a fresh worker.
-   - **Environment issues**: [references/environment.md](references/environment.md), at once.
-   - **Usage limit**: the notice arrives as `[failed]` with "rate limit". Read the delegate's `task_status` first: `hasPendingChildRuns: true` means T3 Code queued a limit-resume for the reset: wait for its report and launch nothing in its place. To rebrief it, `task_cancel` the original, then launch fresh.
-   - **Crash or cancelled delegate**: run the [liveness check](references/brief.md#liveness) on its worktree, then relaunch it ([brief](references/brief.md#where)). Never nudge a stalled agent to "continue".
-   - **A new version of the same work** (a failed check or spec review, "still looks wrong"): count it in the record's attempt ledger by [references/attempts.md](references/attempts.md) before relaunching.
-5. **Finish.** The run is done when every task is landed or waits on the user. Report what landed, what is open and what the user must do.
+Tasks come from the ticket graph: each ticket is a task, its blocking edges are the task's dependencies, and the **frontier** is every task whose blockers have landed. Work without tickets is split by concern.
 
-## Delegates
+- A task is one concern with an end goal, a checkable done criterion, owned files and the [seams](#seams) it may change. The goal is the whole problem it serves: a diagnosis runs to the cause fixed, not to the next cause found.
+- Size a task to one session. A concern too big for one gets **milestones**: states a worker checkpoints at and a successor resumes from.
+- Record each **spec**'s start, the base's tip when its first task launches: its review diffs against that.
+- Ask the user once how many workers may run at a time on each machine (default 3): usage limits are theirs to spend. That **worker cap** changes only on their word.
+- Settle design gaps before launch ([questions](#questions)).
 
-Every agent you start, for a run or a single lookup, is a T3 Code delegate (`delegate_task`): it shows in the user's sidebar, T3 Code resumes it after a usage limit, and you can cancel it. Its brief's first line has it load its skill: `worker`, or `scout` and `researcher` for lookups.
+## Launch
 
-- **Role and tier**: a worker is `role: "implementation"` on the `deep` tier at effort `high`; a scout or researcher is `role: "research"` at the tier and effort its skill names.
-- **Target**: call `orchestrator_capabilities` once per thread, before the first `delegate_task`. Look the tier up in the Model tiers table of the user's global instructions (a project's `docs/agents/` may override it), take that model's ID from `orchestrator_capabilities` for your own provider, and pass it as `target.model` with `target.providerInstanceId`, and the effort under the effort option that model lists, in `target.options`. When your provider's usage is near its limit, use the other provider's model for the same tier. A provider or model that isn't listed is a question for the user, not a substitution.
-- **Checkout**: a worker gets `isolation: "worktree"`, its own checkout; a scout or researcher keeps the default, yours. A worker in another repo keeps the default, in a [worktree you make](references/brief.md#another-repo).
-- **Waiting**: `mode: "wait"` only for a delegate whose result your next step needs; a wait that times out leaves it running, so follow its `next`. Start the rest async and follow each one's `next` until it reports. Never poll: no `task_status` loop, sleep or watcher. End your turn only when no delegate you started is running.
-- **Stopping**: `task_cancel` a delegate you replace or no longer need, never `t3_thread_interrupt` on its thread.
-- **Fresh**: every task, retry, fix round, review or re-check is a new `delegate_task`, briefed with the original brief, each later directive, and the prior report and branch; never resume a delegate with `t3_thread_send`. A second opinion is the same brief on the other provider at the same tier.
+A task launches when its blockers have landed, the worker cap has a slot, its exclusive resources (an editor, a shared service) are free, and each seam it shares with a running task is settled. At most two running tasks have checks that draw on the GPU, which they share.
+
+Fetch and put your checkout at the base's tip, since T3 Code branches the worker's worktree from your checkout's commit: `git merge --ff-only <remote>/<base>` on the base, or `git checkout --detach <remote>/<base>` in a checkout of your own. Write the brief by [references/brief.md](references/brief.md), start the delegate, record it with the task id and thread its launch returned (its worktree and branch come with its first checkpoint), and tell the user.
+
+- **Target**: a worker runs on the deep tier, a repo lookup on the fast tier, outside research on the standard tier, each at effort `high`. The user's global instructions map a tier to a model (a project's `docs/agents/` may override). Near your provider's usage limit, use the other provider's model of the same tier.
+- **Checkout**: a worker gets `isolation: "worktree"`; a lookup or a reviewer shares yours. A task in another repo runs in a [worktree you make](references/brief.md#another-repo).
+- **Another machine** (`target.environmentId` with that machine's `projectId`): the worker gets its own worktree there, which you cannot read, so its brief has it push its branch. The launch returns no `next`; its completion still wakes you, and its thread is read with `t3_thread_read` and that `environmentId`. Each machine has its own worker cap.
+- **Waiting**: start delegates async, and `mode: "wait"` only one whose result your next step needs. Each completion wakes this thread, so with nothing else to do, end your turn; a poll or a sleep loop only spends context.
+- **Fresh, or the same thread**: a retry, a fix round, a review or a re-check is a new delegate, briefed with the original brief, each later directive, and the prior report and branch: an agent that stalled or failed and is told to "continue" builds on the context that went wrong. A worker's question is the exception, answered in its thread (`t3_thread_send`). A second opinion is the same brief on the other provider at the same tier.
+
+The main checkout stays on its **base**, where the user works: task work is committed in worktrees, and the base moves only by a landing.
+
+## Reports
+
+- **Done**: [review](#review) its diff, then land it by [references/landing.md](references/landing.md). Afterwards delete its scratch output outside the repo (renders, builds, logs), which fills disks within days.
+- **A question** (a file outside its owned files, a choice the brief left open): check a new file against running tasks' seams, answer in the worker's thread, and record the answer as a decision.
+- **Blocker**: settle it ([questions](#questions), or an environment fix), then launch a fresh worker on its branch. A premise the evidence contradicts sends the ticket back to `to-tickets`, or a spec decision to the user; work already done is no reason to push on.
+- **Environment issue** (the tooling, not the work: a flaky check, a broken script, a missing tool): every later agent hits it again, so file it at once, as an issue labelled `environment` (with no tracker, `.agents/environment/<slug>.md` on the base) holding the command, its output, the cause and the workaround; comment on an open match instead. A fix agents can make is a task of this run, one that needs the user (credentials, `sudo`, money, a judgement call) is labelled `ready-for-human`, and one tagged `upstream?` also goes to the `upstream-bug` skill.
+- **Usage limit**: the notice arrives as `[failed]` with "rate limit". Read the delegate's `task_status`: `hasPendingChildRuns: true` means T3 Code queued its resume for the reset, so wait for its report and launch nothing in its place. To rebrief it, `task_cancel` it first.
+- **Crash or cancel**: run the liveness check of [references/contract.md](references/contract.md) on its worktree, then launch a fresh worker with the old branch as its predecessor.
+- **Another version of the same work** (a failed check or review, "still looks wrong"): count it in the record's [attempt ledger](references/record.md#attempts) before relaunching, which says when an approach stops.
 
 ## Seams
 
-A **seam** is a shared module two tasks may both change: a common function, a lookup, an interface. Workers changing one at once each rewrite it for their own needs, and the later one throws its version away. When a task's seams overlap a running or launching task's, settle each before launch:
+A **seam** is a shared module two tasks may both change: a common function, a lookup, an interface. Workers changing one at once each rewrite it for their own needs, and the later landing throws one version away. Settle each overlap before launch, and record the settlement as a decision:
 
 - **Serialise**: launch it after the other lands.
-- **Own**: the seam goes in one task's owned files; brief the other to build on that task's branch.
-- **Reconcile**: launching both at once, write the same rule into both briefs ("the later landing keeps `<signature>` and adapts its callers").
-
-Record each task's seams in the task table, and the settlement as a decision.
-
-## Worktrees and landing
-
-The main checkout stays on its branch, the **base**. Never switch it or commit task work in it: the user works there.
-
-T3 Code makes each worker's worktree on a branch it names, from your checkout's commit, and cleans up old ones.
-
-- **Base**: before each launch, fetch and put your checkout at the base's tip: `git merge --ff-only <remote>/<base>` on the base, or `git checkout --detach <remote>/<base>` in a checkout of your own. Any other base, the install and a relaunch go in the [brief](references/brief.md#where).
-- **Machine**: a linked machine's delegate gets no worktree, only that machine's main checkout: run on the machine your workers use, and move a run with `t3_thread_handoff`.
-- **Land** each task's branch with [scripts/land.sh](scripts/land.sh), by [references/landing.md](references/landing.md): its options, its refusals, and projects that land through a PR's own checks.
-- Afterwards, delete the task's scratch output outside the repo (renders, builds, logs): it fills disks within days.
+- **Own**: the seam goes in one task's owned files, and the other builds on that task's branch.
+- **Reconcile**: write the same rule into both briefs ("the later landing keeps `<signature>` and adapts its callers").
 
 ## Review
 
-Read each task's diff before landing it, against its done criterion and the project's coding standards, for the simplest change that works and its wiring across files. The checks cover syntax and mechanics; you cover consistency and behaviour. Send a real defect to a fresh worker with that defect alone, and file anything else as a one-line issue.
+Read each task's diff before landing it, against its done criterion and the project's coding standards: its checks cover mechanics, and you cover behaviour, the wiring across files, and whether it is the simplest change that works. Fix a defect of a few lines in the task's worktree yourself, send a larger one to a fresh worker with that defect alone, and file anything else as a one-line issue. A new or changed 3D asset also gets the `blender` skill's measured review from a fresh delegate, and its visual verdict from whoever the project assigns that to.
 
-Review a **spec** once, when its last task lands: run the `code-review` skill against the spec's recorded start, so one review sees the whole of its diff. Plan each finding you confirm as a task, or file it as a one-line issue when it falls outside the spec.
+A spec's work ends, once its last task has landed, with three things in order:
 
-Before landing a new or changed 3D asset, run the measured checks in the `blender` skill's review with a fresh `worker`. Brief the worker with the task, concept, files and project review rules. Require the verdict from whoever the project assigns visual judgment to, and follow the project's rules for any images.
+1. `no-comments` over the spec's diff.
+2. A fresh reviewer on the other provider (your own when none is available), briefed to run `code-review` against the spec's recorded start, so one review sees the whole diff. Each finding is fixed or dismissed with its disproof: one you confirm is a task, or a one-line issue when it falls outside the spec.
+3. `verify`'s handoff, with its Quality block.
+
+The run is done when every task has landed or waits on the user. Report what landed, what is open, each environment issue still open with the fix you propose, and what the user must do.
 
 ## Questions
 
-Settle a decision in this order:
-
-1. **Defaults**: the project's docs, the record's earlier decisions, or a convention, chosen and recorded.
-2. **The user**, for a call that is theirs (taste, scope, money, anything irreversible or outward-facing) or one you can't make with confidence. Ask one standalone question with your recommendation, and record it. Keep the work it doesn't block running.
-   - **The user is active in your thread**: ask there; an answer comes in minutes, not hours.
-   - **Otherwise**: put it on its ticket labelled `ready-for-human` (or the record's open questions), and tell the user.
-
-A worker asks on its ticket; relay its question the same way. Record each answer, with who gave it, on its ticket (removing `ready-for-human`) and in the run's decisions: the ticket stays the record wherever it was asked.
+Settle a decision by a default first (the project's docs, the record's earlier decisions, a convention), and record it. A call that is the user's (taste, scope, money, anything irreversible or outward-facing), or one you can't make with confidence, goes to them as one standalone question with your recommendation, while the work it doesn't block keeps running. Ask in your thread when the user is active there; otherwise put it on its ticket labelled `ready-for-human` (or in the record's open questions) and tell them. Record each answer and who gave it, on the ticket and in the run's decisions.
 
 ## Progress
 
-Tell the user one line per state change, naming the task: launched, landed, blocked, failed, or a question for them. When they ask for status, show the record's task table.
+Tell the user one line per state change, naming the task: launched, landed, blocked, failed, or a question for them. Asked for status, show the record's task table.
