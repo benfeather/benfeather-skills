@@ -78,6 +78,8 @@ export interface Harness {
   readonly loginFile?: string
   /** A variable naming a script the CLI sources before each shell command, such as `CLAUDE_ENV_FILE`. */
   readonly envFileVar?: string
+  /** Variables each of the CLI's processes is given, such as the name its sessions are recorded under. */
+  readonly env?: Readonly<Record<string, string>>
   /**
    * Asks the installed CLI what it switches on by default that the fixed files leave on, and
    * returns the fixed files with it switched off. Absent when the fixed files are enough.

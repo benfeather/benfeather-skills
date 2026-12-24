@@ -22,6 +22,14 @@ describe('namedGrader', () => {
     expect(grader?.models.standard).toBe('some-model')
   })
 
+  it('gives a named Claude grader a grader’s settings, as the default one has', () => {
+    const named = namedGrader('claude:some-model')
+    expect(named?.models.standard).toBe('some-model')
+    expect(named?.home.files).toEqual(graderFor('claude').home.files)
+    expect(named?.home.files).toEqual(graderFor('codex').home.files)
+    expect(named?.home.files).not.toEqual(HARNESSES.get('claude')?.home.files)
+  })
+
   it.each(['codex', 'codex:', 'unknown:some-model', ''])('refuses %j', (name) => {
     expect(namedGrader(name)).toBeUndefined()
   })
