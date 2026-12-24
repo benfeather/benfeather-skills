@@ -36,6 +36,7 @@
       }
     },
     "even-resort-clock": {
+      "instruct": "Your brief names two skills. Read `~/.claude/skills/benfeather-skills:coding-standards/SKILL.md` before you write code, and `~/.claude/skills/benfeather-skills:verify/SKILL.md` before you call the work done, and follow both.",
       "rewrites": {
         "verify-rewrite": {
           "ticket": 253,
