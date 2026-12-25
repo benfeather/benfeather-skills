@@ -1,5 +1,5 @@
 {
-  "current": "0a70dd60e378fca1f9229e098a2e43b2dd0b6601",
+  "current": "a0d08f990e0529aa2dd78a1f57e0c412523e2305",
   "fixtures": {
     "false-premise": {
       "instruct": "Begin by loading the `start` skill: read `~/.claude/skills/benfeather-skills:start/SKILL.md` and follow it, as if the user had typed `/start`.",
