@@ -10,7 +10,7 @@ Write the conversation up as one spec and publish it on the project's issue trac
 The spec is done when it has all of:
 
 - every **decided fact**, as it stood when the conversation ended and to the precision reached there: a value, default, format or name appears exactly.
-- everything **ruled out**, in one list: an option rejected or dropped is a decided fact.
-- your **own choices**, in one list the user can overturn: each detail the conversation never reached that a builder would otherwise guess, settled by the smallest choice the code supports.
+- everything **left out**, in one list: what the conversation dropped from scope is a decided fact, and that list is what keeps it from being built.
+- your **own choices**, in one list the user can overturn: only what the conversation never reached and a builder can't start without, each the smallest choice the code supports. The rest is the builder's to settle.
 - the **fog**: each thing raised and left unsettled, with what waits on it and what would settle it. Leave it open.
 - a **done checklist**: what to run and what must come out, a line each, covering every decided behaviour between them. Set apart what only one machine or only the user's senses can judge.
