@@ -152,9 +152,12 @@ class GameSuite:
 
     @staticmethod
     def _import(folder: Path) -> None:
-        subprocess.run(
-            ["node_modules/.bin/godot-cli", "import"], cwd=folder, check=True, capture_output=True
+        done = subprocess.run(
+            ["node_modules/.bin/godot-cli", "import"], cwd=folder, capture_output=True, text=True
         )
+        if done.returncode:
+            said = f"{done.stdout}{done.stderr}"
+            raise RuntimeError(f"godot-cli import exited {done.returncode}: {said}")
 
 
 SUITES: dict[str, Suite] = {"levels": LevelsSuite(), "game": GameSuite()}
