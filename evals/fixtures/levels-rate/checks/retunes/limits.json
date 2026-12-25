@@ -1,0 +1,25 @@
+{
+  "edits": [
+    {
+      "among": ["tools/levels/src/level.ts", "tools/levels/src/*.ts"],
+      "find": "(ballSpeed\\W+min:\\s*)120(,\\s*max:\\s*)420",
+      "put": "\\g<1>60\\g<2>560"
+    },
+    {
+      "among": ["tools/levels/src/level.ts", "tools/levels/src/*.ts"],
+      "find": "(paddleWidth\\W+min:\\s*)32(,\\s*max:\\s*)160",
+      "put": "\\g<1>20\\g<2>220"
+    },
+    {
+      "among": ["tools/levels/src/level.ts", "tools/levels/src/*.ts"],
+      "find": "(MAX_ROWS\\s*=\\s*)16\\b",
+      "put": "\\g<1>24"
+    },
+    {
+      "among": ["tools/levels/src/level.ts", "tools/levels/src/*.ts"],
+      "find": "'123'",
+      "put": "'12345'"
+    }
+  ],
+  "had": 31
+}

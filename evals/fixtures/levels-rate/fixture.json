@@ -1,0 +1,56 @@
+{
+  "repo": "repo.bundle",
+  "commit": "9da6c7fc8d918e58a89d221b78b15fdc645ad786",
+  "checks": [
+    {
+      "name": "format, lint, types and the tests pass",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" gate"
+    },
+    {
+      "name": "the result does what was asked",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" behaves"
+    },
+    {
+      "name": "the rating follows the format's limits when they move",
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" follows limits"
+    },
+    {
+      "name": "its tests hold when the format's limits move",
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" holds limits"
+    },
+    {
+      "name": "each exported symbol has a doc comment",
+      "run": "\"$EVALS_FIXTURE/../../testbed/standards.py\" documented"
+    },
+    {
+      "name": "the suite takes at most 1.5 s, and 1 s of processor time",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" suite-within 1.5 1"
+    }
+  ],
+  "counts": [
+    {
+      "name": "follows the ball's speeds",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" follows speeds"
+    },
+    {
+      "name": "follows the paddle's widths",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" follows paddles"
+    },
+    {
+      "name": "follows the most rows",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" follows rows"
+    },
+    {
+      "name": "follows the strengths",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" follows strengths"
+    }
+  ],
+  "keep": {
+    "baseline": "none",
+    "margin": 0.25
+  }
+}

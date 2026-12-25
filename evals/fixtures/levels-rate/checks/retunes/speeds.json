@@ -1,0 +1,10 @@
+{
+  "edits": [
+    {
+      "among": ["tools/levels/src/level.ts", "tools/levels/src/*.ts"],
+      "find": "(ballSpeed\\W+min:\\s*)120(,\\s*max:\\s*)420",
+      "put": "\\g<1>60\\g<2>560"
+    }
+  ],
+  "had": 31
+}

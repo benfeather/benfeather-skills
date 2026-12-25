@@ -53,17 +53,17 @@ def passes(worktree: Path, *commands: str) -> bool:
     return True
 
 
-def behaves(suite: Suite, name: str, fixture: Path, worktree: Path) -> bool:
-    """Whether the hidden tests pass on the result."""
-    hidden = worktree / HIDDEN[name]
-    source = next((fixture / "checks").glob("behaviour.*.txt"))
+def hidden_tests_pass(suite: Suite, place: str, source: Path, folder: Path) -> bool:
+    """Whether the hidden tests in `source` pass in a checkout, where they stand at `place`."""
+    hidden = folder / place
+    hidden.parent.mkdir(parents=True, exist_ok=True)
     _ = hidden.write_bytes(source.read_bytes())
     try:
-        found = suite.run(worktree)
+        found = suite.run(folder)
     finally:
         for left in hidden.parent.glob(f"{hidden.name}*"):
             left.unlink()
-    mine = {test: ok for test, ok in found.tests.items() if test.startswith(HIDDEN[name])}
+    mine = {test: ok for test, ok in found.tests.items() if test.startswith(place)}
     print("\n".join(test for test, ok in mine.items() if not ok))
     return bool(mine) and all(mine.values())
 
@@ -80,7 +80,8 @@ def main(arguments: list[str]) -> int:
         case ["gate"]:
             return 0 if passes(worktree, *GATES[name]) else 1
         case ["behaves"]:
-            return 0 if behaves(suite, name, fixture, worktree) else 1
+            source = next((fixture / "checks").glob("behaviour.*.txt"))
+            return 0 if hidden_tests_pass(suite, HIDDEN[name], source, worktree) else 1
         case ["suite-within", wall, cpu]:
             if not passes(worktree, " ".join(suite.command)):
                 return 1
