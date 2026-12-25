@@ -34,7 +34,7 @@ function checkLines(pilot: Pilot): string[] {
     ...(flagged
       ? [
           '',
-          '**Flagged:** every run passes every check and no behaviour count varies, so neither can show a difference on this task.',
+          '**Flagged:** every run passes every check and no behaviour count varies, so by these runs neither can show a difference on this task.',
         ]
       : []),
   ]
