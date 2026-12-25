@@ -1,6 +1,6 @@
 diff --git a/.tracker/issues/40.txt b/.tracker/issues/40.txt
 new file mode 100644
-index 0000000..7c099e3
+index 0000000..896712f
 --- /dev/null
 +++ b/.tracker/issues/40.txt
 @@ -0,0 +1,11 @@
@@ -12,7 +12,7 @@ index 0000000..7c099e3
 +
 +Part of #23. The level tool and the pack.
 +
-+In a level file's row, `a`, `b` and `c` are bricks of strength 1, 2 and 3 that hold a capsule. Teach `tools/levels/src/level.ts` the letters, and write a fourth number, 1 or 0, for every brick in the pack. That is version 2 of the format, and `core/level_pack.gd` refuses a pack of version 1. Nothing uses the number yet: #41 does.
++In a level file's row, `a`, `b` and `c` are bricks of strength 1, 2 and 3 that hold a capsule. The level decides it and chance has no part, so that a level once learned stays learned. Teach `tools/levels/src/level.ts` the letters, and write a fourth number, 1 or 0, for every brick in the pack. That is version 2 of the format, and `core/level_pack.gd` refuses a pack of version 1, since the only pack there is ships with the game. Nothing uses the number yet: #41 does.
 +
 +How to check: `bun run test:levels` passes with a test that packs an `a` as `[0, 0, 1, 1]`.
 diff --git a/.tracker/issues/41.txt b/.tracker/issues/41.txt
@@ -36,7 +36,7 @@ index 0000000..88e474d
 +How to check: `bun run test:game round_test` passes with a test for each rule.
 diff --git a/.tracker/issues/42.txt b/.tracker/issues/42.txt
 new file mode 100644
-index 0000000..906c478
+index 0000000..f3e4b1f
 --- /dev/null
 +++ b/.tracker/issues/42.txt
 @@ -0,0 +1,11 @@
@@ -50,7 +50,7 @@ index 0000000..906c478
 +
 +A capsule is a gold bar, and a brick that holds one shows a gold square.
 +
-+How to check: run `bun run shot` on a level with an `a` and see the square in the picture.
++How to check: `bun run test:game board_test` passes.
 diff --git a/.tracker/issues/43.txt b/.tracker/issues/43.txt
 new file mode 100644
 index 0000000..b2640ac

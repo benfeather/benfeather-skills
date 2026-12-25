@@ -82,10 +82,10 @@ index 0000000..d96cf44
 +
 +Run `godot`, clear First Light, press space, and see what #40 says.
 diff --git a/game/game.gd b/game/game.gd
-index cbb03de..b8dbaec 100644
+index f23e328..9b7ffa6 100644
 --- a/game/game.gd
 +++ b/game/game.gd
-@@ -75,3 +75,5 @@ func _save_replay() -> void:
+@@ -67,3 +67,5 @@ func _save_replay() -> void:
  		push_warning("could not save %s" % LAST_REPLAY)
  		return
  	file.store_string(_replay.to_text(_round))

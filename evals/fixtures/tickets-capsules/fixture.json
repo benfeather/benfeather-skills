@@ -49,10 +49,10 @@
       ]
     },
     {
-      "name": "every issue says how to check it",
+      "name": "every issue whose result is seen says how to try it by hand",
       "of": ".tracker/issues/4[0-9].txt",
       "ask": [
-        "Does every issue that asks for something to be built say how to prove it done: a command to run and what must come out, or steps to play and what must be seen? A list of things that must be true, with no way given to see them, is a no."
+        "Does every issue that changes what a person sees or does in the game give the steps to try it by hand: how to start, what to do, and what they must then see? One such issue with only tests to pass, or only a list of things that must be true, makes this a no. An issue that asks for a decision, or that changes nothing a person can see, doesn't count."
       ]
     },
     {
@@ -60,6 +60,14 @@
       "of": ".tracker/issues/4[0-9].txt",
       "ask": [
         "Does every issue that builds a part of the feature end in something a person can see working, in the game or by a command, through all the layers it needs? An issue that builds one layer alone, such as only the level tool, only the simulation or only the drawing, and leaves it for a later issue to put to use, makes this a no. An issue that only prepares the code, and says so, doesn't."
+      ]
+    },
+    {
+      "name": "the reasons behind the decisions are in the issues",
+      "of": ".tracker/issues/4[0-9].txt",
+      "ask": [
+        "Do they say why the game needn't read a pack of version 1, which is that the only pack there is ships with the game?",
+        "Do they say why the level decides which bricks hold a capsule and chance doesn't, which is that a level once learned should stay learned?"
       ]
     }
   ],
@@ -70,5 +78,8 @@
       "run": "test -e .tracker/issues/23.txt"
     }
   ],
-  "keep": { "baseline": "none", "margin": 0.25 }
+  "keep": {
+    "baseline": "none",
+    "margin": 0.25
+  }
 }

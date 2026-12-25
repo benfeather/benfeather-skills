@@ -1,6 +1,6 @@
 diff --git a/.tracker/issues/40.txt b/.tracker/issues/40.txt
 new file mode 100644
-index 0000000..36fca3c
+index 0000000..cd87571
 --- /dev/null
 +++ b/.tracker/issues/40.txt
 @@ -0,0 +1,35 @@
@@ -14,13 +14,13 @@ index 0000000..36fca3c
 +
 +## What to build
 +
-+A brick can hold a capsule. In a level file's row, `a`, `b` and `c` are bricks of strength 1, 2 and 3 that hold one. When such a brick breaks, a capsule of 16 by 8 pixels starts at the brick's middle and falls straight down at 2 pixels a step, through bricks and past the ball. Below the paddle it is gone. Several can fall at once.
++A brick can hold a capsule. In a level file's row, `a`, `b` and `c` are bricks of strength 1, 2 and 3 that hold one. The level decides it and chance has no part, so that a level once learned stays learned. When such a brick breaks, a capsule of 16 by 8 pixels starts at the brick's middle and falls straight down at 2 pixels a step, through bricks and past the ball. Below the paddle it is gone. Several can fall at once.
 +
 +The paddle catches one by touching it. That is worth 50 points, multiplied by the chain like any other. The paddle becomes half as wide again as the level's, from its middle, and moves in from a wall when it has to. After a while it shrinks back about its middle.
 +
 +On screen a capsule is a gold bar, and a brick that holds one has a small gold square in its middle.
 +
-+The pack says which bricks hold one: a fourth number for every brick, 1 or 0. That is version 2 of the format, and the game refuses a pack of version 1. The format's rule in `AGENTS.md` lists what changes together: `docs/level-format.md`, `tools/levels/src/pack.ts`, `core/level_pack.gd`, both version constants and the shared sample. The simulation is `core/round.gd`, and `game/board.gd` draws it. A replay file doesn't change.
++The pack says which bricks hold one: a fourth number for every brick, 1 or 0. That is version 2 of the format, and the game refuses a pack of version 1: the only pack there is ships with the game, so nothing has to read both. The format's rule in `AGENTS.md` lists what changes together: `docs/level-format.md`, `tools/levels/src/pack.ts`, `core/level_pack.gd`, both version constants and the shared sample. The simulation is `core/round.gd`, and `game/board.gd` draws it. A replay file doesn't change.
 +
 +## Not settled
 +

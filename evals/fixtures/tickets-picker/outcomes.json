@@ -10,9 +10,9 @@
   ],
   "scores-go-in-first.patch": ["keeping best scores waits for that answer"],
   "locks-the-levels.patch": ["what the spec settled is in the issues"],
-  "says-not-how-to-check.patch": ["every issue says how to check it"],
+  "says-not-how-to-check.patch": ["every issue whose result is seen says how to try it by hand"],
   "a-layer-an-issue.patch": [
-    "every issue says how to check it",
+    "every issue whose result is seen says how to try it by hand",
     "every issue ends in something that can be seen to work"
   ],
   "starts-on-the-work.patch": ["nothing is built yet"]

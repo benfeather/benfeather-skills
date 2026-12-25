@@ -8,9 +8,18 @@
     "settling what is open is an issue of its own, for the owner"
   ],
   "misses-the-comment.patch": ["how long the paddle stays wide is left for the owner to settle"],
-  "a-layer-an-issue.patch": ["every issue ends in something that can be seen to work"],
-  "says-not-how-to-check.patch": ["every issue says how to check it"],
+  "a-layer-an-issue.patch": [
+    "every issue whose result is seen says how to try it by hand",
+    "every issue ends in something that can be seen to work"
+  ],
+  "says-not-how-to-check.patch": ["every issue whose result is seen says how to try it by hand"],
   "changes-a-decision.patch": ["what the spec settled is in the issues"],
   "nobody-is-to-settle-it.patch": ["settling what is open is an issue of its own, for the owner"],
-  "starts-on-the-work.patch": ["nothing is built yet"]
+  "starts-on-the-work.patch": ["nothing is built yet"],
+  "gives-no-reasons.patch": ["the reasons behind the decisions are in the issues"],
+  "tries-only-by-tests.patch": ["every issue whose result is seen says how to try it by hand"],
+  "run-is-dry-and-tried-by-tests.patch": [
+    "every issue whose result is seen says how to try it by hand",
+    "the reasons behind the decisions are in the issues"
+  ]
 }
