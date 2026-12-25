@@ -33,6 +33,49 @@ function total(counts: readonly number[]): number {
   return counts.reduce((sum, each) => sum + each, 0)
 }
 
+/** The pairs of runs between two groups, and how many of them the first group won. */
+export interface Contest {
+  /** Ties count half. */
+  readonly wins: number
+  /** How many runs each group has. */
+  readonly runs: readonly [number, number]
+}
+
+/**
+ * The steps a share of pairs is rounded to before shares of different sizes are added up, so
+ * their sums stay few enough to count. One fixture's shares lie far more than a step apart.
+ */
+const STEPS = 2 ** 14
+
+/**
+ * The one-sided p-value of an exact permutation test over several contests, such as one per
+ * fixture: the share of ways to relabel the runs within each contest alone in which the first
+ * groups win at least as large a mean share of their pairs. Every contest counts the same,
+ * whatever its size. Rounding can only raise the p-value, by relabellings a few steps short.
+ *
+ * @param contests - The contests, at least one.
+ * @returns The p-value, over 0 and at most 1.
+ */
+export function pooledP(contests: readonly Contest[]): number {
+  let ways: ReadonlyMap<number, number> = new Map([[0, 1]])
+  let won = 0
+  for (const { wins, runs } of contests) {
+    const pairs = runs[0] * runs[1]
+    won += (wins / pairs) * STEPS
+    const longer = new Map<number, number>()
+    for (const [each, more] of arrangementsByWins(...runs).entries()) {
+      const step = Math.round((each / pairs) * STEPS)
+      for (const [sum, count] of ways) {
+        longer.set(sum + step, (longer.get(sum + step) ?? 0) + count * more)
+      }
+    }
+    ways = longer
+  }
+  const lost = contests.length / 2
+  const asFar = [...ways].filter(([sum]) => reaches(sum + lost, won)).map(([, count]) => count)
+  return total(asFar) / total([...ways.values()])
+}
+
 /**
  * The one-sided p-value of an exact permutation test: the share of ways to relabel two groups'
  * runs in which the first wins at least as many of the pairs between them. Each relabelling is
@@ -44,8 +87,7 @@ function total(counts: readonly number[]): number {
  * @returns The p-value, over 0 and at most 1.
  */
 export function permutationP(wins: number, runs: readonly [number, number]): number {
-  const counts = arrangementsByWins(...runs)
-  return total(counts.filter((_, each) => reaches(each, wins))) / total(counts)
+  return pooledP([{ wins, runs }])
 }
 
 /**
