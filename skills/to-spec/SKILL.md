@@ -3,9 +3,8 @@ name: to-spec
 description: 'Turn the current conversation into a spec and publish it to the issue tracker, without a new interview. Use when grilling has settled a plan and it needs writing down.'
 ---
 
-Write the spec for what the conversation settled, from the conversation and the code it touches, and publish it as one issue on the project's tracker, labelled `ready-for-agent`. The conversation or `docs/agents/` names the tracker and its labels; with neither, run **setup** first.
+Write the spec for what this conversation settled, with no new interview, and publish it as one issue on the project's tracker, labelled `ready-for-agent`. The conversation or `docs/agents/` names the tracker and its labels; with neither, run **setup** first.
 
-**to-tickets** cuts tickets from the spec and a builder works from it without the conversation, so it holds every decided fact and every item still in fog. Everything else about it is yours: what more goes in, its shape, its order and its depth. Two things it must make plain:
+Write it exactly as you would with no skill loaded: what goes in, its order and its length are your judgement. **to-tickets** cuts tickets from it, and a builder starts from it without the conversation and with nobody to ask.
 
-- **Fog** is what the conversation raised and left unsettled. Each item stays open in the spec, with what was said, what waits on it and what would settle it, so that a builder settles it that way before building on it.
-- **Your own choices** are what the spec settles that the conversation never reached. Mark each as yours, so the user can overturn it and never reads it as something they agreed to.
+This skill adds one thing, **fog**: a question the conversation itself raised and ended without settling. Keep each one open in the spec, with what waits on it and what would settle it. A conversation that settled everything leaves no fog, and the spec then has no list of it. A doubt or a finding of your own is never fog: settle it, among the choices you mark as yours and keep apart from what the user agreed.
