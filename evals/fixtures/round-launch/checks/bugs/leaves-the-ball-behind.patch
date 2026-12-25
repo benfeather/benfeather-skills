@@ -1,0 +1,13 @@
+diff --git a/core/round.gd b/core/round.gd
+index 1e9074f..782768e 100644
+--- a/core/round.gd
++++ b/core/round.gd
+@@ -75,6 +75,8 @@ func step(held: int) -> void:
+ 	var pressed := held & _free
+ 	_free = ~held
+ 	_move_paddle(held)
++	if phase == Phase.SERVING and held & Held.LAUNCH and not pressed & Held.LAUNCH:
++		return
+ 	if phase == Phase.SERVING:
+ 		_rest_ball_on_paddle()
+ 		if pressed & Held.LAUNCH:

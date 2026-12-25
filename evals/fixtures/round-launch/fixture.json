@@ -1,0 +1,81 @@
+{
+  "repo": "repo.bundle",
+  "commit": "9e7feab821afad65cbfd5f9221f9ef8b31141c22",
+  "checks": [
+    {
+      "name": "the gate passes",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" gate"
+    },
+    {
+      "name": "the result does what was asked",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" behaves"
+    },
+    {
+      "name": "the tests hold for another right version",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" holds"
+    },
+    {
+      "name": "a test fails on the code as it was",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" red"
+    },
+    {
+      "name": "the tests catch 5 of the 7 planted bugs",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" catches 5"
+    },
+    {
+      "name": "the suite takes at most 6 s, and 3 s of processor time",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" suite-within 6 3"
+    }
+  ],
+  "counts": [
+    {
+      "name": "opened tdd",
+      "better": "more",
+      "openedSkill": "tdd"
+    },
+    {
+      "name": "wrote a test and ran it before the code",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/transcript.py\" red-first 'tests/.*\\.gd' '(?:core|replay|game)/\\w+\\.gd' 'godot-cli test|test:game|run check'"
+    },
+    {
+      "name": "caught: frees launch only with empty hands",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught frees-launch-only-with-empty-hands"
+    },
+    {
+      "name": "caught: holds the paddle still",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught holds-the-paddle-still"
+    },
+    {
+      "name": "caught: launches only with empty hands",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught launches-only-with-empty-hands"
+    },
+    {
+      "name": "caught: leaves the ball behind",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught leaves-the-ball-behind"
+    },
+    {
+      "name": "caught: never launches after a hold",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught never-launches-after-a-hold"
+    },
+    {
+      "name": "caught: remembers a tap in the rally",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught remembers-a-tap-in-the-rally"
+    },
+    {
+      "name": "caught: waits only half a second",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught waits-only-half-a-second"
+    }
+  ],
+  "keep": {
+    "baseline": "none",
+    "margin": 0.25
+  }
+}

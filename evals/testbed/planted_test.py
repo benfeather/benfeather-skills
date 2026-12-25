@@ -3,7 +3,8 @@
 
 The sound version must pass the fixture's hidden tests and each planted bug must fail them, so a
 bug breaks something the prompt asks for. The tests of `outcomes/good.patch` must catch every bug,
-so each can be caught through the public seam.
+so each can be caught through the public seam, and the start commit's own tests none, so a caught
+bug is the run's doing.
 """
 
 import json
@@ -14,6 +15,7 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 
 # The link's fixture, not this file's folder
 FIXTURE = Path(sys.argv[0]).absolute().parents[1]
@@ -55,12 +57,20 @@ class PlantedTest(unittest.TestCase):
             self.assertTrue(right.result(), "the sound version")
             self.assertEqual([name for name, passed in wrong.items() if passed.result()], [])
 
-    def test_the_good_outcomes_tests_catch_every_bug(self) -> None:
-        with tempfile.TemporaryDirectory() as scratch:
-            env = outcome(Path(scratch).resolve() / "good", FIXTURE / "outcomes/good.patch")
-            found = json.loads(ask("versions.py", "holds", env).stdout)
-        self.assertEqual(found["failing"], [])
-        self.assertEqual([name for name, caught in found["bugs"].items() if not caught], [])
+    def test_the_good_outcomes_tests_catch_every_bug_and_the_repos_own_none(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch, ThreadPoolExecutor(AT_ONCE) as pool:
+
+            def found(name: str, *patches: Path) -> dict[str, Any]:
+                env = outcome(Path(scratch).resolve() / name, *patches)
+                return json.loads(ask("versions.py", "holds", env).stdout)
+
+            start = pool.submit(found, "start")
+            good = pool.submit(found, "good", FIXTURE / "outcomes/good.patch").result()
+            self.assertEqual(good["failing"], [])
+            self.assertEqual([name for name, caught in good["bugs"].items() if not caught], [])
+            self.assertEqual(
+                [name for name, caught in start.result()["bugs"].items() if caught], []
+            )
 
 
 if __name__ == "__main__":

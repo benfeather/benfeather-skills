@@ -1,0 +1,28 @@
+diff --git a/core/round.gd b/core/round.gd
+index ccd6c09..0f3ea56 100644
+--- a/core/round.gd
++++ b/core/round.gd
+@@ -50,6 +50,8 @@ var _serve_speed: int
+ var _speed: int
+ var _velocity := Vector2i.ZERO
+ var _random := RandomNumberGenerator.new()
++## Whether launch was held on the last step, so holding it on is no new press.
++var _was_launch_held := false
+ 
+ 
+ func _init(level: Level, seed_value: int) -> void:
+@@ -70,10 +72,13 @@ func step(held: int) -> void:
+ 	if is_over():
+ 		return
+ 	steps += 1
++	var is_launch_held := bool(held & Held.LAUNCH)
++	var is_launch_pressed := is_launch_held and not _was_launch_held
++	_was_launch_held = is_launch_held
+ 	_move_paddle(held)
+ 	if phase == Phase.SERVING:
+ 		_rest_ball_on_paddle()
+-		if held & Held.LAUNCH:
++		if is_launch_pressed:
+ 			_launch()
+ 		return
+ 	_move_ball_sideways()

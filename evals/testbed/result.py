@@ -17,7 +17,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from suites import SUITES, Suite, install, spent
+from suites import SUITES, Suite, spent
 
 # The gate's own steps for each half (scripts/gate.sh in the testbed).
 GATES = {
@@ -28,9 +28,18 @@ GATES = {
         "bun run test:levels",
         "bun run pack --check",
     ),
+    "game": (
+        "node_modules/.bin/oxfmt --check",
+        "bun run pack --check",
+        "node_modules/.bin/godot-cli verify --fresh",
+        "node_modules/.bin/godot-cli test",
+    ),
 }
 # Where a suite's hidden tests go in the worktree, a name no run would take.
-HIDDEN = {"levels": "tools/levels/tests/hidden-behaviour.test.ts"}
+HIDDEN = {
+    "levels": "tools/levels/tests/hidden-behaviour.test.ts",
+    "game": "tests/core/hidden_behaviour_test.gd",
+}
 TIMES = 3
 
 
@@ -52,7 +61,8 @@ def behaves(suite: Suite, name: str, fixture: Path, worktree: Path) -> bool:
     try:
         found = suite.run(worktree)
     finally:
-        hidden.unlink()
+        for left in hidden.parent.glob(f"{hidden.name}*"):
+            left.unlink()
     mine = {test: ok for test, ok in found.tests.items() if test.startswith(HIDDEN[name])}
     print("\n".join(test for test, ok in mine.items() if not ok))
     return bool(mine) and all(mine.values())
@@ -65,7 +75,7 @@ def main(arguments: list[str]) -> int:
     )
     name = json.loads((fixture / "checks/suite.json").read_text())["suite"]
     suite = SUITES[name]
-    install(worktree)
+    suite.prepare(worktree)
     match arguments:
         case ["gate"]:
             return 0 if passes(worktree, *GATES[name]) else 1

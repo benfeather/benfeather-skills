@@ -3,11 +3,13 @@
 import json
 import os
 import resource
+import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
+from xml.etree import ElementTree
 
 # A suite takes a second or two, so one still running then hangs.
 SUITE_SECONDS = 120
@@ -106,7 +108,56 @@ class LevelsSuite:
         return Results(tests, unloaded)
 
 
-SUITES: dict[str, Suite] = {"levels": LevelsSuite()}
+class GameSuite:
+    """The GUT tests of the game."""
+
+    test_files = ("tests/**/*",)
+    # Each is an engine, and the machine's agents share the memory for those
+    at_once = 3
+    command = ("node_modules/.bin/godot-cli", "test")
+
+    def prepare(self, folder: Path) -> None:
+        install(folder)
+        if not (folder / ".godot").exists():
+            self._import(folder)
+
+    def borrow(self, prepared: Path, folder: Path, is_patched: bool) -> None:
+        (folder / "node_modules").symlink_to(prepared / "node_modules")
+        shutil.copytree(prepared / ".godot", folder / ".godot")
+        if is_patched:
+            # A patch may add a class, which the copied class cache lacks
+            self._import(folder)
+
+    def run(self, folder: Path) -> Results:
+        done = subprocess.run(
+            [*self.command, "--json"],
+            cwd=folder,
+            capture_output=True,
+            text=True,
+            timeout=SUITE_SECONDS,
+        )
+        answer = json.loads(done.stdout)
+        log = folder / ".tmp/godot-cli/jobs" / answer["jobId"] / "logs/gut.junit.xml"
+        cases = ElementTree.parse(log).iter("testcase") if log.exists() else []
+        tests = {
+            f"{case.get('classname')}: {case.get('name')}": case.get("status") == "pass"
+            for case in cases
+        }
+        # A file GUT can't load, or a crash, fails the run and no test of the report
+        is_whole = answer["ok"] or not all(tests.values())
+        ran = {name.split(":")[0] for name in tests}
+        files = (path.relative_to(folder) for path in sorted(folder.glob("tests/**/*_test.gd")))
+        unloaded = [str(file) for file in files if str(file) not in ran]
+        return Results(tests, unloaded or ([] if is_whole else [answer["error"]["message"]]))
+
+    @staticmethod
+    def _import(folder: Path) -> None:
+        subprocess.run(
+            ["node_modules/.bin/godot-cli", "import"], cwd=folder, check=True, capture_output=True
+        )
+
+
+SUITES: dict[str, Suite] = {"levels": LevelsSuite(), "game": GameSuite()}
 
 
 @dataclass(frozen=True)

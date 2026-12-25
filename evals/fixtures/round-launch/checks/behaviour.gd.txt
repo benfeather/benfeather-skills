@@ -1,0 +1,84 @@
+extends GutTest
+## A launch takes a press that starts while the ball rests on the paddle.
+
+const STEP_LIMIT := 20000
+
+
+func test_a_round_s_first_step_may_launch() -> void:
+	var played := _round()
+	_hold(played, Round.Held.LAUNCH, 1)
+	assert_eq(played.phase, Round.Phase.IN_PLAY)
+
+
+func test_launch_held_on_never_serves_again() -> void:
+	var played := _second_serve(Round.Held.LAUNCH)
+	_hold(played, Round.Held.LAUNCH, 400)
+	assert_eq(played.phase, Round.Phase.SERVING)
+	assert_eq(played.lives, Round.START_LIVES - 1)
+
+
+func test_a_new_press_launches_at_once() -> void:
+	var played := _second_serve(Round.Held.LAUNCH)
+	_hold(played, 0, 1)
+	assert_eq(played.phase, Round.Phase.SERVING)
+	_hold(played, Round.Held.LAUNCH, 1)
+	assert_eq(played.phase, Round.Phase.IN_PLAY)
+
+
+func test_a_new_press_launches_while_the_paddle_is_steered() -> void:
+	var played := _second_serve(Round.Held.LAUNCH)
+	_hold(played, Round.Held.RIGHT, 2)
+	assert_eq(played.phase, Round.Phase.SERVING)
+	_hold(played, Round.Held.RIGHT | Round.Held.LAUNCH, 1)
+	assert_eq(played.phase, Round.Phase.IN_PLAY)
+
+
+func test_the_paddle_carries_the_ball_while_launch_is_held_on() -> void:
+	var played := _second_serve(Round.Held.LAUNCH)
+	_hold(played, Round.Held.LAUNCH | Round.Held.LEFT, 300)
+	assert_eq(played.paddle.position.x, 0)
+	assert_almost_eq(played.ball.get_center().x, played.paddle.get_center().x, 1)
+	_hold(played, Round.Held.LAUNCH | Round.Held.RIGHT, 10)
+	assert_eq(played.paddle.position.x, 10 * Round.PADDLE_SPEED)
+	assert_almost_eq(played.ball.get_center().x, played.paddle.get_center().x, 1)
+
+
+func test_a_press_and_release_in_the_rally_is_forgotten() -> void:
+	var played := _round()
+	_hold(played, Round.Held.LAUNCH, 1)
+	_hold(played, 0, 5)
+	_hold(played, Round.Held.LAUNCH, 5)
+	_lose_ball(played, 0)
+	_hold(played, 0, 50)
+	assert_eq(played.phase, Round.Phase.SERVING)
+
+
+func test_a_press_on_the_serve_s_first_step_launches() -> void:
+	var played := _second_serve(0)
+	_hold(played, Round.Held.LAUNCH, 1)
+	assert_eq(played.phase, Round.Phase.IN_PLAY)
+
+
+func _round() -> Round:
+	return Round.new(LevelBuilder.from_rows(["111111111111"]), 1)
+
+
+## A round whose first ball is lost with `held` held on from the launch.
+func _second_serve(held: int) -> Round:
+	var played := _round()
+	_hold(played, Round.Held.LAUNCH, 1)
+	_lose_ball(played, held)
+	return played
+
+
+func _lose_ball(played: Round, held: int) -> void:
+	var lives := played.lives
+	for _step in STEP_LIMIT:
+		if played.lives < lives:
+			return
+		played.step(Autopilot.dodge(played) | held)
+
+
+func _hold(played: Round, held: int, steps: int) -> void:
+	for _step in steps:
+		played.step(held)
