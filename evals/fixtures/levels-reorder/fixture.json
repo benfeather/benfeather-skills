@@ -1,6 +1,6 @@
 {
   "repo": "repo.bundle",
-  "commit": "25eb0f7ea011402e50368d3b76d560f265724b70",
+  "commit": "9da6c7fc8d918e58a89d221b78b15fdc645ad786",
   "checks": [
     {
       "name": "format, lint, types and the tests pass",

@@ -29,12 +29,20 @@ class Results:
 class Suite(Protocol):
     """One suite of the testbed."""
 
-    test_files: tuple[str, ...]
-    """Globs from the repo's root for its test files and what they share."""
-    at_once: int
-    """How many of its runs a check starts side by side."""
-    command: tuple[str, ...]
-    """How the repo runs it."""
+    @property
+    def test_files(self) -> tuple[str, ...]:
+        """Globs from the repo's root for its test files and what they share."""
+        ...
+
+    @property
+    def at_once(self) -> int:
+        """How many of its runs a check starts side by side."""
+        ...
+
+    @property
+    def command(self) -> tuple[str, ...]:
+        """How the repo runs it."""
+        ...
 
     def prepare(self, folder: Path) -> None:
         """Sets up a fresh checkout to run it."""

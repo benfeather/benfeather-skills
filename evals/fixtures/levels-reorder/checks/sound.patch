@@ -1,9 +1,10 @@
 diff --git a/tools/levels/src/cli.ts b/tools/levels/src/cli.ts
-index 70d3796..a6f632d 100644
+index 70d3796..31fe430 100644
 --- a/tools/levels/src/cli.ts
 +++ b/tools/levels/src/cli.ts
 @@ -1,15 +1,16 @@
- import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
++import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
  import { parseArgs } from 'node:util'
  
 -import { readPack, writePack } from './pack.ts'
@@ -24,20 +25,23 @@ index 70d3796..a6f632d 100644
  
  /** What a command printed, and its exit status: 0 done, 1 refused, 2 a wrong command line. */
  export interface CliResult {
-@@ -35,6 +36,12 @@ export function runCli(args: readonly string[]): CliResult {
-     if (command === 'show' && paths[0] !== undefined) {
-       return show(paths[0])
-     }
-+    if (command === 'move') {
-+      const [folder, id, position, ...more] = paths
-+      if (folder !== undefined && id !== undefined && position !== undefined && more.length === 0) {
-+        return move(folder, id, position)
-+      }
+@@ -19,7 +20,15 @@ export interface CliResult {
+ 
+ /** Runs one `levels` command line. */
+ export function runCli(args: readonly string[]): CliResult {
++  const [first, ...rest] = args
+   try {
++    if (first === 'move') {
++      const [folder, id, position] = rest
++      const isWhole = rest.length === 3 && !rest.some((each) => each.startsWith('--'))
++      return isWhole && folder !== undefined && id !== undefined && position !== undefined
++        ? move(folder, id, position)
++        : { status: 2, output: USAGE }
 +    }
-     return { status: 2, output: USAGE }
-   } catch (error) {
-     if (!(error instanceof Error)) {
-@@ -47,17 +54,17 @@ export function runCli(args: readonly string[]): CliResult {
+     const { positionals, values } = parseArgs({
+       args: [...args],
+       allowPositionals: true,
+@@ -47,17 +56,17 @@ export function runCli(args: readonly string[]): CliResult {
  }
  
  function check(paths: readonly string[]): CliResult {
@@ -58,7 +62,7 @@ index 70d3796..a6f632d 100644
    if (!isCheck) {
      writeFileSync(out, text)
      return { status: 0, output: `packed ${source.levels.length} levels into ${out}` }
-@@ -68,12 +75,32 @@ function pack(paths: readonly string[], out: string, isCheck: boolean): CliResul
+@@ -68,12 +77,35 @@ function pack(paths: readonly string[], out: string, isCheck: boolean): CliResul
  }
  
  function show(file: string): CliResult {
@@ -70,6 +74,9 @@ index 70d3796..a6f632d 100644
  }
  
 +function move(folder: string, id: string, position: string): CliResult {
++  if (!statSync(folder).isDirectory()) {
++    return { status: 1, output: `"${folder}" is a file, not a folder of levels` }
++  }
 +  const source = loadLevels([folder])
 +  const refused = refusal(source)
 +  if (refused !== undefined) {

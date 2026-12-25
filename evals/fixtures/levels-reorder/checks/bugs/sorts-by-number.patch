@@ -1,9 +1,9 @@
 diff --git a/tools/levels/src/cli.ts b/tools/levels/src/cli.ts
-index a6f632d..51b96d1 100644
+index 31fe430..36b00bc 100644
 --- a/tools/levels/src/cli.ts
 +++ b/tools/levels/src/cli.ts
 @@ -1,9 +1,10 @@
- import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 +import path from 'node:path'
  import { parseArgs } from 'node:util'
  
@@ -14,7 +14,7 @@ index a6f632d..51b96d1 100644
  import type { Source } from './folder.ts'
  
  const USAGE = `levels check PATH...                    validate level files, or folders of them
-@@ -87,7 +88,10 @@ function move(folder: string, id: string, position: string): CliResult {
+@@ -92,7 +93,10 @@ function move(folder: string, id: string, position: string): CliResult {
    if (refused !== undefined) {
      return refused
    }

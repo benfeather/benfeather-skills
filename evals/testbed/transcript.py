@@ -16,11 +16,11 @@ from pathlib import Path
 from typing import Any
 
 FILE_TOOLS = {"Edit", "Write", "MultiEdit"}
-# How a shell command changes a file it names: a redirection, an edit in place, or a short program.
-SHELL_WRITE = (
-    r"(?:>>?|\btee\b(?: -a)?|\bsed\b[^\n]* -i[^\n]*|\bperl\b[^\n]* -\w*i[^\n]*)\s*\S*{path}"
-)
-SCRIPT_WRITE = r"\b(?:python3?|node|bun)\b(?:(?!\n\n\n).)*{path}(?:(?!\n\n\n).)*\bwrite"
+# How a shell command writes files whose names it holds: a redirection straight to one, or an edit
+# in place or a short program anywhere in it. A command that writes one file and only reads the
+# other counts as writing both, which errs towards "the source changed first".
+WRITES = r"""\bsed\b[^\n]*\s-\w*i|\bperl\b[^\n]*\s-\w*i|\.write\(|write_text\(|[wW]riteFile"""
+REDIRECTS = r"(?:>>?|\btee\b(?:\s+-a)?)\s*[\"']?\S*?"
 
 
 def tool_calls(transcript: Path) -> Iterator[tuple[str, dict[str, Any]]]:
@@ -40,14 +40,9 @@ def writes(tool: str, given: dict[str, Any], path: str) -> bool:
         return re.search(path, given["file_path"]) is not None
     if tool != "Bash":
         return False
-    return any(
-        re.search(
-            form.format(path=path),
-            given.get("command", ""),
-            re.DOTALL if form is SCRIPT_WRITE else 0,
-        )
-        for form in (SHELL_WRITE, SCRIPT_WRITE)
-    )
+    command = given.get("command", "")
+    is_named = re.search(path, command) is not None
+    return is_named and re.search(f"{WRITES}|{REDIRECTS}(?:{path})", command) is not None
 
 
 def is_red_first(transcript: Path, tests: str, source: str, command: str) -> bool:

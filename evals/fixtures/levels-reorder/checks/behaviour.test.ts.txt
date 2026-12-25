@@ -112,12 +112,19 @@ describe('levels move', () => {
     ['', '1'],
     ['a', '0'],
     ['a', '5'],
+    ['a', '-1'],
     ['a', '2.5'],
     ['a', '2nd'],
   ])('refuses to move %j to %j, and renames nothing', (id, position) => {
     const { status, files } = moved(FOUR, id, position)
     expect(status).toBe(1)
     expect(files).toEqual(FOUR)
+  })
+
+  it('refuses a level file in place of a folder', () => {
+    const file = levelFile('02-a.json')
+    expect(runCli(['move', file, 'a', '1']).status).toBe(1)
+    expect(readdirSync(folder)).toEqual(['02-a.json'])
   })
 
   it('refuses part of an id', () => {

@@ -1,5 +1,5 @@
 diff --git a/tools/levels/src/cli.ts b/tools/levels/src/cli.ts
-index 70d3796..cd3a74a 100644
+index 70d3796..ba4d85f 100644
 --- a/tools/levels/src/cli.ts
 +++ b/tools/levels/src/cli.ts
 @@ -1,6 +1,7 @@
@@ -20,22 +20,27 @@ index 70d3796..cd3a74a 100644
  
  /** What a command printed, and its exit status: 0 done, 1 refused, 2 a wrong command line. */
  export interface CliResult {
-@@ -35,6 +37,10 @@ export function runCli(args: readonly string[]): CliResult {
-     if (command === 'show' && paths[0] !== undefined) {
-       return show(paths[0])
-     }
-+    if (command === 'move' && paths.length === 3) {
-+      const [folder = '', id = '', position = ''] = paths
-+      return move(folder, id, position)
+@@ -20,6 +22,9 @@ export interface CliResult {
+ /** Runs one `levels` command line. */
+ export function runCli(args: readonly string[]): CliResult {
+   try {
++    if (args[0] === 'move') {
++      return move(args.slice(1))
 +    }
-     return { status: 2, output: USAGE }
-   } catch (error) {
-     if (!(error instanceof Error)) {
-@@ -74,6 +80,20 @@ function show(file: string): CliResult {
+     const { positionals, values } = parseArgs({
+       args: [...args],
+       allowPositionals: true,
+@@ -74,6 +79,26 @@ function show(file: string): CliResult {
      : { status: 0, output: levels.map((level) => summary(level)).join('\n') }
  }
  
-+function move(folder: string, id: string, position: string): CliResult {
++function move(args: readonly string[]): CliResult {
++  const [folder, id, position, ...rest] = args
++  // Its arguments aren't parsed for flags, so a position of -1 is a wrong position
++  const isUsage = rest.length > 0 || args.some((arg) => arg.startsWith('--'))
++  if (isUsage || folder === undefined || id === undefined || position === undefined) {
++    return { status: 2, output: USAGE }
++  }
 +  const refused = refusal(readLevels([folder]))
 +  if (refused !== undefined) {
 +    return refused
@@ -54,11 +59,11 @@ index 70d3796..cd3a74a 100644
    return `${id}: "${title}", ${breakable} breakable and ${bricks.length - breakable} solid bricks`
 diff --git a/tools/levels/src/move.ts b/tools/levels/src/move.ts
 new file mode 100644
-index 0000000..0515b68
+index 0000000..ff10b1e
 --- /dev/null
 +++ b/tools/levels/src/move.ts
-@@ -0,0 +1,47 @@
-+import { renameSync } from 'node:fs'
+@@ -0,0 +1,52 @@
++import { renameSync, statSync } from 'node:fs'
 +import path from 'node:path'
 +
 +import { levelFiles, levelId } from './source.ts'
@@ -79,6 +84,9 @@ index 0000000..0515b68
 +
 +/** Plans a move without making it. `position` is the text of a place counted from 1. */
 +export function planMove(folder: string, id: string, position: string): Move {
++  if (!statSync(folder).isDirectory()) {
++    return { refusal: `${folder}: is not a folder` }
++  }
 +  const files = levelFiles(folder).map((file) => path.basename(file))
 +  const moved = files.find((file) => levelId(file) === id)
 +  if (moved === undefined) {
@@ -88,7 +96,9 @@ index 0000000..0515b68
 +  if (place < 1 || place > files.length) {
 +    return { refusal: `the position must be from 1 to ${files.length}, not "${position}"` }
 +  }
-+  const order = files.filter((file) => file !== moved).toSpliced(place - 1, 0, moved)
++  const others = files.filter((file) => file !== moved)
++  const at = place - 1 > files.indexOf(moved) ? place - 2 : place - 1
++  const order = others.toSpliced(at, 0, moved)
 +  const digits = Math.max(MIN_DIGITS, String(order.length).length)
 +  const renames = order
 +    .map((from, index) => ({
@@ -128,23 +138,16 @@ index 5df257f..de9e38e 100644
    return path.basename(file, '.json').replace(/^\d+-/u, '')
  }
 diff --git a/tools/levels/tests/cli.test.ts b/tools/levels/tests/cli.test.ts
-index bec3c37..d1592c8 100644
+index bec3c37..8c31c0a 100644
 --- a/tools/levels/tests/cli.test.ts
 +++ b/tools/levels/tests/cli.test.ts
-@@ -1,10 +1,11 @@
+@@ -1,4 +1,4 @@
 -import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 +import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
  import { tmpdir } from 'node:os'
  import path from 'node:path'
  
- import { afterEach, beforeEach, describe, expect, it } from 'vitest'
- 
- import { runCli } from '../src/cli.ts'
-+import { applyRenames, planMove } from '../src/move.ts'
- 
- const CONTRACT = path.join(import.meta.dirname, '../../../tests/contract')
- 
-@@ -159,6 +160,112 @@ describe('levels show', () => {
+@@ -159,6 +159,77 @@ describe('levels show', () => {
    })
  })
  
@@ -154,30 +157,11 @@ index bec3c37..d1592c8 100644
 +    for (const name of names) {
 +      levelFile(name, { title: name })
 +    }
-+    const isSound = runCli(['check', folder]).status === 0
-+    const { renames, refusal } = planMove(folder, id, position)
-+    applyRenames(folder, isSound ? (renames ?? []) : [])
-+    const lines = (renames ?? []).map(({ from, to }) => `${from} -> ${to}`)
-+    const status = refusal === undefined && isSound ? 0 : 1
-+    return {
-+      status,
-+      lines: lines.length === 0 ? ['nothing to move'] : lines,
-+      files: readdirSync(folder).toSorted(),
-+    }
++    const { status, output } = runCli(['move', folder, id, position])
++    return { status, lines: output.split('\n'), files: readdirSync(folder).toSorted() }
 +  }
 +
 +  const FOUR = ['01-a.json', '02-b.json', '03-c.json', '04-d.json']
-+
-+  it('moves a level later, and closes the place it left', () => {
-+    const { status, lines, files } = moved(FOUR, 'a', '3')
-+    expect(status).toBe(0)
-+    expect(lines).toEqual([
-+      '02-b.json -> 01-b.json',
-+      '03-c.json -> 02-c.json',
-+      '01-a.json -> 03-a.json',
-+    ])
-+    expect(files).toEqual(['01-b.json', '02-c.json', '03-a.json', '04-d.json'])
-+  })
 +
 +  it('moves a level earlier', () => {
 +    expect(moved(FOUR, 'd', '2').files).toEqual([
@@ -188,32 +172,9 @@ index bec3c37..d1592c8 100644
 +    ])
 +  })
 +
-+  it('reaches the last place', () => {
-+    expect(moved(FOUR, 'a', '4').files).toEqual([
-+      '01-b.json',
-+      '02-c.json',
-+      '03-d.json',
-+      '04-a.json',
-+    ])
-+  })
-+
-+  it('closes gaps, even around a level already in its place', () => {
-+    expect(moved(['05-a.json', '07-b.json', 'c.json'], 'a', '1').files).toEqual([
-+      '01-a.json',
-+      '02-b.json',
-+      '03-c.json',
-+    ])
-+  })
-+
 +  it('starts from the order the files play in, whatever their numbers', () => {
 +    const names = ['1-a.json', '10-c.json', '2-b.json']
 +    expect(moved(names, 'b', '1').files).toEqual(['01-b.json', '02-a.json', '03-c.json'])
-+  })
-+
-+  it('gives every file the digits the largest number needs', () => {
-+    const names = Array.from({ length: 100 }, (_, index) => `${100 + index}-l${index}.json`)
-+    const { files } = moved(names, 'l0', '100')
-+    expect([files[0], files[99]]).toEqual(['001-l1.json', '100-l0.json'])
 +  })
 +
 +  it('leaves the contents and the other files alone', () => {
@@ -234,12 +195,19 @@ index bec3c37..d1592c8 100644
 +    ['', '1'],
 +    ['a', '0'],
 +    ['a', '5'],
++    ['a', '-1'],
 +    ['a', '2.5'],
 +    ['a', '2nd'],
 +  ])('refuses to move %j to %j, and renames nothing', (id, position) => {
 +    const { status, files } = moved(FOUR, id, position)
 +    expect(status).toBe(1)
 +    expect(files).toEqual(FOUR)
++  })
++
++  it('refuses a level file in place of a folder', () => {
++    const file = levelFile('02-a.json')
++    expect(runCli(['move', file, 'a', '1']).status).toBe(1)
++    expect(readdirSync(folder)).toEqual(['02-a.json'])
 +  })
 +
 +  it('refuses part of an id', () => {
@@ -257,3 +225,12 @@ index bec3c37..d1592c8 100644
  describe('levels', () => {
    it.each([
      [[]],
+@@ -166,6 +237,8 @@ describe('levels', () => {
+     [['pack', 'levels']],
+     [['show']],
+     [['sort', 'levels']],
++    [['move', 'levels', 'first-light']],
++    [['move', 'levels', 'first-light', '1', '--check']],
+     [['check', 'levels', '--fast']],
+   ])('answers the wrong command line %j with its usage', (args) => {
+     const { status, output } = runCli(args)
