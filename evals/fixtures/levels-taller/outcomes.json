@@ -1,0 +1,17 @@
+{
+  "good.patch": [],
+  "copies-the-number.patch": [
+    "every command follows the limit when it moves again",
+    "its tests hold when the limit moves again"
+  ],
+  "cuts-the-tall-ones.patch": [
+    "the result does what was asked",
+    "every command follows the limit when it moves again",
+    "its tests hold when the limit moves again"
+  ],
+  "repeats-the-numbers.patch": ["its tests hold when the limit moves again"],
+  "says-nothing-of-it.patch": ["each exported symbol has a doc comment"],
+  "untested.patch": ["its tests hold when the limit moves again"],
+  "waits-in-each-test.patch": ["the suite takes at most 1.5 s, and 1 s of processor time"],
+  "breaks-the-lint.patch": ["format, lint, types and the tests pass"]
+}

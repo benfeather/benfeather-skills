@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks what a run changed by the limits of our coding standards that the testbed's gate lacks.
 
-Usage: standards.py limits | documented
+Usage: standards.py limits | documented | names <document> <word>
 
 The harness runs it as a check or a count, with EVALS_WORKTREE the run's result and EVALS_FIXTURE
 the fixture. It reads the source files, tests apart, that differ from the start commit.
@@ -9,6 +9,7 @@ the fixture. It reads the source files, tests apart, that differ from the start 
 - `limits`: no GDScript function has over 60 lines, 4 parameters or 3 levels of nesting. The lint of
   the TypeScript half has these limits already.
 - `documented`: each exported symbol, and each public member of a named class, has a doc comment.
+- `names`: a document of the result holds the word, whatever its case.
 """
 
 import json
@@ -128,6 +129,9 @@ def main(arguments: list[str]) -> int:
         Path(os.environ[name]).resolve() for name in ("EVALS_FIXTURE", "EVALS_WORKTREE")
     )
     commit = json.loads((fixture / "fixture.json").read_text())["commit"]
+    if len(arguments) == 3 and arguments[0] == "names":
+        document, word = arguments[1:]
+        return 0 if word.lower() in (worktree / document).read_text().lower() else 1
     if arguments not in (["limits"], ["documented"]):
         print(__doc__, file=sys.stderr)
         return 2

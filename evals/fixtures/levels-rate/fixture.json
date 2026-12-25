@@ -29,24 +29,29 @@
   ],
   "counts": [
     {
-      "name": "follows the ball's speeds",
+      "name": "its tests hold when the ball's speeds move",
       "better": "more",
-      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" follows speeds"
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" holds speeds"
     },
     {
-      "name": "follows the paddle's widths",
+      "name": "its tests hold when the paddle's widths move",
       "better": "more",
-      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" follows paddles"
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" holds paddles"
     },
     {
-      "name": "follows the most rows",
+      "name": "its tests hold when the most rows move",
       "better": "more",
-      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" follows rows"
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" holds rows"
     },
     {
-      "name": "follows the strengths",
+      "name": "its tests hold when the strengths move",
       "better": "more",
-      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" follows strengths"
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" holds strengths"
+    },
+    {
+      "name": "the glossary says what a rating is",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/standards.py\" names GLOSSARY.md rating"
     }
   ],
   "keep": {
