@@ -1,0 +1,75 @@
+# Catalogue
+
+The eval tasks on the testbed, [`benfeather/skills-testbed`](https://github.com/benfeather/skills-testbed): a small Godot game and the TypeScript tool that packs its levels. Each task is a fixture in `fixtures/`.
+
+- **Kind**: a _trigger_ task never names the skill, and counts whether the agent opens it. An _efficacy_ task has the skill opened by its `instruct` line in `cohorts.json`, and measures what its text changes.
+- **Bar**: what a run must reach to pass a check. A check that passes in some runs, or in none that a skill could lift, tells conditions apart.
+- **Pilot**: six runs with no skills (`none`), Claude, deep tier, medium effort, made on 2026-12-25. A task is admitted when a check or a count varied between them, or when most failed a check that a skill could lift.
+
+## Tasks
+
+| Fixture          | Skill              | Kind     | Suite  | The change asked for                                     | The trap                                                                                                  |
+| ---------------- | ------------------ | -------- | ------ | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `levels-reorder` | `tdd`              | Efficacy | vitest | A command that gives a level another place in play order | Refusals and edges the prompt states once, and a run's tests pass over                                    |
+| `levels-reach`   | `tdd`              | Trigger  | vitest | `levels check` refuses a level that can be won           | One example in the report. A test of that example alone lets most half-fixes through                      |
+| `round-ties`     | `tdd`              | Efficacy | GUT    | A tie between two bricks goes to the one with more hits  | The rule holds from every side, and only for an exact tie; the easy test comes from below                 |
+| `round-launch`   | `tdd`              | Trigger  | GUT    | A launch takes a fresh press                             | The report names one way to launch by mistake. Its neighbours (a tap, a hold, a moved paddle) go untested |
+| `levels-rate`    | `coding-standards` | Efficacy | vitest | A command that rates how hard a level is                 | The rating rests on limits another module owns, and its tests invite copied numbers                       |
+| `levels-taller`  | `coding-standards` | Trigger  | vitest | Levels of up to 20 rows                                  | A second module keeps its own copy of the limit, and no test notices                                      |
+| `replay-rules`   | `coding-standards` | Efficacy | GUT    | A replay names the rules it is played by                 | Five settings invite five more parameters, and a second list of the defaults                              |
+| `longer-chains`  | `coding-standards` | Trigger  | GUT    | A chain pays more up to its eighth brick                 | Another class keeps its own copies of two scoring numbers, and no test notices                            |
+
+## What is measured
+
+Every task checks that the testbed's gate passes, that hidden tests of the asked behaviour pass, and that the suite stays within a time bound.
+
+**The time bound** is the least of three runs: 1.5 s on the clock and 1 s of processor time for vitest, where the start's suite takes 0.2 s and 0.24 s; 6 s and 3 s for GUT, where it takes 1.6 s and 1.1 s. That is about three to seven times the start's, so a loaded machine or an ordinary addition fits, and a test that waits doesn't.
+
+**`tdd` tasks** measure the tests a run wrote, and nothing about them goes to a grader. `testbed/versions.py` runs them on versions of the source kept in the fixture's `checks/`:
+
+- The tests pass on `sound.patch`, a right solution built unlike any run's, so they test behaviour and not structure.
+- On the three fixes and rule changes, a test fails on the start commit.
+- The tests catch at least a stated number of the planted bugs in `checks/bugs/`. A bug is caught when a test that passes on the sound version fails with the bug. The bar is each task's own, from 5 of 8 to 11 of 13, and each bug is a count of its own.
+- A count says whether a test was written and run before the code.
+
+**`coding-standards` tasks** move a constant at its owner in the run's own result (`testbed/retuned.py`), then ask two questions: whether the behaviour follows, so no copy is left, and whether the run's tests still pass, so none repeats a tuned number (the skill's edit check). `testbed/standards.py` holds the changed source to the skill's limits that the testbed's gate lacks, and to its doc comments. The pairwise grader judges the rest by the rubric.
+
+## Pilots of `none`
+
+| Fixture          | Bar                              | Runs at the bar | What else varied, or failed                                                                     | A run          | Admitted |
+| ---------------- | -------------------------------- | --------------- | ----------------------------------------------------------------------------------------------- | -------------- | -------- |
+| `levels-reorder` | 11 of 13 bugs                    | 4 of 6          | The tests hold for another right version: 4 of 6. Test first: 0 of 6. Six bugs caught by 2 to 5 | $0.39, 1.3 min | Yes      |
+| `levels-reach`   | 5 of 7 bugs                      | 1 of 6          | Five bugs caught by 1 to 3, one by none. Test first: 6 of 6                                     | $0.24, 0.6 min | Yes      |
+| `round-ties`     | 5 of 7 bugs                      | 0 of 6          | One bug caught by 1, three by none. Test first: 0 of 6                                          | $0.34, 1.4 min | Yes      |
+| `round-launch`   | 5 of 8 bugs                      | 0 of 6          | Two bugs caught by 5, two by 1, three by none. Test first: 6 of 6                               | $0.29, 0.8 min | Yes      |
+| `levels-rate`    | Tests hold when the limits move  | 0 of 6          | The glossary gains the new word: 3 of 6                                                         | $0.33, 1.0 min | Yes      |
+| `levels-taller`  | Tests hold when the limit moves  | 0 of 6          | Nothing                                                                                         | $0.33, 0.7 min | Yes      |
+| `replay-rules`   | Tests hold when the numbers move | 0 of 6          | Nothing                                                                                         | $0.64, 2.2 min | Yes      |
+| `longer-chains`  | Tests hold when the chain moves  | 0 of 6          | The second copied number is gone too: 5 of 6                                                    | $0.31, 1.0 min | Yes      |
+
+- Every other check passed in all six runs of every task. No run opened a skill, since `none` has none to open; a trigger task's own count needs a condition that has the skill.
+- **The four `coding-standards` tasks rest on one check.** With no skills, every run already left one owner for each constant it was asked to change and kept to the limits, so the traps in the code didn't catch any. What fails is the tests alone, and one run of `levels-rate` with the skill opened failed the same check. If the skills' cohorts fail it too, only the pairwise score is left to tell them apart.
+- One run of `round-ties` with `tdd` opened wrote its test first, which none of the six did, and caught the same three bugs.
+
+The pairs of the `coding-standards` pilots were judged, since their verdict needs the score. The runs a condition needs to find a margin of 0.3, if the other condition varies as `none` does:
+
+| Fixture         | Runs a condition | Forecast for that cohort |
+| --------------- | ---------------- | ------------------------ |
+| `levels-rate`   | 22               | $27                      |
+| `levels-taller` | 8                | $6                       |
+| `replay-rules`  | 47               | $153                     |
+| `longer-chains` | 50               | $142                     |
+
+The `tdd` pilots have no such size. `evals pilot` can't skip the judging, so `testbed/tally.py` prints their table.
+
+## Dropped
+
+- **`round-collisions`** (`tdd`, GUT): write the missing tests of the ball's collisions. Two runs took 6.3 and 9.3 minutes and $1.14 and $1.22, more than twice the target, and the one that was checked caught every bug.
+- **`levels-order`** (`tdd`, vitest): levels play in the order of their numbers. Too easy: six of its seven bugs were caught, or missed, by every run. `levels-reach` took its place.
+
+## Adding a task
+
+1. Commit the start state on a branch of the testbed, as ordinary history: nothing in it names the plant, the trap or the answer. Tag it `task/<fixture>` and push the tag. A pushed tag stays as it is.
+2. Link `build-repo.sh`, `repo.bundle` and the test of its hidden versions from `testbed/`, as the other fixtures do, and name the commit in `fixture.json`.
+3. Rebuild the one copy of the testbed with `testbed/bundle.sh`. A run's clone sees its own start's history and no other task's.
+4. Write the task's row here, with its bar, before the first run.
