@@ -45,3 +45,25 @@ export function crossPairs<T extends StoredRun>(
     }),
   )
 }
+
+/**
+ * Pairs every two runs once, whatever their conditions, for judging one condition's runs against
+ * each other. Of two runs in id order, the first is change A when an even number of runs lies
+ * between them, so each run is change A as often as change B, to within one, and a later run moves
+ * nothing.
+ *
+ * @param runs - The runs.
+ * @returns The ordered pairs: change A, then change B.
+ */
+export function roundRobin<T extends Pick<StoredRun, 'id'>>(
+  runs: readonly T[],
+): (readonly [T, T])[] {
+  const inOrder = runs.toSorted((a, b) => a.id.localeCompare(b.id))
+  return inOrder.flatMap((run, place) =>
+    inOrder
+      .slice(place + 1)
+      .map((other, between) =>
+        between % 2 === 0 ? ([run, other] as const) : ([other, run] as const),
+      ),
+  )
+}

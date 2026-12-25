@@ -32,6 +32,31 @@ export interface PairShowing {
   readonly orders: Orders
 }
 
+/** Chooses which runs are judged against which, and which of each two is change A. */
+export type Pairing = <T extends StoredRun>(runs: readonly T[]) => readonly (readonly [T, T])[]
+
+/**
+ * Lists pairs of runs with the grader's whole input for each.
+ *
+ * @param runs - The runs.
+ * @param showing - The fixture and the labels to leave out.
+ * @param pairing - Chooses the pairs.
+ * @returns The pairs.
+ */
+export async function pairInputs(
+  runs: readonly StoredRun[],
+  showing: Omit<PairShowing, 'orders'>,
+  pairing: Pairing,
+): Promise<Pair[]> {
+  const { fixture, labels } = showing
+  const shown = await Promise.all(runs.map((run) => shownRun(run, fixture)))
+  return pairing(shown).map(([a, b]) => ({
+    a: a.id,
+    b: b.id,
+    input: graderInput(fixture, [a, b], labels),
+  }))
+}
+
 /**
  * Lists every cross-condition pair of a cohort's runs, in the orders asked for, with the
  * grader's whole input for it.
@@ -40,15 +65,6 @@ export interface PairShowing {
  * @param showing - The fixture, the labels to leave out and the orders.
  * @returns The pairs.
  */
-export async function crossPairInputs(
-  runs: readonly StoredRun[],
-  showing: PairShowing,
-): Promise<Pair[]> {
-  const { fixture, labels, orders } = showing
-  const shown = await Promise.all(runs.map((run) => shownRun(run, fixture)))
-  return crossPairs(shown, orders).map(([a, b]) => ({
-    a: a.id,
-    b: b.id,
-    input: graderInput(fixture, [a, b], labels),
-  }))
+export function crossPairInputs(runs: readonly StoredRun[], showing: PairShowing): Promise<Pair[]> {
+  return pairInputs(runs, showing, (shown) => crossPairs(shown, showing.orders))
 }

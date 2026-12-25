@@ -15,6 +15,8 @@ export interface FakeRun {
   readonly skills?: readonly string[]
   readonly words?: number
   readonly turns?: number
+  /** What its agent cost in dollars; not reported by default. */
+  readonly costUsd?: number
   /** Its user-level instructions; none by default. */
   readonly instructions?: string
   /** Its activation log; by default it opened each of its skills. */
@@ -32,17 +34,19 @@ export interface FakeRun {
  * @param runsDir - Where run folders go, one subfolder per fixture.
  * @param fixture - The fixture they ran.
  * @param runs - What each run did.
+ * @param firstSecond - When the first starts, for runs that join others in the folder.
  */
 export async function writeFakeRuns(
   runsDir: string,
   fixture: Fixture,
   runs: readonly FakeRun[],
+  firstSecond = 0,
 ): Promise<void> {
   await mkdir(join(runsDir, fixture.name), { recursive: true })
   await Promise.all(
     runs.map(async (run, index) => {
       const { condition, diff, harness = 'fake', skills = [], words = 0, turns = 3 } = run
-      const startedAt = new Date(Date.UTC(2026, 11, 7, 0, 0, index)).toISOString()
+      const startedAt = new Date(Date.UTC(2026, 11, 7, 0, 0, firstSecond + index)).toISOString()
       const record: RunRecord = {
         ...EMPTY_TRANSCRIPT,
         fixture: fixture.name,
@@ -65,6 +69,7 @@ export async function writeFakeRuns(
         exitCode: 0,
         completed: true,
         turns,
+        costUsd: run.costUsd ?? null,
         tokens: { input: 10, output: 5, cacheRead: 100, cacheWrite: 0 },
         registration: registrationOf(fixture),
         ...(run.maxTurns === undefined

@@ -53,6 +53,8 @@ const ENTRY_SCHEMA = z.object({
   // Every judgement recorded before this field existed was made at medium.
   effort: z.string().default('medium'),
   verdict: VERDICT_SCHEMA,
+  // Entries from before usage was kept lack it.
+  usage: z.object({ costUsd: z.number().nullable() }).optional(),
 })
 
 /** A judgement's key as the log records it: its input as a digest. */
@@ -107,4 +109,27 @@ export async function openJudgementLog(file: string, registration: string): Prom
       await appendFile(file, `${JSON.stringify(entry)}\n`)
     },
   }
+}
+
+/**
+ * Lists what one grader's judgements of some pairs cost, every asking counted: a failed one was
+ * paid for too.
+ *
+ * @param file - The log's file.
+ * @param grader - The grader's harness and model.
+ * @param pairs - The pairs, each run as the change it was shown as.
+ * @returns Each asking's cost in dollars, or null when its CLI reported none.
+ */
+export async function judgementCosts(
+  file: string,
+  grader: string,
+  pairs: readonly Pick<JudgementKey, 'a' | 'b'>[],
+): Promise<(number | null)[]> {
+  const wanted = new Set(pairs.map(({ a, b }) => JSON.stringify([a, b])))
+  return parseJsonLines(await readFile(file, 'utf8')).flatMap((line) => {
+    const { success, data } = ENTRY_SCHEMA.safeParse(line)
+    if (!success || data.grader !== grader || !wanted.has(JSON.stringify([data.a, data.b])))
+      return []
+    return [data.usage?.costUsd ?? null]
+  })
 }

@@ -22,7 +22,7 @@ export interface GradedFixture {
  * @param runs - Every run of the fixture.
  * @returns The cohorts.
  */
-function cohortsOf(runs: readonly StoredRun[]): CohortRuns[] {
+export function cohortsOf(runs: readonly StoredRun[]): CohortRuns[] {
   const cohorts = new Map<string, [StoredRun, ...StoredRun[]]>()
   for (const run of runs) {
     const { harness, model, effort } = run.record
