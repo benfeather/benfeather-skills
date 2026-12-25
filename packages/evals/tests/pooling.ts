@@ -70,7 +70,7 @@ const VERDICTS: Readonly<Record<string, Better>> = { A: 'A', B: 'B', '=': 'tie' 
  * A recorded cohort's verdicts, `current` against `none` at six runs each: a row per run of
  * `current` and a letter per run of `none`, first with `current` shown as change A, then as B.
  */
-type RecordedVerdicts = readonly [asA: readonly string[], asB: readonly string[]]
+export type RecordedVerdicts = readonly [asA: readonly string[], asB: readonly string[]]
 
 /** The cohorts of 2026-12-25 on two of this repo's fixtures, judged in both orders. */
 export const RECORDED: Readonly<Record<'correction' | 'false-premise', RecordedVerdicts>> = {

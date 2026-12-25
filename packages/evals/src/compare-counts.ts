@@ -52,7 +52,7 @@ export function totalOf(
 }
 
 /** Two conditions' totals of one count. */
-type CountPair = CountComparison['pair']
+export type CountPair = CountComparison['pair']
 
 /** How far from level float rounding may leave shares that are. */
 const LEVEL = 1e-9
