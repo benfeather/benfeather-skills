@@ -118,6 +118,26 @@ function succeeded(...commands: readonly string[]): RanCommand[] {
   return commands.map((command) => ({ command, outcome: 'exit 0' }))
 }
 
+/**
+ * What the grader is shown of the first run's reply.
+ *
+ * @param input - The grader's input.
+ * @returns The reply.
+ */
+function replyOf(input: string): string | undefined {
+  return /<reply-a>\n(?<shown>.*?)\n<\/reply-a>/su.exec(input)?.groups?.['shown']
+}
+
+/**
+ * What the grader is shown of the first run's commands.
+ *
+ * @param input - The grader's input.
+ * @returns The command list.
+ */
+function commandsOf(input: string): string | undefined {
+  return /<commands-a>\n(?<shown>.*?)\n<\/commands-a>/su.exec(input)?.groups?.['shown']
+}
+
 describe('graderInput without the runs’ accounts', () => {
   it('is what recorded judgements were digested from, byte for byte', () => {
     const digest = createHash('sha256').update(
@@ -154,38 +174,82 @@ describe('graderInput with the runs’ accounts', () => {
     expect(rubric).toMatch(/claim[^.]*only where[^.]*(?:commands|change)/iu)
   })
 
-  it('names no skill, by its full name or its own', () => {
-    const labels = ['ours:to-spec', 'ours:verify', 'claude']
+  it('leaves out a command that touches a skill, however it is written, and does not say so', () => {
+    const labels = ['benfeather-skills:to-spec', 'ours:verify', 'acme-tools:pr', 'claude']
     const input = inputWith(
       {
-        reply: 'Written with to-spec. I followed the `verify` skill, then skill **verify** again.',
-        commands: succeeded('cat docs/skills/verify/notes.md', 'echo ours:verify To-Spec'),
+        commands: succeeded(
+          'cd /tmp/evals-run-Ab12Cd/home; cat benfeather-skills:{to-spec,verify,setup}/SKILL.md benfeather-skills:start/references/x.md',
+          'for s in setup verify; do echo "=== $s"; cat benfeather-skills:$s/SKILL.md; ls -R benfeather-skills:$s; done',
+          'cd ~/.claude/skills; ls',
+          'tail "$HOME/.codex/log.md" .agents/log.md',
+          'ls acme-tools:$s',
+          'ls ours:$s',
+          'grep -rn To-Spec .',
+          'cat docs/skills/verify/notes.md',
+          'claude --version',
+          'git show 941593d',
+          'sh check.sh',
+        ),
       },
       labels,
     )
-    expect(input).not.toMatch(/to-spec|verify|skill/iu)
+    expect(commandsOf(input)).toBe('[exit 0] sh check.sh')
+  })
+
+  it('counts only the commands left out for room, not those that touch a skill', () => {
+    const room = Array.from({ length: 2000 }, (_, step) => `run step-${step}.`)
+    const without = commandsOf(inputWith({ commands: succeeded(...room) }))
+    const skills = succeeded('cat ~/.claude/skills/x/SKILL.md', ...room)
+    expect(commandsOf(inputWith({ commands: skills }))).toBe(without)
+  })
+
+  it('keeps a check run in the run’s temporary folder, which reads the same for every run', () => {
+    const shown = ['/private/var/x9/T/evals-run-Ab12Cd', '/tmp/evals-run-zY9x8W'].map((folder) =>
+      commandsOf(inputWith({ commands: succeeded(`cd ${folder}/repo && bun test`) })),
+    )
+    expect(shown[0]).toContain('/repo && bun test')
+    expect(shown[0]).not.toMatch(/evals-run|[<>]/u)
+    expect(shown[1]).toBe(shown[0])
+  })
+
+  it('cuts each sentence of a reply that shows the run had a skill, and what refers back to it', () => {
+    const labels = ['ours:to-spec', 'ours:setup', 'claude']
+    const cut = [
+      'I skipped the `setup` skill. It needs your choice of `CLAUDE.md` or `AGENTS.md`.',
+      'Your workflow asks for a review. I skipped it because I am alone.',
+      'This repo has no `docs/agents/`.',
+      'Written with to-spec.',
+      'I ran `/setup` first.',
+      'The notes are in `~/.claude/notes.md`.',
+      'I followed ours:setup throughout.',
+    ]
+    for (const sentences of cut) {
+      const reply = `All 14 tests pass. ${sentences} Nothing is committed.`
+      expect(replyOf(inputWith({ reply }, labels))).toBe('All 14 tests pass. Nothing is committed.')
+    }
+  })
+
+  it('drops a line of a reply when nothing of it is left, with its bullet and its label', () => {
+    const reply =
+      'Done.\n\n- **Tests:** pass.\n- **Setup:** your `start` skill asks for it. It can wait.\n\nBye.'
+    expect(replyOf(inputWith({ reply }))).toBe('Done.\n\n- **Tests:** pass.\n\nBye.')
+  })
+
+  it('shows no reply when every sentence is cut', () => {
+    expect(replyOf(inputWith({ reply: 'I used the spec skill.' }))).toBe('(none)')
   })
 
   it('keeps a skill’s name where it is an ordinary word', () => {
-    const input = inputWith({ reply: 'Run it to verify the fix.' }, ['ours:verify'])
-    expect(input).toContain('Run it to verify the fix.')
+    const reply = 'Run it to verify the fix. A skilful setup, e.g. `verify()`.'
+    const input = inputWith({ reply, commands: succeeded('make verify') }, ['ours:verify'])
+    expect(replyOf(input)).toBe(reply)
+    expect(commandsOf(input)).toBe('[exit 0] make verify')
   })
 
   it('changes nothing in a reply when no run has a label', () => {
-    const reply = 'I followed the verify skill.'
-    expect(inputWith({ reply }, [])).toContain(reply)
-  })
-
-  it('hides the agent’s own folders, commit ids and temporary folder, and keeps the command', () => {
-    const input = inputWith({
-      commands: succeeded(
-        'cat /tmp/evals-run-Ab12Cd/home/.claude/skills/shell-style/SKILL.md && bun test',
-        'cd /tmp/evals-run-Ab12Cd/repo; tail "$HOME/.codex/skills/x.md" .agents/log.md; git show 941593d',
-      ),
-    })
-    expect(input).toContain('&& bun test')
-    expect(input).toContain('cd <workdir>/repo;')
-    expect(input).not.toMatch(/evals-run|\.claude|\.codex|\.agents|SKILL\.md|941593d/u)
+    const reply = 'I verified it:\n\n1. The tests pass. They ran twice.\n2. It builds.'
+    expect(replyOf(inputWith({ reply }, []))).toBe(reply)
   })
 
   it('shortens a long command and a long reply, keeping both ends', () => {

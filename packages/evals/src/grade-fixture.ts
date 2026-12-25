@@ -42,7 +42,7 @@ function cohortsOf(runs: readonly StoredRun[]): CohortRuns[] {
  * @param runs - Every run of the fixture.
  * @returns The labels.
  */
-function labelsOf(runs: readonly StoredRun[]): string[] {
+export function labelsOf(runs: readonly StoredRun[]): string[] {
   const labels = runs.flatMap(({ id, record }) => [
     id,
     record.harness,
