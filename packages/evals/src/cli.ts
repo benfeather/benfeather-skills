@@ -1,10 +1,11 @@
 #!/usr/bin/env bun
-import { relative } from 'node:path'
+import { join, relative } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { BUILT_CONDITIONS, withCondition } from './build-condition.ts'
 import {
   chosenHarness,
+  chosenNumber,
   chosenTurns,
   EFFORTS,
   gradingOptions,
@@ -112,6 +113,13 @@ otherwise new runs are like the recorded ones. --skills, --commit, --as, --plant
 --instruct build the condition as for run. Exits 1 when the grader was stopped or too
 few verdicts could be read; rerun it to ask only for the judgements still missing.
 
+       skill-evals forecast --fixture <dir> --runs <dir>
+                            --new-runs <number> --judgements <number>
+
+Prints what that many more runs and judgements of the fixture will cost, at the mean
+cost of those recorded under <runs>/<fixture>/, or that none there gives a price.
+Starts nothing. evals/scripts/cohort.py prints it before a cohort.
+
        skill-evals recheck --fixture <dir> --runs <dir>
 
 Replays the fixture's checks and behaviour counts on its recorded runs, for one
@@ -145,6 +153,8 @@ const { values, positionals } = parseArgs({
     effort: { type: 'string' },
     count: { type: 'string' },
     margin: { type: 'string' },
+    'new-runs': { type: 'string' },
+    judgements: { type: 'string' },
     help: { type: 'boolean', default: false },
   },
 })
@@ -176,6 +186,17 @@ try {
     )
     console.log(report)
     process.exitCode = ok ? 0 : 1
+  } else if (positionals[0] === 'forecast') {
+    if (values.fixture === undefined || values.runs === undefined) {
+      throw new UsageError('--fixture and --runs are required')
+    }
+    const { forecast } = await import('./forecast.ts')
+    const { name } = await loadFixture(values.fixture, machine.exec)
+    const left = {
+      runs: chosenNumber('new-runs', values['new-runs']),
+      judgements: chosenNumber('judgements', values.judgements),
+    }
+    console.log(await forecast(join(values.runs, name), left))
   } else if (positionals[0] === 'recheck') {
     if (values.fixture === undefined || values.runs === undefined) {
       throw new UsageError('--fixture and --runs are required')
@@ -188,7 +209,7 @@ try {
     process.exitCode = refusal === null ? 0 : 1
   } else {
     if (positionals[0] !== 'run')
-      throw new UsageError('the commands are run, seal, scorecard, pilot and recheck')
+      throw new UsageError('the commands are run, seal, scorecard, pilot, forecast and recheck')
     if (
       values.fixture === undefined ||
       values.condition === undefined ||

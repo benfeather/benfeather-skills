@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   chosenCount,
   chosenHarness,
+  chosenNumber,
   chosenMargin,
   chosenTurns,
   gradingOptions,
@@ -45,6 +46,17 @@ describe('gradingOptions', () => {
 
   it('refuses a number of orders it doesn’t know', () => {
     expect(() => gradingOptions({ ...DEFAULTS, orders: 'two' })).toThrow(UsageError)
+  })
+})
+
+describe('chosenNumber', () => {
+  it('reads a whole number, none included', () => {
+    expect(chosenNumber('judgements', '0')).toBe(0)
+    expect(chosenNumber('judgements', '36')).toBe(36)
+  })
+
+  it.each([undefined, '', '-1', '1.5', 'six'])('refuses %j', (text) => {
+    expect(() => chosenNumber('judgements', text)).toThrow(UsageError)
   })
 })
 

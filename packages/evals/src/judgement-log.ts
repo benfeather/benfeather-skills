@@ -84,6 +84,16 @@ function identify(key: LoggedKey): string {
 }
 
 /**
+ * Tells whether a judgement failed: its grader gave no answer, so it is asked again.
+ *
+ * @param verdict - Its verdict.
+ * @returns True when it did.
+ */
+function failed(verdict: Verdict): boolean {
+  return verdict.better === null && verdict.unreadable === 'failed'
+}
+
+/**
  * Opens a fixture's judgement log, reading what it holds; a missing file holds nothing, and a
  * line cut short by a crash is skipped.
  *
@@ -101,7 +111,7 @@ export async function openJudgementLog(file: string, registration: string): Prom
     const { verdict, effort } = entry.data
     if (effort !== GRADER_EFFORT) continue
     asked.add(identify(entry.data))
-    if (verdict.better !== null || verdict.unreadable !== 'failed') {
+    if (!failed(verdict)) {
       reusable.set(identify(entry.data), verdict)
     }
   }
@@ -136,5 +146,20 @@ export async function judgementCosts(
     if (!success || data.grader !== grader || !wanted.has(JSON.stringify([data.a, data.b])))
       return []
     return [data.usage?.costUsd ?? null]
+  })
+}
+
+/**
+ * Lists what every judgement in a log that got an answer cost, whoever graded it. One that failed
+ * is left out: a usage limit refuses it for nothing.
+ *
+ * @param file - The log's file; a missing one holds nothing.
+ * @returns Each one's cost in dollars, or null when its CLI reported none.
+ */
+export async function answeredCosts(file: string): Promise<(number | null)[]> {
+  const text = await readFile(file, 'utf8').catch(() => '')
+  return parseJsonLines(text).flatMap((line) => {
+    const { success, data } = ENTRY_SCHEMA.safeParse(line)
+    return !success || failed(data.verdict) ? [] : [data.usage?.costUsd ?? null]
   })
 }

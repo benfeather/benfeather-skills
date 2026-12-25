@@ -22,8 +22,8 @@ interface Written {
  * @returns The extension, with its dot.
  */
 function extensionOf(file: string): string {
-  const [header = ''] = file.split('\n', 1)
-  return extname(header.replace(/"$/u, '')).toLowerCase()
+  const header = file.slice(0, file.search(/"?(?:\n|$)/u))
+  return extname(header).toLowerCase()
 }
 
 /**
@@ -34,11 +34,14 @@ function extensionOf(file: string): string {
  */
 function writtenIn(diff: string): Written {
   const files = changedFiles(diff).map((file) => ({ file, extension: extensionOf(file) }))
-  const added = files
-    .filter(({ extension }) => PROSE.has(extension))
-    .flatMap(({ file }) => file.match(/^\+(?!\+\+ ).*/gmu) ?? [])
+  const prose = files.filter(({ extension }) => PROSE.has(extension))
+  const lines = prose
+    .map(({ file }) => file)
+    .join('\n')
+    .matchAll(/^\+(?!\+\+ ).*/gmu)
+  const added = Array.from(lines, ([line]) => line.slice(1)).join('\n')
   return {
-    words: added.flatMap((line) => line.slice(1).match(/\S+/gu) ?? []).length,
+    words: Array.from(added.matchAll(/\S+/gu)).length,
     code: files.some(({ extension }) => !PROSE.has(extension) && !DATA.has(extension)),
   }
 }

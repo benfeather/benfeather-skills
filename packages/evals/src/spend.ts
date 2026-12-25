@@ -5,7 +5,7 @@ export interface Spend {
   readonly runs: number
   /** Every judgement asked for, a failed one too. */
   readonly judgements: number
-  /** Dollars, or null when no harness reported the cost of a run, or none of a judgement. */
+  /** Dollars, or null when it counts runs or judgements and no harness reported any one's cost. */
   readonly usd: number | null
 }
 
@@ -29,6 +29,19 @@ function known(costs: readonly Usd[]): number[] {
 }
 
 /**
+ * Prices a number of one kind at the mean of those whose cost is known.
+ *
+ * @param costs - The costs to price by.
+ * @param count - How many.
+ * @returns Their cost, nothing for none, or null when no cost is known.
+ */
+function atMean(costs: readonly Usd[], count: number): number | null {
+  if (count === 0) return 0
+  const each = known(costs)
+  return each.length === 0 ? null : count * mean(each)
+}
+
+/**
  * Prices a number of runs and judgements at the mean of those whose cost is known.
  *
  * @param costs - The costs to price by.
@@ -36,10 +49,7 @@ function known(costs: readonly Usd[]): number[] {
  * @returns The spend.
  */
 export function priced(costs: Costs, size: Pick<Spend, 'runs' | 'judgements'>): Spend {
-  const [runs, judgements] = [known(costs.runs), known(costs.judgements)]
-  const usd =
-    runs.length === 0 || judgements.length === 0
-      ? null
-      : size.runs * mean(runs) + size.judgements * mean(judgements)
-  return { ...size, usd }
+  const runs = atMean(costs.runs, size.runs)
+  const judgements = atMean(costs.judgements, size.judgements)
+  return { ...size, usd: runs === null || judgements === null ? null : runs + judgements }
 }

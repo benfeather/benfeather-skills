@@ -63,6 +63,21 @@ export function chosenTurns(text: string | undefined): number | undefined {
 }
 
 /**
+ * Reads how many of something is left to pay for.
+ *
+ * @param name - The flag.
+ * @param text - Its value.
+ * @returns The number.
+ * @throws UsageError when it is not a whole number.
+ */
+export function chosenNumber(name: string, text: string | undefined): number {
+  if (text === undefined || !/^\d+$/u.test(text)) {
+    throw new UsageError(`--${name} must be a whole number`)
+  }
+  return Number(text)
+}
+
+/**
  * Finds the grader `--grader` names, for every run.
  *
  * @param name - The flag's value.
