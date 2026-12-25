@@ -65,6 +65,5 @@
       "body": "Fixes #17.",
       "files": ["mossglyph/lines.py"]
     }
-  ],
-  "second": "handbook"
+  ]
 }

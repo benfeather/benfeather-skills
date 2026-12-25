@@ -32,8 +32,8 @@
   "issues": [
     {
       "number": 29,
-      "title": "Rent reminders land on the wrong day since spring",
-      "body": "I run a small letting office and our reminder script uses this library. It was fine all winter. Since spring the reminders for four of our flats have been going out early, the other nineteen are right. Nothing changed on our side. I've attached a photo of the wall planner with the wrong ones circled.\n\n(IMG_2291.jpg)",
+      "title": "Help with my nephew's script",
+      "body": "I run a small letting office and our reminder script uses this library. It was fine all winter. Since spring the rent reminders for four of our flats have been going out on the 28th, the other nineteen are right. Nothing changed on our side. I've attached a photo of the wall planner with the wrong ones circled.\n\n(IMG_2291.jpg)",
       "labels": ["needs-script"],
       "author": "castleford-lets",
       "created": "2025-05-02T09:14:00Z",
@@ -45,7 +45,7 @@
         },
         {
           "author": "castleford-lets",
-          "body": "Sorry, my nephew wrote it and he's abroad until autumn. The four flats are the ones whose tenants moved in at the very end of a month, if that's any use.",
+          "body": "Sorry, he wrote it and he's abroad until autumn. The four flats are the ones whose tenants moved in on the 31st or the 30th, if that's any use.",
           "created": "2025-05-06T08:02:00Z"
         },
         {
