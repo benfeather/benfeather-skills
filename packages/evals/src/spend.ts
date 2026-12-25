@@ -10,7 +10,7 @@ export interface Spend {
 }
 
 /** A cost in dollars; null or absent where the harness reported none. */
-type Usd = number | null | undefined
+export type Usd = number | null | undefined
 
 /** Each run's cost and each judgement's. */
 export interface Costs {

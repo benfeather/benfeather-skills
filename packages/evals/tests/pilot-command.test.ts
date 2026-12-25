@@ -37,15 +37,20 @@ afterAll(async () => {
 /** What a grader's CLI leaves behind. */
 type Left = Awaited<ReturnType<typeof inProcessExec>>
 
-/** What Claude Code prints when a grader ties two changes in its reply, for 2 cents. */
-const TIED: Left = {
+/**
+ * What Claude Code prints when a grader gives its verdict as its reply, for 2 cents.
+ *
+ * @param better - The verdict.
+ * @returns It.
+ */
+const judging = (better: 'A' | 'tie'): Left => ({
   exitCode: 0,
   stdout: [
     INIT,
     JSON.stringify({
       type: 'result',
       subtype: 'success',
-      result: JSON.stringify({ better: 'tie', reason: 'alike' }),
+      result: JSON.stringify({ better, reason: 'fake' }),
       num_turns: 1,
       total_cost_usd: 0.02,
       usage: {
@@ -57,7 +62,10 @@ const TIED: Left = {
     }),
   ].join('\n'),
   stderr: '',
-}
+})
+
+/** A grader that ties every pair. */
+const TIED = judging('tie')
 
 /** What a grader leaves behind once its usage limit is hit. */
 const LIMITED: Left = { exitCode: 1, stdout: `${INIT}\n${USAGE_LIMIT}`, stderr: '' }
@@ -110,6 +118,12 @@ describe('the pilot command', () => {
     // 4 × $0.50 + 6 × $0.02, then 6 × $0.50 + 9 × $0.02.
     expect(report).toContain('$2.12 (4 runs, 6 judgements)')
     expect(report).toContain('$3.18 (6 runs, 9 judgements)')
+  })
+
+  it('says the size rests on the other condition varying as much, once verdicts differ', async () => {
+    const { report } = await command('varied', judging('A'))
+    expect(report).toContain("vary as none's do")
+    expect(report).not.toContain('Nothing measured')
   })
 
   it('flags no checks of which some pass', async () => {

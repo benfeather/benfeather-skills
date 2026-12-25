@@ -99,7 +99,9 @@ run passes or none does; judges each pair of the runs once, leanly for a Claude
 grader; and from how the verdicts vary prints what a cohort of each size can tell,
 and the fewest runs per condition that find --margin (default 0.3) four times in five
 at a two-sided 5%. Then its cost, and a forecast for that cohort. Writes
-pilot-<condition>.json beside the runs, whose "recommended" a driver reads.
+pilot-<condition>.json beside the runs, whose "recommended" a driver reads. When the
+grader tied every pair ("allTied"), nothing was measured, and that size is only the
+fewest runs the keep rule can settle.
 --harness, --tier and --effort choose among recorded runs of several, and set what
 new runs are made with (default claude, standard, medium) when none is recorded;
 otherwise new runs are like the recorded ones. --skills, --commit, --as, --plant and
