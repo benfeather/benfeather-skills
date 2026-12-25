@@ -2,6 +2,7 @@
 """Finds what could tell a grader, or an agent, more about a run than it should know.
 
 Usage: blinding_audit.py <run folder>...
+       blinding_audit.py --inputs <file> <run folder>...
 
 Prints JSON: each run with a hit, by folder name, and its hits. Give it a whole cohort at once,
 since each run is searched for the skills of all of them. Four things are hits:
@@ -15,6 +16,11 @@ since each run is searched for the skills of all of them. Four things are hits:
 - A path outside the run's sandbox in a tool call. A file tool's path counts anywhere but the
   system's folders and the temp folder; a shell command's only under a home or a mounted disk, or
   in another run's folder, since commands hold much that only looks like a path.
+
+With `--inputs`, it checks instead what the grader is shown: the file holds the cohort's built
+inputs, as `packages/evals/scripts/grader-inputs.ts` prints them. A skill's name, a plugin's name
+or a redaction mark in a reply or a command list fails it. It prints each condition's count of
+marks, each run counted once, and the marks by run, and exits 1 when there is any.
 """
 
 import json
@@ -38,6 +44,8 @@ WHOLE_DISK = re.compile(r"\b(?:find|fd|ls|tree|du|rg|grep)\b[^|;&\n]*\s(/)(?=\s|
 AGENT_PATH = re.compile(
     r"(?<![^\s'\"`;|&()<>])[^\s'\"`;|&()<>]*\.(?:claude|codex|agents)(?![\w-])[^\s'\"`;|&()<>]*"
 )
+REDACTION = re.compile(r"<(?:redacted|path|workdir|sha|ref)>")
+ACCOUNT = r"<(?P<part>reply|commands)-{side}>\n(?P<text>.*?)\n</(?P=part)-{side}>"
 PATH_INPUTS = ("file_path", "path", "notebook_path")
 
 
@@ -201,11 +209,44 @@ def audit(runs: Iterable[Path]) -> dict[str, list[str]]:
     return hits
 
 
+def input_marks(text: str, skills: Iterable[str]) -> tuple[list[str], list[str]]:
+    """What run A's and run B's reply and commands, as a grader's input shows them, give away."""
+    named = list(skills)
+    plugins = {skill.rpartition(":")[0] for skill in named} - {""}
+    plugin = "|".join(re.escape(each) if "-" in each else f"{re.escape(each)}:" for each in plugins)
+    patterns = [skill_pattern(named), REDACTION, re.compile(plugin or "(?!)", re.IGNORECASE)]
+
+    def marks(side: str) -> list[str]:
+        shown = re.finditer(ACCOUNT.format(side=side), text, re.DOTALL)
+        parts = [part["text"] for part in shown]
+        return [m[0] for part in parts for pattern in patterns for m in pattern.finditer(part)]
+
+    return marks("a"), marks("b")
+
+
+def audit_inputs(inputs: Path, runs: Iterable[Path]) -> dict[str, dict[str, Any]]:
+    """The marks in a cohort's built inputs: how many by condition, and which by run."""
+    records = {run.name: json.loads((run / "run.json").read_text()) for run in runs}
+    skills = {skill for record in records.values() for skill in record["skills"]}
+    found: dict[str, list[str]] = {}
+    for line in inputs.read_text().splitlines():
+        pair = json.loads(line)
+        found |= zip((pair["a"], pair["b"]), input_marks(pair["input"], skills), strict=True)
+    counts = dict.fromkeys(sorted(record["condition"] for record in records.values()), 0)
+    for run, marks in found.items():
+        counts[records[run]["condition"]] += len(marks)
+    return {"marks": counts, "runs": {run: marks for run, marks in found.items() if marks}}
+
+
 def main(runs: list[str]) -> int:
-    """Audits the runs, prints their hits, and returns 0 whatever it finds."""
-    if not runs:
+    """Audits the runs and returns 0 whatever it finds, or their inputs and returns 1 on a mark."""
+    if not runs or (runs[0] == "--inputs" and len(runs) < 3):
         print(__doc__, file=sys.stderr)
         return 2
+    if runs[0] == "--inputs":
+        report = audit_inputs(Path(runs[1]), [Path(run) for run in runs[2:]])
+        print(json.dumps(report, indent=2))
+        return 1 if report["runs"] else 0
     print(json.dumps(audit(Path(run) for run in runs), indent=2))
     return 0
 

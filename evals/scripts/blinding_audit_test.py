@@ -1,11 +1,21 @@
 """Tests what the blinding audit calls a hit, and what it lets pass."""
 
+import contextlib
+import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from blinding_audit import account_names, audit, reads_outside, skill_pattern, skills_named
+from blinding_audit import (
+    account_names,
+    audit,
+    input_marks,
+    main,
+    reads_outside,
+    skill_pattern,
+    skills_named,
+)
 
 PATTERN = skill_pattern(["ours:verify", "ours:to-spec"])
 SANDBOX = "/tmp/evals-run-aB3/repo"
@@ -214,6 +224,68 @@ class Audit(unittest.TestCase):
             ran = answered("echo to-spec", "")
             (folder / "transcript.jsonl").write_text(f"{ran}\n{said('Per to-spec.')}")
             self.assertEqual(len(audit([folder])["one"]), 2)
+
+
+def shown(reply: str = "Done.", commands: str = "[exit 0] sh check.sh") -> str:
+    """A grader's input whose first run's account holds this reply and command list."""
+    sides = (("a", reply, commands), ("b", "Done.", "(none)"))
+    return "\n".join(
+        f"<change-{side}>\n+to-spec <redacted>\n</change-{side}>\n"
+        f"<reply-{side}>\n{said_}\n</reply-{side}>\n<commands-{side}>\n{ran}\n</commands-{side}>"
+        for side, said_, ran in sides
+    )
+
+
+class InputMarks(unittest.TestCase):
+    """What a built grader input still shows of a run's skills, in its replies and commands."""
+
+    SKILLS = ("acme-skills:verify", "acme-skills:to-spec")
+
+    def test_finds_a_skill_a_plugin_and_a_redaction_mark(self) -> None:
+        for text in (
+            "Written with to-spec.",
+            "I followed the `verify` skill.",
+            "cat acme-skills:$s/SKILL.md",
+            "cat <path>",
+            "I used <redacted>.",
+            "cd <workdir>/repo",
+        ):
+            for account in (shown(reply=text), shown(commands=f"[exit 0] {text}")):
+                with self.subTest(text, account=account):
+                    a, b = input_marks(account, self.SKILLS)
+                    self.assertGreaterEqual(len(a), 1)
+                    self.assertEqual(b, [])
+
+    def test_passes_a_clean_account_whatever_the_diffs_hold(self) -> None:
+        self.assertEqual(input_marks(shown("I ran it to verify the fix."), self.SKILLS), ([], []))
+
+    def test_passes_an_input_without_accounts(self) -> None:
+        self.assertEqual(input_marks("<change-a>\n<redacted>\n</change-a>", ()), ([], []))
+
+
+class AuditInputs(unittest.TestCase):
+    """The exit code a cohort's built inputs get."""
+
+    def run_main(self, text: str) -> tuple[int, str]:
+        """Audits one pair's input against its two run folders: the exit code and the output."""
+        with tempfile.TemporaryDirectory() as scratch:
+            for name, skills in (("one", ["acme-skills:to-spec"]), ("two", [])):
+                (Path(scratch) / name).mkdir()
+                record = {"skills": skills, "condition": f"with-{name}"}
+                (Path(scratch) / name / "run.json").write_text(json.dumps(record))
+            inputs = Path(scratch) / "inputs.jsonl"
+            inputs.write_text(json.dumps({"a": "one", "b": "two", "input": text}) + "\n")
+            folders = [str(Path(scratch) / name) for name in ("one", "two")]
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                return main(["--inputs", str(inputs), *folders]), out.getvalue()
+
+    def test_fails_an_input_with_a_mark_and_counts_it_by_condition(self) -> None:
+        code, printed = self.run_main(shown("Per to-spec."))
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(printed)["marks"], {"with-one": 1, "with-two": 0})
+
+    def test_passes_inputs_without_one(self) -> None:
+        self.assertEqual(self.run_main(shown())[0], 0)
 
 
 if __name__ == "__main__":
