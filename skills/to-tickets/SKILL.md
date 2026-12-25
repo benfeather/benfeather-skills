@@ -1,6 +1,6 @@
 ---
 name: to-tickets
-description: "Break a spec, plan or conversation into tracer-bullet tickets with blocking edges, published to the tracker. Use when a spec's next milestone needs tickets before implementation."
+description: 'Break a spec, plan or conversation into tracer-bullet tickets with blocking edges, published to the tracker. Use when a spec needs tickets before implementation.'
 ---
 
 # To Tickets
@@ -86,7 +86,7 @@ Do NOT close or modify any parent issue.
 
 ## Parent (optional)
 
-The parent's title and reference, the user stories this ticket delivers, and the deciding choices behind it: each decision the parent settled that shapes this ticket, with its reason, named or quoted, so the ticket stands alone.
+The parent's title and reference, the part of it this ticket delivers, and the deciding choices behind it: each decision the parent settled that shapes this ticket, with its reason, named or quoted, so the ticket stands alone.
 
 ## What to build
 

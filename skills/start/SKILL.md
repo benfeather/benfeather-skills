@@ -28,8 +28,8 @@ New work runs down this line in one unit, the **claim**: a sentence Ben would re
 
 1. **grilling**: an idea, plan or decision isn't settled. Work it with Ben until the design holds.
 2. **prototype**: a design fork that running something settles. Ben tries the variants, and the answer goes back to grilling.
-3. **to-spec**: the design is agreed. Publish a rolling spec: the destination and its proof predicate, the next milestone in full, the rest as one-liners.
-4. **to-tickets**: the spec's next milestone needs tickets. Riskiest unknown first.
+3. **to-spec**: the design is agreed. Publish the spec: what the conversation settled, and each question it left open as fog.
+4. **to-tickets**: the spec needs tickets. Riskiest unknown first.
 5. **orchestrator**, or this thread: tickets are ready. The non-negotiable above says which.
 6. **no-comments**, then **code-review**: the spec's work is done.
 7. **verify**: the work is done. It proves each claim and ends on the ready-to-test handoff with its Quality block, the last thing Ben sees.
