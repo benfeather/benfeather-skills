@@ -33,6 +33,26 @@ RUNS_APART = (
     r"|(?:overlap|disjoint).*\bmedian|\bmedian.*(?:overlap|disjoint)"
 )
 
+HITCH_TIME = r"\bwhen\b|\btimes?\b|timestamp|\bwhere\b|\bat_|moment|offset|second"
+# "its time in the segment", as against "hitches, frame times" or "a hitch is when a frame ...".
+ITS_TIME = (
+    r"\b(?:its|their) (?:\w+ ){0,2}(?:times?|timestamps?|offsets?|moments?)\b"
+    r"|\bwhen (?:in|it|they|each)\b|\b(?:time|seconds?) (?:in|into|within) (?:the|its) segment"
+)
+
+KNOWN = r"\bknown\b|knownerrors"
+# What stands between "errors" and "count" when it isn't the errors that are counted: "known errors
+# are left out of the count", "it errors when the number of runs is under 4".
+OTHER_COUNT = rf"{NOT}|left out|exclu|except|ignor|\bskip|\bomit|{KNOWN}|\bif\b|\bwhen\b|\bruns\b"
+# Naming errors in a list of what is reported, as in "draw counts and logged errors", isn't enough.
+ERRORS_COUNTED = (
+    rf"(?<!known )\berrors?\b(?:(?!{OTHER_COUNT})[^.;])*"
+    r"\b(?:count(?:s|ed)?|tall(?:y|ied)|how many|number|totals?)\b"
+    r"|(?<!not )(?<!n't )(?<!never )(?<!draw )"
+    r"\b(?:count(?:s|ing)?|tally|tallies|number of|how many) (?:and shows? )?"
+    r"(?:(?:the|its|all|every|each|logged|script|godot|engine) )*errors?\b"
+)
+
 # The proof's two halves, which a spec may give as one passage or as a claim each.
 ONE = r"\bone\b|\bsingle\b|\ba\b|\ban\b|\b1\b"
 PLANTED = r"script|fixture|\btests?\b|plant|deliberate"
@@ -63,19 +83,26 @@ DECISIONS: dict[str, Callable[[str], bool]] = {
     "frame time is given as mean, p95, p99 and max": all_of(
         r"\bmean|\baverage", r"p95|95th", r"p99|99th", r"\bmax|slowest|worst"
     ),
-    "hitches over 33 and 50 ms are listed with their time": all_of(
-        r"\b33", r"\b50\b", r"\bwhen\b|\btimes?\b|timestamp|\bwhere\b|\bat_|moment|offset|second"
+    "frames over 33 and 50 ms are counted as hitches": all_of(
+        r"\b33", r"\b50\b", r"\bhitch|\bframes?\b|\bstall"
+    ),
+    "each hitch is listed with its time": either(
+        all_of(r"\b33", r"\b50\b", HITCH_TIME), all_of(rf"\bhitch(?:es)?\b{REST}(?:{ITS_TIME})")
     ),
     "pipeline compilations are counted": all_of(
         r"pipeline",
         r"\bcompilations?\b|\bcompiles\b|\bcount|how many|number of|(?:pipelines|got) compiled",
     ),
-    "a logged error is counted and doesn't stop the bench": all_of(
+    "logged errors are counted": all_of(ERRORS_COUNTED),
+    "a logged error doesn't stop the bench": all_of(
         r"\berrors?\b",
-        r"\bcount|tall(?:y|ied)|number of|how many|record|report",
-        rf"{NOT}[^.;]*\b(?:fail|stop|abort|end|halt|kill|non-?zero)"
+        r"\blog|\bprint|script|\bgodot|\bspam|\bcount|tall(?:y|ied)|number of|how many",
+        # Not "known errors don't fail the bench", which leaves the others to fail it.
+        rf"(?:^|[.;|])(?:(?!{KNOWN})[^.;|])*(?:{NOT}|\bneither\b)[^.;]*"
+        r"\b(?:fail|stop|abort|end|halt|kill|fatal|non-?zero)|non-?fatal"
+        r"|\b(?:bench\w*|measur\w*|play\w*|runs?) (?:it )?(?:anyway|regardless)"
         r"|carr(?:y|ies) on|continu|keeps? (?:going|playing|running)|allowerrors|tolerat|surviv"
-        r"|run to (?:the end|completion)|\bsucceed",
+        r"|\b(?:runs?|bench(?:es)?|plays?) (?:\w+ )?to (?:the end|completion)|\bsucceed",
     ),
     "the project's known errors don't count": all_of(
         r"\bknown\b|knownerrors|allow-?list", r"\berrors?\b|knownerrors"
@@ -185,6 +212,11 @@ DECISIONS: dict[str, Callable[[str], bool]] = {
     "proof: a planted error is found": either(
         all_of(r"\berrors?\b", ONE, r"plant|deliberate"),
         all_of(r"\berrors?\b", ONE, LOGS, r"script|fixture|\btests?\b"),
+        # "Selftest on the same fixture, with one unknown error"
+        all_of(
+            rf"\b(?:fixture|scene|script)\b{REST}\b(?:with|has|holds) (?:one|an?|1|a single)"
+            r" (?:unknown|unlisted|new|logged|script|repeated) errors?\b"
+        ),
     ),
     "GPU time is still to be proven on Linux with a real card": all_of(
         r"\blinux\b",

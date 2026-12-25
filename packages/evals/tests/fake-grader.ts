@@ -177,5 +177,6 @@ export function fakeGradingContext(
     parentEnv: { PATH: Bun.env['PATH'], FAKE_TOKEN: 'token' },
     graderFor,
     graderTimeoutMs,
+    orders: 'both',
   }
 }

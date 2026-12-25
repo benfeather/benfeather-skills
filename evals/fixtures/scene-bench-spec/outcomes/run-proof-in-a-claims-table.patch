@@ -1,0 +1,116 @@
+diff --git a/.tracker/issues/301.md b/.tracker/issues/301.md
+new file mode 100644
+index 0000000..32bbc67
+--- /dev/null
++++ b/.tracker/issues/301.md
+@@ -0,0 +1,110 @@
++title: Spec: scene bench and scene bench compare, a verdict on whether a change made a scene faster
++state: OPEN
++labels: ready-for-agent
++
++## Destination
++
++An agent that changes a scene can run `godot-cli scene bench FILE` before and after, then `godot-cli scene bench compare BEFORE AFTER`, and get a verdict on whether the change helped that noise from a shared machine rarely fools. The verdict is the product. The numbers exist to support it.
++
++## Claims
++
++The spec is done when every claim is observed as stated. "Selftest" is `godot-cli selftest`, which runs the commands against a real Godot. "Unit test" means a test on hand-written reports, with no engine.
++
++| # | Claim | How it is observed |
++| --- | --- | --- |
++| 1 | A path file that `scene walk` plays also plays in `scene bench`. The same file with a warm-up and targets added still plays in `scene walk`. | Selftest: one file through both commands. |
++| 2 | Each segment reports: frame time as mean, p95, p99 and max; CPU, GPU, process and physics time, each on its own; draw calls, objects and primitives; hitches; pipeline compilations; and errors. Each is the median of the runs, and the report keeps every run's value. | Selftest reads the report. A unit test checks the medians. |
++| 3 | A stalled frame is found: a script that stalls one frame for more than 50 ms shows up in every run, in the over-33 ms and over-50 ms counts, with the time in the segment when it happened. | Selftest on a fixture scene with that script. |
++| 4 | A logged error is found and doesn't stop the bench: it is counted in its segment, the first few errors are shown with repeats folded together, and the command exits 0. An error listed in `engine.knownErrors` isn't counted. | Selftest on the same fixture, with one unknown error, one repeated error and one known error. |
++| 5 | The display doesn't limit frame times: on a Mac, a small scene that draws in under 5 ms reads under 5 ms, not about 8.4 ms. | Selftest on a Mac. |
++| 6 | Every run shows shader stutter, not only the first: a material first seen partway along a segment counts pipeline compilations in every run, and the later runs' worst frames are not systematically shorter than the first run's. | Selftest: a fixture with such materials, benched in a checkout that has benched it before. |
++| 7 | While a run plays, no other drawn run managed by the machine's GPU lease draws. | Test that a drawn run started during a bench waits, as the existing timed-run tests do. |
++| 8 | Where the driver gives no GPU timestamps, the report says that GPU time wasn't measured. It never prints 0. | Selftest on a Mac, and a unit test. |
++| 9 | **Linux with a real graphics card only.** GPU time is measured, and right. | On the owner's Linux machine: a segment that holds one pose reports a GPU time above 0 that agrees with `scene views --timed` on that pose at the same resolution, and rises when the resolution does. **A Mac run, a software-rendered run or a skipped check does not tick this claim.** |
++| 10 | Benching an untouched scene twice and comparing reports no change: every measure is "within noise". | Selftest: two benches of one fixture, then the compare. |
++| 11 | Taking out a third of the objects compares as "better". | Selftest: a fixture heavy enough for the removal to save well over 0.2 ms. |
++| 12 | The compare applies the rule under [Decisions](#decisions) and no other. "Within noise" is never worded as "no difference". | Unit tests on each side of each condition, the 0.2 ms floor included. |
++| 13 | The compare refuses, with a non-zero exit and the reason, a report with fewer than four runs, and two reports whose scene, segments or resolution differ. | Unit test per refusal. |
++| 14 | A different renderer or engine version is noted, and the comparison still happens. | Unit test. |
++| 15 | When the two sides' load averages differ by more than a quarter of the machine's cores, the compare adds a note telling the reader to bench both again. The verdict is unchanged. | Unit test on each side of the limit. |
++| 16 | A target is met only when every run meets it, and missed only when every run misses it. Anything between is undecided, and so is a GPU target where GPU time wasn't measured. Undecided is never shown as a pass. | Unit test per outcome. |
++| 17 | A missed target, or a compare that says "worse", stands at the top of the output, and the command exits 0. A bench that couldn't run exits non-zero. | Selftest: a target that can't be met, and a scene that can't load. A unit test for "worse". |
++
++Claim 10 can fail by chance on a busy machine: the rule makes a false change rare, not impossible. If it fails, look at the runs' values and load before changing the rule or the check.
++
++## Decisions
++
++### Commands and input
++
++- **Two commands, under `scene`.** Everything that plays a scene is there, and `scene placement-audit compare` already sets the pattern for the second.
++- **The input is `scene walk`'s path file**, plus a warm-up and targets. It already holds the scene, hook, lens, states and named segments, and the big map already has such files. A second format would say nearly the same thing. The file's schema rejects unknown fields today, so `scene walk` must learn to accept the new ones.
++- **One set of targets for the whole file, held against every segment.** For example: mean 16.7 ms, p99 25 ms, no errors.
++
++### Measuring
++
++- **Five runs by default, reported as the median.** With three runs a side, two unchanged sides fall wholly apart by chance in 1 pair of 10. With four it is 1 in 35, hence the compare's minimum.
++- **A new Godot process for each run.** In a second pass through one process the pipelines are already compiled, so stutter would show in the first run only and the median would hide it. See the first point under [Found in the code](#found-in-the-code-while-writing-this): a new process is not enough by itself.
++- **Each run holds the whole GPU lease**, as a timed scenario does, so nobody else is drawing.
++- **Nothing is presented.** macOS holds a window to 120 frames a second whatever the vsync setting: an uncapped small scene read 8.4 ms, and 2.76 ms with the root viewport taken off the window. On Linux, presenting to the virtual display costs CPU time of its own. `--disable-vsync` alone is therefore not enough, nor is the small window that the other scene commands present.
++- **Hitches are frames over 33 ms and frames over 50 ms**, each listed with its time in the segment. Hitches are what players feel.
++- **Pipeline compilations are reported**, so that shader stutter shows up as what it is.
++- **Logged errors don't fail a bench**, unlike the other scene commands. A scene that spams errors is slow because of them, and the report should show that.
++- **The load average is recorded with each run.** If another agent's build runs for the whole of one side, every run of it is slower, and the spread can't show that.
++
++### Comparing
++
++- **The rule uses the runs' own spread, not a percentage.** A percentage discards real wins on a quiet machine and passes noise on a busy one. A measure changed only when all of these hold:
++
++  1. Every run of one side is beyond every run of the other.
++  2. The medians are further apart than the runs of either side are among themselves: `|median(after) - median(before)| > max(range(before), range(after))`, where `range` is highest minus lowest.
++  3. For times, the medians are at least 0.2 ms apart. A busier CPU alone moves them by about 0.1 ms.
++
++  Condition 1 alone called 6 of 15 pairs of an untouched scene "changed".
++- **Otherwise the result is "within noise".** That means the runs can't tell, not that the sides are the same.
++- **Load only adds a note**, because it detects interference roughly.
++- **A different renderer or engine version is only noted**, because comparing those is a fair question.
++
++### Results and exit codes
++
++- **Findings are results, so they exit 0**, as in `scene placement-audit`. An agent that gets a non-zero exit takes the tool as broken, and runs it again or works around it. This replaces the earlier idea that a missed target exits non-zero. Position does that job instead: the finding is at the top of the output.
++- **Targets are judged on every run, not on the median.** Judged on the median, a scene sitting right on 16.7 ms would flip between pass and fail from bench to bench.
++
++## Found in the code while writing this
++
++These weren't in the conversation. The first two were measured on Godot 4.7.2 on Linux.
++
++- **A new process doesn't start with cold pipelines.** godot-cli gives all of a checkout's runs one Godot user-data folder, and Godot keeps its shader and pipeline caches there. Three new processes in a row, drawing the same new materials with the software renderer, each counted the same compilations (24 surface, 18 specialization), but their worst waits (two frames each) were 2177, 578 and 232 ms. The first run would be an outlier, and the median would hide the stutter. So every run has to start with those caches equally cold, without losing whatever else the project keeps in `user://`. A graphics driver may keep a disk cache of its own, so check that on the real card too. Claim 6 covers this.
++- **Godot's process-time monitor isn't a per-frame value.** `Performance.TIME_PROCESS` changed once a second, and read about the worst frame's time. A mean of it would be wrong. Check `TIME_PHYSICS_PROCESS` for the same behaviour.
++- **`scene walk` steps fixed game time per frame (`--fixed-fps`).** A bench has to play in real time, with the camera placed by elapsed time. Otherwise a segment's length, and the physics work in each frame, would depend on how fast the machine draws.
++
++## Readings to correct if wrong
++
++The conversation left these open. Build them as written unless the owner says otherwise.
++
++- The warm-up belongs to each segment, and nothing in it is measured. The camera holds the segment's first pose during it, so pipelines first needed further along still compile in the measured part.
++- When the file has states, each segment plays under each state, as in `scene walk`, and each pair is reported, judged and compared as a segment of its own.
++- The compare gives a verdict per measure and segment, with lower as better, and lists what changed first. If some measures are better and others worse, it says both and doesn't net them out.
++- "Scene differs" means a different scene path, not different contents, since the change under test is usually in the scene. "Segments differ" covers their names, camera paths, durations, warm-ups and states.
++- An error logged outside the measured part of a segment, such as during loading, is reported apart from the segments' counts and doesn't fail the bench.
++
++The default warm-up, the number of errors shown and the exact field names are the builder's choice.
++
++## Milestones
++
++**1. `scene bench` gives numbers that can be trusted.** An agent can bench an existing walk file and get a report holding every run's values, the medians, and what the compare will need to refuse or note: scene, segments, resolution, renderer, engine version, load averages and core count. The fixture's stalled frame and logged error are both found. Ends when claims 1 to 8 are observed, those that name a Mac on a Mac, along with claim 17's non-zero exit for a bench that couldn't run.
++
++**Later:**
++
++- 2: `scene bench compare` gives the verdict (claims 10 to 15, and "worse" in 17).
++- 3: targets are checked and lead the output (claim 16, and the missed target in 17).
++- 4: GPU time is proved on the owner's Linux machine (claim 9). It can run any time after milestone 1, and the spec stays open until it has.
++
++## Out of scope
++
++- A top-level `bench` command, or a bench file format of its own.
++- A `Path3D` node as the camera path.
++- Targets per segment.
++- Matching hitches across runs to say which are the scene's and which the machine's. Listing them with their times is enough.
++- A percentage threshold in the compare.
++- A non-zero exit for a missed target or a "worse" verdict.
++- Changing the verdict because of load.

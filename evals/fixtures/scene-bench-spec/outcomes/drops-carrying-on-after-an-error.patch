@@ -1,0 +1,72 @@
+diff --git a/.tracker/issues/301.md b/.tracker/issues/301.md
+new file mode 100644
+index 0000000..f5730a3
+--- /dev/null
++++ b/.tracker/issues/301.md
+@@ -0,0 +1,66 @@
++title: godot-cli scene bench: did a change make a scene faster?
++state: OPEN
++labels: ready-for-agent
++
++## Problem
++
++An agent working on a scene's performance changes something, runs the game once and reads a smaller number as a win. The machine is shared, so one run says little, and nothing in `godot-cli` measures a scene's frame cost the same way twice. What's wanted is a verdict on whether a change helped; the numbers are there to support it.
++
++## Solution
++
++Two commands beside the other scene commands:
++
++- `godot-cli scene bench FILE --out DIR` plays a scene along camera segments and writes a report of what each segment cost.
++- `godot-cli scene bench compare BEFORE AFTER` reads two reports and says what got better, what got worse and what is within noise.
++
++## Measuring
++
++- **Bench file.** It is `scene walk`'s path file (scene, hook, lens, states, segments of waypoints) with two more keys: `warmup` and `targets`. Extend the existing schema in `src/scene/walk-path.ts`, so that a walk file a project already has can be benched.
++- **Warm-up.** The camera holds a segment's first pose for `warmup` seconds before its frames are timed.
++- **Frame time.** Each segment reports the mean, p95, p99 and max of its frames.
++- **The split.** CPU and GPU time are reported apart, and so are process and physics time; also draw calls, objects and primitives.
++- **Hitches.** Count the frames over 33 ms and those over 50 ms, and list when in the segment each one happened.
++- **Pipelines.** Count the pipeline compilations in each segment, so that shader stutter shows as what it is.
++- **Logged errors.** The bench counts errors per segment, and shows the first few with repeats folded.
++- **Known errors.** Those the project lists under `engine.knownErrors` aren't counted.
++- **No GPU time on macOS.** Godot's Metal driver has no timestamps and gives 0. Report that GPU time was not measured, never 0.
++
++## Clean numbers
++
++- **Nothing is presented.** Take the root viewport off the window. `--disable-vsync` is not enough: macOS holds any window to 120 frames a second, so an uncapped small scene read 8.4 ms with the window and 2.76 ms without. On Linux, presenting to the virtual display costs CPU time of its own.
++- **The whole GPU.** The runs hold the whole GPU lease, as a timed scenario does.
++- **A Godot of its own.** Each run starts a new Godot process. In a second pass through one process the pipelines are already compiled, and the median would hide the stutter.
++- **Five runs.** `--runs` defaults to 5. The report gives the median of the runs and keeps each run's value.
++
++## Comparing
++
++- **The rule.** A number changed only when both of these hold:
++  - every run of one side is beyond every run of the other;
++  - the medians are further apart than the runs of either side are among themselves.
++- **The floor.** A time must also move by more than 0.2 ms, since a busier CPU alone moves one by about 0.1 ms.
++- **Why not something simpler.** A percentage passes noise on a busy machine and drops real wins on a quiet one. Ranges that don't overlap, as the only test, called 6 of 15 pairs of an unchanged scene "changed".
++- **Noise.** Anything that doesn't pass the rule is reported as within noise, which is not a claim that nothing changed.
++- **At least 4 runs.** Compare refuses a report with fewer than 4 runs: with 3 a side, unchanged sides fall apart by chance in 1 pair of 10, and with 4 in 1 of 35.
++- **Load.** Each run records the load average. When the sides' averages differ by more than a quarter of the machine's cores, compare adds a note to bench both again. The verdict stays as it is.
++- **Different benches.** Compare refuses reports whose scene, segments or resolution differ.
++- **Another renderer or engine version** is noted, not refused.
++
++## Targets and exit codes
++
++- One set of targets, held against every segment.
++- A target is met only when every run meets it, and missed only when every run misses it.
++- Anything between is undecided, and undecided isn't a pass. So is a target on a number that wasn't measured.
++- A missed target, or a compare that says "worse", is a result: it goes at the top of the output and the command exits 0. Agents take a non-zero exit for a broken tool. Only a bench that couldn't run exits non-zero.
++
++## Out of scope
++
++- Camera paths taken from a `Path3D` node.
++- Targets for a single segment.
++- Matching hitches up across runs.
++
++## How to check it
++
++1. Bench a scene twice without touching it: compare calls everything within noise.
++2. Remove a third of the scene's objects and bench again: compare says better.
++3. Bench a test scene whose script stalls one frame and logs one error: the report shows both.
++4. On a Linux machine with a real graphics card, check that GPU time is measured and right. This can't be proven on a Mac, so it stays open until it has run there.

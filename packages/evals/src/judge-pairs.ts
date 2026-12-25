@@ -61,8 +61,9 @@ export function judgePairs(pairs: readonly Pair[], judging: PairJudging): Promis
     const recalled = log.recall(key)
     if (recalled !== undefined) return { ...pair, ...recalled }
     if (stops.has(label)) return { ...pair, ...skipped(label) }
-    const verdict = await judge(pair.input, grader, context)
-    await log.record(key, verdict)
+    const judged = await judge(pair.input, grader, context)
+    await log.record(key, judged)
+    const { verdict } = judged
     failures = verdict.better === null && verdict.unreadable === 'failed' ? failures + 1 : 0
     if (failures >= MAX_FAILURES_IN_A_ROW) {
       stops.set(label, `failed ${failures} judgements in a row; the last: ${verdict.reason}`)

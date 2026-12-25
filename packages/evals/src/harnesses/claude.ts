@@ -12,8 +12,11 @@ const SETTINGS_FILE = '.claude/settings.json'
 
 const MODELS = { fast: 'claude-haiku-5-5', standard: 'claude-sonnet-5-5', deep: 'claude-opus-5-6' }
 
-/** Built-in tools no run needs: scheduling, plan mode, worktrees, and claude.ai and app features. */
+/** Built-in tools no run needs: sub-agents, scheduling, plan mode, worktrees, and claude.ai and app features. */
 const DENIED_TOOLS = [
+  'Agent',
+  'ListAgents',
+  'SendMessage',
   'Workflow',
   'Monitor',
   'RemoteTrigger',
@@ -212,4 +215,32 @@ export const claudeGrader: Harness = {
   ...claude,
   home: { ...claude.home, files: { [SETTINGS_FILE]: settingsJson(GRADER_SETTINGS) } },
   settle: (probe, skills) => settle(GRADER_SETTINGS, probe, skills),
+}
+
+/**
+ * A lean grader's whole system prompt. A grader's input ends by asking for a file, whichever
+ * harness reads it, and this one can only reply.
+ */
+const LEAN_SYSTEM_PROMPT =
+  'You are a careful code reviewer with no tools. Where the request asks you to write a file, reply with exactly what the file would hold, and nothing else.'
+
+/**
+ * Makes a Claude grader judge in one model call: no tools, a short system prompt, and no prompt
+ * cache, since nothing reads a judgement's input twice.
+ *
+ * @param grader - A Claude grader, on whichever model.
+ * @returns The grader, called leanly.
+ */
+export function lean(grader: Harness): Harness {
+  return {
+    ...grader,
+    env: { ...grader.env, DISABLE_PROMPT_CACHING: '1' },
+    command: (request) => [
+      ...grader.command(request),
+      '--tools',
+      '',
+      '--system-prompt',
+      LEAN_SYSTEM_PROMPT,
+    ],
+  }
 }

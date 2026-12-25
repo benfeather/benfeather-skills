@@ -3,7 +3,7 @@ import { appendFile, readFile } from 'node:fs/promises'
 
 import { z } from 'zod'
 
-import { GRADER_EFFORT, type Verdict } from './judge.ts'
+import { GRADER_EFFORT, type Judged, type Verdict } from './judge.ts'
 import { parseJsonLines } from './transcript.ts'
 
 /** The judgement log's file, beside a fixture's run folders. */
@@ -31,8 +31,8 @@ export interface JudgementLog {
    * the effort graders judge at, that didn't fail. A failed judgement is asked again.
    */
   recall(key: JudgementKey): Verdict | undefined
-  /** Appends a judgement, failed or not, with the effort it was made at. */
-  record(key: JudgementKey, verdict: Verdict): Promise<void>
+  /** Appends a judgement, failed or not, with the effort it was made at and what it used. */
+  record(key: JudgementKey, judged: Judged): Promise<void>
 }
 
 const VERDICT_SCHEMA = z.union([
@@ -102,8 +102,8 @@ export async function openJudgementLog(file: string, registration: string): Prom
   return {
     file,
     recall: (key) => reusable.get(identify(logged(key))),
-    record: async (key, verdict) => {
-      const entry = { registration, ...logged(key), effort: GRADER_EFFORT, verdict }
+    record: async (key, judged) => {
+      const entry = { registration, ...logged(key), effort: GRADER_EFFORT, ...judged }
       await appendFile(file, `${JSON.stringify(entry)}\n`)
     },
   }

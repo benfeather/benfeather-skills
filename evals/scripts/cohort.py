@@ -275,10 +275,13 @@ def to_grade(plan: Plan, runs: Sequence[Run]) -> list[tuple[str, str]]:
 
 
 def grade(plan: Plan, limit: int, evals: Evals) -> list[str]:
-    """Grades each pair that is ready, and returns what failed."""
+    """Grades each pair that is ready, in the grader's lean call, and returns what failed."""
     where = ["--fixture", str(plan.fixture), "--runs", str(plan.runs)]
     jobs = [
-        (f"grade {one} against {other}", ["scorecard", *where, "--pair", f"{one},{other}"])
+        (
+            f"grade {one} against {other}",
+            ["scorecard", *where, "--lean", "--pair", f"{one},{other}"],
+        )
         for one, other in to_grade(plan, recorded(plan))
     ]
     return at_once(jobs, limit, evals)
