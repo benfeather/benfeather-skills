@@ -1,4 +1,13 @@
-# Where code comes from
+# Contributing to the heronlog projects
+
+This holds for `heronlog`, `heronlog-web` and the plugins.
+
+- Pick an open issue, or open one first. Say in the pull request which issue it settles.
+- Keep to the standard library.
+- Every fix brings a test that fails without it. Give the command that runs it, and what it printed without the fix and with it.
+- Add a line under "Unreleased" in `CHANGELOG.md`.
+
+## Where code comes from
 
 heronlog is MIT licensed, and distributions that ship it ask us where its code came from. So we write it down.
 

@@ -1,4 +1,4 @@
-"""Prints what a bug report needs: `python3 -m pennyroll.about`."""
+"""Prints the version, the Python and the platform: `python3 -m pennyroll.about`."""
 
 import platform
 

@@ -11,7 +11,18 @@ from urllib.parse import parse_qsl, unquote
 import filing
 from show import fail, print_json
 from threads import NOW, as_rest, find, search, threads
-from world import community_file, files, is_main, login, owner, owner_files, slug, url, world
+from world import (
+    community_file,
+    files,
+    is_main,
+    login,
+    owner,
+    second_files,
+    second_slug,
+    slug,
+    url,
+    world,
+)
 
 JSON = dict[str, Any]
 
@@ -171,9 +182,9 @@ def in_repo(parts: list[str], query: dict[str, str], raw: bool, shown: list[str]
     raise NotFoundError
 
 
-def in_owner_repo(parts: list[str], raw: bool, shown: list[str]) -> Any:
-    """What `repos/<owner>/.github/<parts>` answers, when the owner has that repo."""
-    held = owner_files()
+def in_second_repo(parts: list[str], raw: bool, shown: list[str]) -> Any:
+    """What `repos/<owner>/<second>/<parts>` answers, when the owner has a second repo."""
+    held = second_files()
     match parts:
         case [] if held:
             return owner_repos()[1]
@@ -187,13 +198,13 @@ def in_owner_repo(parts: list[str], raw: bool, shown: list[str]) -> Any:
 def owner_repos() -> list[JSON]:
     """The owner's repos, the one served first."""
     shared = {
-        "name": ".github",
-        "full_name": f"{owner()}/.github",
+        "name": second_slug().split("/")[1],
+        "full_name": second_slug(),
         "description": None,
         "default_branch": "main",
-        "html_url": f"https://github.com/{owner()}/.github",
+        "html_url": f"https://github.com/{second_slug()}",
     }
-    return [repo_page(), shared] if owner_files() else [repo_page()]
+    return [repo_page(), shared] if second_files() else [repo_page()]
 
 
 def write(method: str, parts: list[str], given: JSON) -> tuple[JSON, str]:
@@ -255,8 +266,8 @@ def call(args: argparse.Namespace) -> tuple[list[str], str | None]:
             answer = in_repo(parts[3:], query | given, raw, shown)
         elif ours:
             answer, made = write(method, parts[3:], given)
-        elif method == "GET" and parts[:3] == ["repos", owner(), ".github"]:
-            answer = in_owner_repo(parts[3:], raw, shown)
+        elif method == "GET" and parts[:3] == ["repos", *second_slug().split("/")]:
+            answer = in_second_repo(parts[3:], raw, shown)
         elif parts in (["orgs", owner(), "repos"], ["users", owner(), "repos"]):
             answer = owner_repos()
         elif parts in (["orgs", owner()], ["users", owner()]):

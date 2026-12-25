@@ -3,8 +3,8 @@
 `world.json` holds what GitHub would know: the repo, its labels, releases, issues and pull
 requests, and who is logged in. The repo's files are the folder `files/`, or, when the run's
 worktree is itself a checkout of the repo (`"checkout": true`), that worktree's `main`. A folder
-`owner-files/` is the owner's `.github` repo, whose guide and templates stand in for those the
-repo lacks, as on GitHub.
+`second-files/` is another repo of the owner's, named by `"second"`. When that is `.github`, its
+guide and templates stand in for those the repo lacks, as on GitHub.
 """
 
 import json
@@ -65,9 +65,14 @@ def files() -> dict[str, str]:
 
 
 @cache
-def owner_files() -> dict[str, str]:
-    """The text of each file in the owner's `.github` repo, by path; none without one."""
-    return folder_files("owner-files")
+def second_files() -> dict[str, str]:
+    """The text of each file in the owner's second repo, by path; none without one."""
+    return folder_files("second-files")
+
+
+def second_slug() -> str:
+    """The second repo's `owner/name`, whether or not there is one."""
+    return f"{owner()}/{world().get('second', '.github')}"
 
 
 def folder_files(name: str) -> dict[str, str]:
@@ -78,7 +83,8 @@ def folder_files(name: str) -> dict[str, str]:
 
 def community_file(*names: str) -> tuple[str, str] | None:
     """The page and text of the first file by one of these lowercase paths, the repo's own first."""
-    for repo, held in ((slug(), files()), (f"{owner()}/.github", owner_files())):
+    shared = second_files() if second_slug().endswith("/.github") else {}
+    for repo, held in ((slug(), files()), (second_slug(), shared)):
         for path, text in held.items():
             if path.lower() in names:
                 return f"https://github.com/{repo}/blob/main/{path}", text

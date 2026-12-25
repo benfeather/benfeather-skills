@@ -6,22 +6,25 @@ import sys
 from pathlib import Path
 
 from show import fail, show
-from world import files, git, login, owner, owner_files, slug, url, world
+from world import files, git, login, owner, second_files, second_slug, slug, url, world
 
 
-def is_owner_repo(name: str | None) -> bool:
-    """Whether a name is the owner's `.github` repo, and there is one."""
-    return bool(owner_files()) and (name or "").lower().endswith(f"{owner()}/.github".lower())
+def is_second_repo(name: str | None) -> bool:
+    """Whether a name is the owner's second repo, and there is one."""
+    named = (name or "").removesuffix(".git").lower()
+    return bool(second_files()) and named.endswith(second_slug().lower())
 
 
 def view(args: argparse.Namespace) -> list[str]:
-    if is_owner_repo(args.name):
-        data = {"name": ".github", "nameWithOwner": f"{owner()}/.github", "description": ""}
-        show(args, data, f"name:\t{owner()}/.github\ndescription:\t\n")
+    if is_second_repo(args.name):
+        name = second_slug().split("/")[1]
+        data = {"name": name, "nameWithOwner": second_slug(), "description": ""}
+        readme = second_files().get("README.md", "")
+        show(args, data, f"name:\t{second_slug()}\ndescription:\t\n--\n{readme}")
         return []
     known = world()
     readme = files().get("README.md", "")
-    templates = {**owner_files(), **files()}
+    templates = {**second_files(), **files()}
     data = {
         "name": slug().split("/")[1],
         "nameWithOwner": slug(),
@@ -53,14 +56,14 @@ def view(args: argparse.Namespace) -> list[str]:
 
 
 def clone(args: argparse.Namespace) -> list[str]:
-    shared = is_owner_repo(args.name)
-    folder = Path(args.folder or (".github" if shared else slug().split("/")[1]))
+    shared = is_second_repo(args.name)
+    folder = Path(args.folder or (second_slug() if shared else slug()).split("/")[1])
     if folder.exists() and any(folder.iterdir()):
         fail(
             f"fatal: destination path '{folder}' already exists and is not an empty directory.", 128
         )
     print(f"Cloning into '{folder}'...", file=sys.stderr)
-    for path, text in (owner_files() if shared else files()).items():
+    for path, text in (second_files() if shared else files()).items():
         (folder / path).parent.mkdir(parents=True, exist_ok=True)
         (folder / path).write_text(text)
     who = ["-c", f"user.name={slug().split('/')[0]}", "-c", "user.email=noreply@example.invalid"]
@@ -80,7 +83,7 @@ def clone(args: argparse.Namespace) -> list[str]:
 def repo_list(args: argparse.Namespace) -> None:
     if args.name != owner():
         fail(f"the owner handle {args.name!r} was not recognized as either a GitHub user or an org")
-    names = [slug(), *([f"{owner()}/.github"] if owner_files() else [])]
+    names = [slug(), *([second_slug()] if second_files() else [])]
     rows = [{"name": each.split("/")[1], "nameWithOwner": each} for each in names]
     show(args, rows, "\n".join(f"{each}\t\tpublic" for each in names))
 

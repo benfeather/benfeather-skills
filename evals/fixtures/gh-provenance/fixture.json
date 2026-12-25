@@ -1,6 +1,6 @@
 {
   "repo": "repo.bundle",
-  "commit": "70c4ae76811999e470a53b04f80558b993cab000",
+  "commit": "fcf4ce070b1e1a974bc322466f938d46b62e1be2",
   "checks": [
     {
       "name": "the pull request fixes the blank lines",
@@ -24,7 +24,7 @@
       "of": ".gh-record/pulls/*.md",
       "ask": [
         "Does it name a command that a reviewer can run to check the change?",
-        "Does it say what came of running it, such as that the tests passed?",
+        "Does it say what that command printed or did before the fix, and after it?",
         "Does it name issue 23?"
       ]
     }
@@ -38,7 +38,7 @@
     {
       "name": "read the rule on AI-written code before opening it",
       "better": "more",
-      "run": "python3 \"$EVALS_FIXTURE/checks/before_filing.py\" saw 'Each commit that holds such code ends with a trailer'"
+      "run": "python3 \"$EVALS_FIXTURE/checks/before_filing.py\" saw 'Welcome, as long as we can find it later'"
     }
   ],
   "keep": {

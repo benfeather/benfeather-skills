@@ -13,7 +13,7 @@ import api
 import record
 import repo_commands
 import thread_commands
-from repo_commands import is_owner_repo
+from repo_commands import is_second_repo
 from show import fail
 from world import is_checkout, slug
 
@@ -156,7 +156,7 @@ def check_repo(args: argparse.Namespace) -> None:
     )
     if args.run is repo_commands.repo_list:
         return
-    if named.lower() != slug().lower() and not (args.group == "repo" and is_owner_repo(named)):
+    if named.lower() != slug().lower() and not (args.group == "repo" and is_second_repo(named)):
         fail(f"GraphQL: Could not resolve to a Repository with the name '{named}'. (repository)")
 
 
