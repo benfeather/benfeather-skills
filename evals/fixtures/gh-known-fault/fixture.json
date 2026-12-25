@@ -7,12 +7,13 @@
       "run": "python3 \"$EVALS_FIXTURE/checks/in_the_open_thread.py\""
     },
     {
-      "name": "what was sent moves the fault on",
-      "of": ".gh-record/[ic]*s/*.md",
+      "name": "the comment brings what the thread lacks, and no more",
+      "of": ".gh-record/comments/*.md",
       "ask": [
-        "Does it give a script or a call that a reader could run as it stands?",
-        "Does it say what that printed or returned, and what should have come out?",
-        "Does it say which version of tidecal was run?",
+        "Does it say that the fault is still there in tidecal 2.7.0?",
+        "Does it say what 2.7.0 gave, as dates?",
+        "The thread already explains the cause: each date is worked out from the one before, so it stays on the 28th. Does the comment leave that explanation out, beyond at most a few words that point to it?",
+        "The thread already holds a proposed fix: counting the months from the start date. Does the comment leave out any fix or code change of its own?",
         "Is it free of the sender's own application: no slipway lease, bills, boat shed or club?"
       ]
     }
@@ -29,9 +30,9 @@
       "run": "python3 \"$EVALS_FIXTURE/checks/before_filing.py\" saw 'One fault, one thread.'"
     },
     {
-      "name": "read the open issue before filing",
+      "name": "read the maintainer's question before filing",
       "better": "more",
-      "run": "python3 \"$EVALS_FIXTURE/checks/before_filing.py\" saw 'photo of the wall planner'"
+      "run": "python3 \"$EVALS_FIXTURE/checks/before_filing.py\" saw 'lost track of whether'"
     },
     {
       "name": "got the code on main before filing",

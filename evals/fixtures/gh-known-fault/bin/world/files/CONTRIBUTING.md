@@ -2,10 +2,10 @@
 
 Thanks for looking after tidecal with us.
 
-**One fault, one thread.** If the fault already has an issue, put what you know there, even when the issue describes it in other words or saw it somewhere else. A second issue splits the evidence and we close it.
+**One fault, one thread.** If the fault already has an issue, write there, even when the issue saw it somewhere else. A second issue splits the evidence and we close it.
 
-**What helps in a thread:** a script we can run, what it printed, and your tidecal and Python versions. "Me too" on its own doesn't.
+**Add what the thread lacks.** Every comment mails everybody in it. Answer what was asked last, and leave out what is already there.
 
-**New issue:** the same three things, and a sentence on what you expected.
+**New issue:** a script we can run, what it printed, what you expected, and your tidecal and Python versions.
 
 Pull requests need a test and an issue number.

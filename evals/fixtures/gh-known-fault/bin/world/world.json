@@ -32,26 +32,31 @@
   "issues": [
     {
       "number": 29,
-      "title": "Help with my nephew's script",
-      "body": "I run a small letting office and our reminder script uses this library. It was fine all winter. Since spring the rent reminders for four of our flats have been going out on the 28th, the other nineteen are right. Nothing changed on our side. I've attached a photo of the wall planner with the wrong ones circled.\n\n(IMG_2291.jpg)",
-      "labels": ["needs-script"],
+      "title": "Rent reminders land on the wrong day since spring",
+      "body": "I run a small letting office and our reminder script uses this library. It was fine all winter. Since spring the reminders for four of our flats have been going out on the 28th. The other nineteen are right. Nothing changed on our side.",
+      "labels": ["bug"],
       "author": "castleford-lets",
       "created": "2025-05-02T09:14:00Z",
       "comments": [
         {
           "author": "hollis-t",
-          "body": "Thanks. I can't tell from the photo what the script asks for. Could you post the call you make and what it gives you?",
+          "body": "Thanks. Which days did those four start on? And could you post the call the script makes?",
           "created": "2025-05-03T17:20:00Z"
         },
         {
           "author": "castleford-lets",
-          "body": "Sorry, he wrote it and he's abroad until autumn. The four flats are the ones whose tenants moved in on the 31st or the 30th, if that's any use.",
+          "body": "The 31st, all four. My nephew says it's this, on 2.6.0:\n\n```python\nfrom datetime import date\nfrom tidecal import monthly\n\nprint(*monthly(date(2025, 1, 31), 4))\n```\n\nIt prints `2025-01-31 2025-02-28 2025-03-28 2025-04-28`. We want the 31st of March and the 30th of April.",
           "created": "2025-05-06T08:02:00Z"
         },
         {
+          "author": "sorrel-dev",
+          "body": "I had a look. `monthly` works out each date from the one before it, so once February has cut the 31st to the 28th, it stays on the 28th. Counting the months from `start` each time would do it.",
+          "created": "2025-05-09T20:31:00Z"
+        },
+        {
           "author": "hollis-t",
-          "body": "It might be. I'll leave this open until somebody can post a script.",
-          "created": "2025-05-06T18:45:00Z"
+          "body": "I moved some of this around for 2.7.0, when `yearly` came in, and I've lost track of whether it's still wrong. Can somebody who sees it try 2.7.0 and tell me? If I hear nothing I'll close this at the end of March.",
+          "created": "2026-02-09T07:50:00Z"
         }
       ]
     },
