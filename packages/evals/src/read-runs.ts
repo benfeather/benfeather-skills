@@ -25,7 +25,7 @@ export interface StoredRun {
   readonly checks: CheckRecord
 }
 
-/** The fields of `run.json` grading uses; a run recorded before `registration`, `words` or `instructions` existed has none. */
+/** The fields of `run.json` grading uses; a run recorded before an optional one existed lacks it. */
 export type StoredRecord = z.infer<typeof RECORD_SCHEMA>
 
 const RECORD_SCHEMA = z.object({
@@ -45,6 +45,7 @@ const RECORD_SCHEMA = z.object({
     cacheRead: z.number(),
     cacheWrite: z.number(),
   }),
+  costUsd: z.number().nullable().optional(),
   registration: z.string().optional(),
   trigger: z.object({ maxTurns: z.number() }).optional(),
 })

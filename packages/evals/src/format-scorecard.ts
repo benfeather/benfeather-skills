@@ -1,6 +1,7 @@
 import type { Unreadable } from './grader-answer.ts'
 import { alphaOf, type KeepRule } from './keep-rule.ts'
 import type { Cohort, Scorecard } from './cohort.ts'
+import { costAgainst, dollars } from './format-cost.ts'
 import { countSection } from './format-counts.ts'
 import { recheckLines } from './format-rechecks.ts'
 import { reachText } from './format-reach.ts'
@@ -65,6 +66,8 @@ function row(summary: ConditionSummary): string {
     percent(summary.checkPassRate),
     String(summary.medianTurns),
     `${tokens.input} / ${tokens.output}`,
+    summary.medianCostUsd === null ? NONE : dollars(summary.medianCostUsd),
+    summary.medianProductWords === null ? NONE : String(summary.medianProductWords),
     activation(summary),
   ]
   return `| ${cells.join(' | ')} |`
@@ -74,13 +77,14 @@ function row(summary: ConditionSummary): string {
  * Formats one keep verdict.
  *
  * @param verdict - The verdict.
+ * @param conditions - The cohort's summaries, for what the two conditions' runs cost.
  * @returns A Markdown list item.
  */
-function verdictLine(verdict: KeepVerdict): string {
-  if (verdict.keep === null) {
-    return `- ${verdict.condition}: **no verdict**: ${verdict.withheld}`
-  }
-  return `- ${verdict.condition}: **${verdict.keep ? 'keep' : 'cut'}** (margin ${score(verdict.margin)} over ${verdict.baseline}, ${pValue(verdict.p)})`
+function verdictLine(verdict: KeepVerdict, conditions: readonly ConditionSummary[]): string {
+  const { condition, baseline } = verdict
+  if (verdict.keep === null) return `- ${condition}: **no verdict**: ${verdict.withheld}`
+  const cost = costAgainst(conditions, [condition, baseline])
+  return `- ${condition}: **${verdict.keep ? 'keep' : 'cut'}** (margin ${score(verdict.margin)} over ${baseline}, ${pValue(verdict.p)})${cost}`
 }
 
 /**
@@ -98,13 +102,14 @@ function reachLines(summary: ConditionSummary): string[] {
  * Formats the tie pair's verdict.
  *
  * @param verdict - The verdict.
+ * @param conditions - The cohort's summaries, for what the two conditions' runs cost.
  * @returns A Markdown list item.
  */
-function tieLine(verdict: TieVerdict): string {
+function tieLine(verdict: TieVerdict, conditions: readonly ConditionSummary[]): string {
   const head = `- ${verdict.pair.join(' against ')}:`
   return verdict.winner === null
     ? `${head} **no winner**: ${verdict.withheld}`
-    : `${head} **${verdict.winner}** wins on ${verdict.by} (margin ${score(verdict.margin)}, ${pValue(verdict.p)})`
+    : `${head} **${verdict.winner}** wins on ${verdict.by} (margin ${score(verdict.margin)}, ${pValue(verdict.p)})${costAgainst(conditions, verdict.pair)}`
 }
 
 /**
@@ -153,13 +158,13 @@ function section(cohort: Cohort): string {
   return [
     `## ${cohort.harness} ${cohort.model} (${cohort.effort}), graded by ${cohort.grader}`,
     '',
-    '| Condition | Runs | Words | Score | Spread | Checks | Turns | Tokens in / out | Activation |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| Condition | Runs | Words | Score | Spread | Checks | Turns | Tokens in / out | Cost | Product words | Activation |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...cohort.conditions.map(row),
     '',
     ...cohort.conditions.flatMap(reachLines),
-    ...cohort.verdicts.map(verdictLine),
-    ...(cohort.tie === null ? [] : [tieLine(cohort.tie)]),
+    ...cohort.verdicts.map((verdict) => verdictLine(verdict, cohort.conditions)),
+    ...(cohort.tie === null ? [] : [tieLine(cohort.tie, cohort.conditions)]),
     `- ${cohort.judgements.length} pairwise judgements, each pair in ${cohort.orders === 'one' ? 'one order' : 'both orders'}: ${count('failed')} failed (the grader gave no verdict), ${count('malformed')} malformed, ${count('skipped')} skipped`,
     ...(cohort.stopped === null
       ? []
@@ -173,7 +178,7 @@ function section(cohort: Cohort): string {
 
 /**
  * Formats a scorecard for a reader: which runs' checks were amended or replayed, then per cohort, a table of conditions (word count, mean score
- * with its spread, check pass rate, median turns and tokens, activation rate), how each
+ * with its spread, check pass rate, median turns, tokens and cost, the words of a prose product, activation rate), how each
  * condition's skills were reached, each keep verdict and the tie pair's, with the margin and p-value it rests on, then its behaviour counts, if
  * any, and why each pair's preferred side was preferred.
  *

@@ -15,6 +15,8 @@ export interface FakeRun {
   readonly skills?: readonly string[]
   readonly words?: number
   readonly turns?: number
+  /** What its agent cost in dollars; not reported by default. */
+  readonly costUsd?: number
   /** How its agent exited; 0 by default. */
   readonly exitCode?: number
   /** Its user-level instructions; none by default. */
@@ -69,6 +71,7 @@ export async function writeFakeRuns(
         exitCode: run.exitCode ?? 0,
         completed: true,
         turns,
+        costUsd: run.costUsd ?? null,
         tokens: { input: 10, output: 5, cacheRead: 100, cacheWrite: 0 },
         registration: registrationOf(fixture),
         ...(run.maxTurns === undefined

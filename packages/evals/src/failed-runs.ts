@@ -8,8 +8,8 @@ import type { StoredRun } from './read-runs.ts'
  * @param run - The run.
  * @returns True when it did. A run that failed after changing something is its agent's own work.
  */
-export function failedEmpty({ record, diff }: Pick<StoredRun, 'record' | 'diff'>): boolean {
-  return record.exitCode !== 0 && diff.trim() === ''
+export function failedEmpty(run: StoredRun): boolean {
+  return run.record.exitCode !== 0 && run.diff.trim() === ''
 }
 
 /**
