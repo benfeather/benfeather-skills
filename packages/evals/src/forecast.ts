@@ -45,7 +45,7 @@ function part(what: string, usd: number | null, basis: string): string {
  *
  * @param dir - The fixture's folder of runs, which may not exist yet.
  * @param left - The runs to make and the most judgements to ask for.
- * @returns One line: the runs, the judgements and, when both have a price, the total.
+ * @returns One line: the runs, the judgements and, when there are both and each has a price, the total.
  * @throws EvalsError `bad-run` when a subfolder is not a run folder.
  */
 export async function forecast(dir: string, left: Left): Promise<string> {
@@ -71,6 +71,6 @@ export async function forecast(dir: string, left: Left): Promise<string> {
             `the ${judgements.length} recorded`,
           ),
         ]),
-    ...(usd === null ? [] : [`${dollars(usd)} in all`]),
+    ...(usd === null || left.runs === 0 || left.judgements === 0 ? [] : [`${dollars(usd)} in all`]),
   ].join('; ')
 }

@@ -105,7 +105,7 @@ describe('forecast', () => {
   it('prices judgements alone, by those whose cost was kept', async () => {
     const dir = await recorded('ungraded', [], [{ costUsd: 0.02 }, {}])
     const text = await forecast(dir, { runs: 0, judgements: 50 })
-    expect(text).toContain('$1.00 in all')
+    expect(text).toContain('$1.00')
     expect(text).not.toContain('runs')
   })
 
