@@ -1,4 +1,4 @@
-import { cp, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { spawnExec } from '../src/exec.ts'
@@ -82,8 +82,7 @@ export async function declareCounts(
   kept: KeptFixture,
   counts: readonly object[],
 ): Promise<Fixture> {
-  const { dir } = await kept.read()
-  const json: object = JSON.parse(await readFile(join(dir, 'fixture.json'), 'utf8'))
-  await kept.edit('fixture.json', JSON.stringify({ ...json, counts }))
+  const { repo, commit, checks, keep } = await kept.read()
+  await kept.edit('fixture.json', JSON.stringify({ repo, commit, checks, keep, counts }))
   return kept.read()
 }

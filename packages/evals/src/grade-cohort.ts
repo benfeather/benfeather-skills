@@ -1,22 +1,23 @@
-import { checkOnce } from './check-run.ts'
+import { type Checking, checkOnce } from './check-run.ts'
 import { crossPairInputs, type PairShowing } from './cohort-pairs.ts'
+import type { Cohort } from './cohort.ts'
 import { compareCounts } from './compare-counts.ts'
 import type { Harness } from './harness.ts'
 import { inSequence } from './in-sequence.ts'
 import { graderLabel, judgePairs, type PairJudging } from './judge-pairs.ts'
 import type { StoredRun } from './read-runs.ts'
-import type { CheckContext } from './run-checks.ts'
-import { type Cohort, keepVerdicts, summarise, tieVerdict } from './scorecard.ts'
+import { keepVerdicts, summarise, tieVerdict } from './scorecard.ts'
 import { whysOf } from './why.ts'
 
 /**
  * What grading reaches outside itself: what checks reach, who grades each harness's runs, and in
  * how many orders.
  */
-export interface GradingContext extends CheckContext, Pick<PairShowing, 'orders'> {
-  /** The grader for a harness's runs: its harness, whose standard tier is the model it judges on. */
-  readonly graderFor: (harness: string) => Harness
-}
+export type GradingContext = Checking['context'] &
+  Pick<PairShowing, 'orders'> & {
+    /** The grader for a harness's runs: its harness, whose standard tier is the model it judges on. */
+    readonly graderFor: (harness: string) => Harness
+  }
 
 /** A cohort's runs: all of one harness, model and effort, and at least one. */
 export type CohortRuns = readonly [StoredRun, ...StoredRun[]]

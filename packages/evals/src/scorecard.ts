@@ -1,11 +1,8 @@
 import { mean, median, share, shared } from './averages.ts'
-import type { CountComparison } from './compare-counts.ts'
 import type { Better, Verdict } from './judge.ts'
 import { alphaOf, type KeepRule, reaches } from './keep-rule.ts'
-import type { Orders } from './pair-order.ts'
 import { lowestP, permutationP } from './permutation-test.ts'
 import type { StoredRun } from './read-runs.ts'
-import type { Recheck } from './rechecks.ts'
 import type { CheckResult } from './run-checks.ts'
 import { type SkillReach, skillReach } from './skill-reach.ts'
 import type { WhySummary } from './why-log.ts'
@@ -133,42 +130,6 @@ export type Why = {
   /** The judgements between the two: how many preferred it, and how many gave a verdict. */
   readonly judgements: { readonly preferring: number; readonly readable: number }
 } & (WhySummary | { readonly withheld: string })
-
-/** The runs of one harness, model and effort, graded against each other. */
-export interface Cohort {
-  readonly harness: string
-  readonly model: string
-  readonly effort: string
-  /** The grader's harness and model. */
-  readonly grader: string
-  /** How many orders each pair of runs was judged in. */
-  readonly orders: Orders
-  /**
-   * Why the grader stopped, when it had by the end of this cohort; its judgements from then on
-   * are skipped. Null when it hadn't.
-   */
-  readonly stopped: string | null
-  readonly conditions: readonly ConditionSummary[]
-  readonly verdicts: readonly KeepVerdict[]
-  /** Null when the keep rule names no tie pair, or either of the pair did not run. */
-  readonly tie: TieVerdict | null
-  /** One for each pair the verdicts settle, less those where neither side was preferred. */
-  readonly why: readonly Why[]
-  readonly judgements: readonly Judgement[]
-  /** The fixture's behaviour counts, for every two conditions; absent when it declares none. */
-  readonly counts?: readonly CountComparison[]
-}
-
-/** A fixture's graded runs. */
-export interface Scorecard {
-  readonly fixture: string
-  /** The rubric, keep rule, checks, check scripts and counts the runs were graded under, as `registrationOf` digests them. */
-  readonly registration: string
-  readonly keep: KeepRule
-  /** The runs whose checks were amended or replayed after they were first recorded; often none. */
-  readonly rechecks: readonly Recheck[]
-  readonly cohorts: readonly Cohort[]
-}
 
 /** A run with its check results. */
 export interface CheckedRun {

@@ -1,14 +1,13 @@
 import type { Unreadable } from './grader-answer.ts'
 import { alphaOf, type KeepRule } from './keep-rule.ts'
+import type { Cohort, Scorecard } from './cohort.ts'
 import { countSection } from './format-counts.ts'
 import { recheckLines } from './format-rechecks.ts'
 import { reachText } from './format-reach.ts'
 import { pValue } from './p-value.ts'
 import {
-  type Cohort,
   type ConditionSummary,
   type KeepVerdict,
-  type Scorecard,
   type Skipped,
   type TieVerdict,
   type Why,

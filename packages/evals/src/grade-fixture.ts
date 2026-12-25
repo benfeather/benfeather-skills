@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 
+import type { Scorecard } from './cohort.ts'
 import { type CohortRuns, gradeCohort, type GradingContext } from './grade-cohort.ts'
 import { narrowToPair } from './grade-pair.ts'
 import { inSequence } from './in-sequence.ts'
@@ -7,7 +8,6 @@ import type { Fixture } from './load-fixture.ts'
 import type { StoredRun } from './read-runs.ts'
 import { rechecksOf } from './rechecks.ts'
 import { readRegistered } from './registered-runs.ts'
-import type { Scorecard } from './scorecard.ts'
 import { writeScorecard } from './write-scorecard.ts'
 
 /** A graded fixture: its scorecard, and the same as Markdown for a reader. */
