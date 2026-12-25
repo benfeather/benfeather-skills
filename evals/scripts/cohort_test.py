@@ -44,7 +44,9 @@ class FakeEvals:
         if arguments[0] == "seal":
             refusal = self.unsealable
             return subprocess.CompletedProcess(arguments, int(refusal is not None), refusal, "")
-        flags = dict(zip(arguments[1::2], arguments[2::2], strict=True))
+        lean = "--lean" in arguments
+        valued = [each for each in arguments[1:] if each != "--lean"]
+        flags = dict(zip(valued[::2], valued[1::2], strict=True)) | ({"--lean": ""} if lean else {})
         with self.lock:
             self.calls.append(flags)
             self.started += 1
@@ -143,6 +145,8 @@ class CohortDriver(DriverCase):
             self.assertEqual(self.conditions().count(name), 2)
         pairs = [call["--pair"] for call in self.evals.calls if "--pair" in call]
         self.assertCountEqual(pairs, ["current,none", "rewrite,current", "rewrite,none"])
+        for call in self.evals.calls:
+            self.assertEqual("--lean" in call, "--pair" in call)
         self.assertIn("rewrite: **settled**", output)
 
     def test_makes_a_round_of_every_condition_before_the_next(self) -> None:

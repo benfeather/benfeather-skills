@@ -1,6 +1,7 @@
 import { mean, median, share, shared } from './averages.ts'
 import type { Better, Verdict } from './judge.ts'
 import { alphaOf, type KeepRule, reaches } from './keep-rule.ts'
+import type { Orders } from './pair-order.ts'
 import { lowestP, permutationP } from './permutation-test.ts'
 import type { StoredRun } from './read-runs.ts'
 import type { Recheck } from './rechecks.ts'
@@ -139,6 +140,8 @@ export interface Cohort {
   readonly effort: string
   /** The grader's harness and model. */
   readonly grader: string
+  /** How many orders each pair of runs was judged in. */
+  readonly orders: Orders
   /**
    * Why the grader stopped, when it had by the end of this cohort; its judgements from then on
    * are skipped. Null when it hadn't.

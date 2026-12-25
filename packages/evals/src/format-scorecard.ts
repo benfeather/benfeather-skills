@@ -1,4 +1,4 @@
-import type { Unreadable } from './judge.ts'
+import type { Unreadable } from './grader-answer.ts'
 import { alphaOf, type KeepRule } from './keep-rule.ts'
 import { recheckLines } from './format-rechecks.ts'
 import { reachText } from './format-reach.ts'
@@ -172,7 +172,7 @@ function section(cohort: Cohort): string {
     ...cohort.conditions.flatMap(reachLines),
     ...cohort.verdicts.map(verdictLine),
     ...(cohort.tie === null ? [] : [tieLine(cohort.tie)]),
-    `- ${cohort.judgements.length} pairwise judgements: ${count('failed')} failed (the grader gave no verdict), ${count('malformed')} malformed, ${count('skipped')} skipped`,
+    `- ${cohort.judgements.length} pairwise judgements, each pair in ${cohort.orders === 'one' ? 'one order' : 'both orders'}: ${count('failed')} failed (the grader gave no verdict), ${count('malformed')} malformed, ${count('skipped')} skipped`,
     ...(cohort.stopped === null
       ? []
       : [
