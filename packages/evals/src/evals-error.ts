@@ -6,6 +6,7 @@ export type EvalsReason =
   | 'command-failed'
   | 'no-runs'
   | 'bad-run'
+  | 'failed-run'
   | 'not-registered'
   | 'stray-skills'
   | 'missing-skills'

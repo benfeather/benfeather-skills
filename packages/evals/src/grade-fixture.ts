@@ -71,7 +71,7 @@ export function labelsOf(runs: readonly StoredRun[]): string[] {
  * @returns The scorecard and its Markdown report.
  * @throws EvalsError `no-runs` when the fixture or either of the pair has none, `bad-condition`
  *   when the pair isn't two different names, `bad-run` when a run folder is
- *   malformed, and `not-registered` when a run was made under another rubric, keep rule,
+ *   malformed, `failed-run` when a run failed and changed nothing, and `not-registered` when a run was made under another rubric, keep rule,
  *   checks or check scripts.
  */
 export async function gradeFixture(

@@ -37,6 +37,7 @@ const RECORD_SCHEMA = z.object({
   model: z.string(),
   effort: z.string(),
   startedAt: z.string(),
+  exitCode: z.number(),
   turns: z.number(),
   tokens: z.object({
     input: z.number(),
