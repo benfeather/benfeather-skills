@@ -31,6 +31,8 @@ export interface JudgementLog {
    * the effort graders judge at, that didn't fail. A failed judgement is asked again.
    */
   recall(key: JudgementKey): Verdict | undefined
+  /** Tells whether a judgement was made that {@link recall} would look at, failed or not. */
+  asked(key: JudgementKey): boolean
   /** Appends a judgement, failed or not, with the effort it was made at and what it used. */
   record(key: JudgementKey, judged: Judged): Promise<void>
 }
@@ -90,11 +92,13 @@ function identify(key: LoggedKey): string {
 export async function openJudgementLog(file: string, registration: string): Promise<JudgementLog> {
   const text = await readFile(file, 'utf8').catch(() => '')
   const reusable = new Map<string, Verdict>()
+  const asked = new Set<string>()
   for (const line of parseJsonLines(text)) {
     const entry = ENTRY_SCHEMA.safeParse(line)
     if (!entry.success || entry.data.registration !== registration) continue
     const { verdict, effort } = entry.data
     if (effort !== GRADER_EFFORT) continue
+    asked.add(identify(entry.data))
     if (verdict.better !== null || verdict.unreadable !== 'failed') {
       reusable.set(identify(entry.data), verdict)
     }
@@ -102,6 +106,7 @@ export async function openJudgementLog(file: string, registration: string): Prom
   return {
     file,
     recall: (key) => reusable.get(identify(logged(key))),
+    asked: (key) => asked.has(identify(logged(key))),
     record: async (key, judged) => {
       const entry = { registration, ...logged(key), effort: GRADER_EFFORT, ...judged }
       await appendFile(file, `${JSON.stringify(entry)}\n`)

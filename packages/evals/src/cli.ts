@@ -78,8 +78,10 @@ are kept per grader, so changing it asks for them all again.
 --lean asks each judgement of a Claude grader in one model call, with no tools and
 no prompt cache, for about two thirds of the cost. Its verdicts and the default
 call's share one log, so each reuses the other's. A Codex grader refuses it.
---orders one judges each pair once, alternating which side each run is shown on, for
-half the judgements of both, the default. It reuses judgements made in both.
+Each pair is judged once, alternating which side each run is shown on, so that each
+condition is change A in half the pairs. --orders both judges it once each way, for
+twice the judgements, and reuses those made in one. Without --orders, a cohort
+already judged in both keeps them.
 --pair grades the runs of two conditions alone, into scorecard-<one>-vs-<other>
 files of their own: by the keep rule when one is its baseline, else as its tie
 pair, leaving the fixture's registration as it is.
@@ -113,7 +115,7 @@ const { values, positionals } = parseArgs({
     grader: { type: 'string' },
     pair: { type: 'string' },
     lean: { type: 'boolean', default: false },
-    orders: { type: 'string', default: 'both' },
+    orders: { type: 'string' },
     instruct: { type: 'string' },
     trigger: { type: 'string' },
     tier: { type: 'string', default: 'standard' },

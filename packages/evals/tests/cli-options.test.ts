@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { chosenHarness, chosenTurns, gradingOptions, UsageError } from '../src/cli-options.ts'
 
 /** The `scorecard` flags as they are when none is given. */
-const DEFAULTS = { grader: undefined, lean: false, orders: 'both' }
+const DEFAULTS = { grader: undefined, lean: false }
 
 const REQUEST = { prompt: 'Judge.', model: 'model-x', effort: 'medium' } as const
 
@@ -28,6 +28,11 @@ describe('gradingOptions', () => {
 
   it('refuses a grader it can’t read', () => {
     expect(() => gradingOptions({ ...DEFAULTS, grader: 'codex' })).toThrow(UsageError)
+  })
+
+  it('leaves the orders to the cohort unless told', () => {
+    expect(gradingOptions(DEFAULTS).orders).toBeUndefined()
+    expect(gradingOptions({ ...DEFAULTS, orders: 'both' }).orders).toBe('both')
   })
 
   it('refuses a number of orders it doesn’t know', () => {

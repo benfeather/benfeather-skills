@@ -80,12 +80,12 @@ function chosenGrader(name: string): Harness {
 export interface GradingFlags {
   readonly grader?: string | undefined
   readonly lean: boolean
-  readonly orders: string
+  readonly orders?: string | undefined
 }
 
 /**
  * Reads how judgements are made: who grades (the grader `--grader` names, else each harness's
- * default), whether in the lean call, and in how many orders.
+ * default), whether in the lean call, and in how many orders, if `--orders` says.
  *
  * @param flags - The flags' values.
  * @returns That part of the grading context.
@@ -93,7 +93,7 @@ export interface GradingFlags {
  *   `--lean` meets a grader that has no lean call.
  */
 export function gradingOptions(flags: GradingFlags): Pick<GradingContext, 'graderFor' | 'orders'> {
-  const orders = oneOf('orders', flags.orders, ORDERS)
+  const orders = flags.orders === undefined ? undefined : oneOf('orders', flags.orders, ORDERS)
   const named = flags.grader === undefined ? undefined : chosenGrader(flags.grader)
   return {
     orders,

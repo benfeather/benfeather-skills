@@ -28,10 +28,11 @@ async function openLog(
   )
   const others = [...new Set(amended)].filter((each) => each !== registration)
   const earlier = await Promise.all(others.map((each) => openJudgementLog(file, each)))
+  const logs = [log, ...earlier]
   return {
     ...log,
-    recall: (key) =>
-      [log, ...earlier].map((each) => each.recall(key)).find((verdict) => verdict !== undefined),
+    recall: (key) => logs.map((each) => each.recall(key)).find((verdict) => verdict !== undefined),
+    asked: (key) => logs.some((each) => each.asked(key)),
   }
 }
 

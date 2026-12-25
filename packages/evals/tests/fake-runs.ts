@@ -34,17 +34,19 @@ export interface FakeRun {
  * @param runsDir - Where run folders go, one subfolder per fixture.
  * @param fixture - The fixture they ran.
  * @param runs - What each run did.
+ * @param firstSecond - When the first starts, for runs that join others in the folder.
  */
 export async function writeFakeRuns(
   runsDir: string,
   fixture: Fixture,
   runs: readonly FakeRun[],
+  firstSecond = 0,
 ): Promise<void> {
   await mkdir(join(runsDir, fixture.name), { recursive: true })
   await Promise.all(
     runs.map(async (run, index) => {
       const { condition, diff, harness = 'fake', skills = [], words = 0, turns = 3 } = run
-      const startedAt = new Date(Date.UTC(2026, 11, 7, 0, 0, index)).toISOString()
+      const startedAt = new Date(Date.UTC(2026, 11, 7, 0, 0, firstSecond + index)).toISOString()
       const record: RunRecord = {
         ...EMPTY_TRANSCRIPT,
         fixture: fixture.name,
