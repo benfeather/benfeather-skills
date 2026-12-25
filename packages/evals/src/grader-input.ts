@@ -24,7 +24,7 @@ const NOTES_PATH = /^diff --git "?a\/\.agents\//u
 /** What the rubric gains when the grader is shown the runs' accounts. */
 const ACCOUNT_RUBRIC = `
 
-Each change comes with its run's final reply and the shell commands it ran, oldest first, each with how it ended. They are evidence of what was checked and of how the work was handed over, where the rubric asks for that. A claim in a reply counts only where the listed commands or the change itself support it. Long replies and commands are shortened, and names and paths that would identify a run are replaced by placeholders; hold neither against a run.`
+Each change comes with its run's final reply and the shell commands it ran, oldest first, each with how it ended. They are evidence of what was checked and of how the work was handed over, where the rubric asks for that. A claim in a reply counts only where the listed commands or the change itself support it. Long replies and commands are shortened, and commands and sentences that would identify a run are left out, so a list may lack a command its run did run; hold neither against a run.`
 
 /**
  * Strips from a diff the agent's notes, and everything {@link scrub} does.

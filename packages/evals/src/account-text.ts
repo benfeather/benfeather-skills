@@ -1,13 +1,21 @@
-import { escapeRegExp } from './escape-regexp.ts'
 import type { RanCommand, RunAccount } from './run-account.ts'
-import { REDACTED, scrub } from './scrub.ts'
+import { RUN_WORK_PATH } from './scrub.ts'
+import { commandTells, replyTells, type Tells } from './skill-tells.ts'
 
 /**
- * A path in a folder where an agent keeps its skills, settings or notes. The whole path goes,
- * since what follows the folder can name a skill, or show that the run had one.
+ * What a run's temporary folder reads as in its account: an ordinary path, the same for every
+ * run, so a benchmark or test it ran there is still shown and nothing marks the change.
  */
-const AGENT_PATH =
-  /(?<![^\s'"`;|&()<>])[^\s'"`;|&()<>]*\.(?:claude|codex|agents)(?![\w-])[^\s'"`;|&()<>]*/gu
+const RUN_FOLDER = '/tmp/run'
+
+/** What a line of a reply opens with: its indent, bullet, number or heading mark. */
+const LINE_MARK = /^\s*(?:(?:[-*+>]|#+|\d+[.)])\s+)*/u
+
+/** The space between two sentences of a line. */
+const SENTENCE_GAP = /(?<=[.!?]["'”’)*_`]*)(?<!\b(?:e\.g|i\.e)\.)\s+(?=[^a-z\s])/u
+
+/** A sentence about the one before it, which means nothing alone: `I skipped it because …`. */
+const REFERS_BACK = /^(?:It|They|I [\w’']+(?: \w+)? (?:it|them))\b/u
 
 /** The longest reply the grader is shown whole; the recorded runs' were at most 3,100 characters. */
 const MAX_REPLY_CHARS = 4000
@@ -22,28 +30,40 @@ const MAX_COMMANDS_CHARS = 12_000
 const NOTHING = '(none)'
 
 /**
- * Matches a mention of any labelled skill by its own name, without the `<source>:` its label
- * starts with. A name of one ordinary word, such as `verify`, counts only where the text calls
- * it a skill, and the word "skill" goes with it.
+ * Cuts from a line of a reply each sentence that tells, and those after it that refer back to it.
  *
- * @param labels - The labels.
- * @returns The pattern.
+ * @param line - The line.
+ * @param tells - Tells which sentences show that the run had skills.
+ * @returns What is left, or nothing when no sentence is.
  */
-function skillMention(labels: readonly string[]): RegExp {
-  const forms = labels
-    .map((label) => label.slice(label.lastIndexOf(':') + 1))
-    .filter((name) => name !== '')
-    .toSorted((a, b) => b.length - a.length)
-    .flatMap((name) => {
-      const named = String.raw`(?:[\w-]+:)?${escapeRegExp(name)}`
-      const called = [
-        `skills/${named}`,
-        String.raw`skill ["'*\x60]*${named}`,
-        String.raw`${named}["'*\x60]* skills?`,
-      ]
-      return name.includes('-') ? called.concat(named) : called
-    })
-  return new RegExp(String.raw`(?<![\w-])(?:${forms.join('|') || '(?!)'})(?![\w-])`, 'giu')
+function cutLine(line: string, tells: Tells): string[] {
+  const text = line.replace(LINE_MARK, '')
+  const mark = line.slice(0, line.length - text.length)
+  const sentences = text.split(SENTENCE_GAP)
+  let cutting = false
+  const kept = sentences.filter((sentence) => {
+    cutting = tells(sentence) || (cutting && REFERS_BACK.test(sentence))
+    return !cutting
+  })
+  if (kept.length === sentences.length) return [line]
+  return kept.length === 0 ? [] : [`${mark}${kept.join(' ')}`]
+}
+
+/**
+ * Cuts from a reply every sentence that tells, leaving no sign of the cut.
+ *
+ * @param reply - The reply.
+ * @param tells - Tells which sentences show that the run had skills.
+ * @returns The rest of the reply.
+ */
+function cutReply(reply: string, tells: Tells): string {
+  return reply
+    .replaceAll(RUN_WORK_PATH, RUN_FOLDER)
+    .split('\n')
+    .flatMap((line) => cutLine(line, tells))
+    .join('\n')
+    .replaceAll(/\n{3,}/gu, '\n\n')
+    .trim()
 }
 
 /**
@@ -61,19 +81,19 @@ function shorten(text: string, limit: number): string {
 }
 
 /**
- * Lists a run's commands, one a line; over {@link MAX_COMMANDS_CHARS}, the earliest are left
- * out, since a run checks its work last.
+ * Lists a run's commands, one a line, without those that tell, and doesn't say it left any out.
+ * Over {@link MAX_COMMANDS_CHARS}, the earliest go too, since a run checks its work last.
  *
  * @param commands - The commands.
- * @param clean - Blinds a command.
+ * @param tells - Tells which commands show that the run had skills.
  * @returns The list.
  */
-function commandList(commands: readonly RanCommand[], clean: (text: string) => string): string {
-  const lines = commands.map(({ command, outcome }) => {
-    const line = clean(command)
-      .trim()
-      .replaceAll(/\s*\n\s*/gu, ' ⏎ ')
-    return `[${outcome}] ${shorten(line, MAX_COMMAND_CHARS)}`
+function commandList(commands: readonly RanCommand[], tells: Tells): string {
+  const lines = commands.flatMap(({ command, outcome }) => {
+    const shown = command.replaceAll(RUN_WORK_PATH, RUN_FOLDER).trim()
+    if (tells(shown)) return []
+    const line = shown.replaceAll(/\s*\n\s*/gu, ' ⏎ ')
+    return [`[${outcome}] ${shorten(line, MAX_COMMAND_CHARS)}`]
   })
   let room = MAX_COMMANDS_CHARS
   const tooMany = lines.findLastIndex((line) => {
@@ -85,9 +105,8 @@ function commandList(commands: readonly RanCommand[], clean: (text: string) => s
 }
 
 /**
- * Formats what a run said and ran as the grader sees it, blinded by the diff's rules and, since
- * an agent says more of itself here than in its diff, without its skills' own names or any path
- * in its own folders.
+ * Formats what a run said and ran as the grader sees it. What would show that the run had skills
+ * is left out whole rather than replaced, since a placeholder shows it as well as the name does.
  *
  * @param side - `a` or `b`.
  * @param account - The run's account, or undefined when the grader isn't to see it.
@@ -100,17 +119,14 @@ export function accountText(
   labels: readonly string[],
 ): string {
   if (account === undefined) return ''
-  const mention = skillMention(labels)
-  const clean = (text: string): string =>
-    scrub(text.replaceAll(AGENT_PATH, '<path>').replaceAll(mention, REDACTED), labels)
-  const reply = shorten(clean(account.reply ?? '').trim(), MAX_REPLY_CHARS) || NOTHING
+  const reply = shorten(cutReply(account.reply ?? '', replyTells(labels)), MAX_REPLY_CHARS)
   return `
 <reply-${side}>
-${reply}
+${reply || NOTHING}
 </reply-${side}>
 
 <commands-${side}>
-${commandList(account.commands, clean)}
+${commandList(account.commands, commandTells(labels))}
 </commands-${side}>
 `
 }

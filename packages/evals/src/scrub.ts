@@ -11,13 +11,13 @@ const REF = /\brefs\/(?:heads|remotes|tags)\/\S+/gu
 const SHA = /\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/gu
 
 /** A run's temporary folder, from the filesystem root: it differs from run to run, and names evals. */
-const RUN_WORK_PATH = new RegExp(
+export const RUN_WORK_PATH = new RegExp(
   String.raw`(?:/[\w.+@~-]+)*/${escapeRegExp(RUN_WORK_PREFIX)}[\w-]+`,
   'gu',
 )
 
 /** What a label reads as in every grader input. */
-export const REDACTED = '<redacted>'
+const REDACTED = '<redacted>'
 
 /** What a run's temporary folder reads as in every grader input. */
 const RUN_WORK_PLACEHOLDER = '<workdir>'
