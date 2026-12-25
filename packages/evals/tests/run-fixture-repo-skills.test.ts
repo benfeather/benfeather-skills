@@ -4,20 +4,12 @@ import { join } from 'node:path'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { spawnExec } from '../src/exec.ts'
 import { runFixture } from '../src/run-fixture.ts'
 import type { Run } from '../src/run-record.ts'
 import { fakeHarness } from './fake-harness.ts'
 import { makeRepo } from './git-repo.ts'
-import { idleHost, loadGreet, noSeal } from './harness-fixtures.ts'
-
-const context = {
-  exec: spawnExec,
-  now: () => new Date('2026-12-07T01:02:03.004Z'),
-  parentEnv: { PATH: Bun.env['PATH'], FAKE_TOKEN: 'token' },
-  seal: noSeal,
-  host: idleHost,
-}
+import { greetContext as context } from './greet-run.ts'
+import { loadGreet } from './harness-fixtures.ts'
 
 describe('runFixture with a repo that ships its own skills', () => {
   /** Skills in each place a supported harness loads them from, at the root and below it. */

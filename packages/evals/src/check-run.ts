@@ -6,14 +6,13 @@ import {
 } from './check-record.ts'
 import type { Fixture } from './load-fixture.ts'
 import type { StoredRun } from './read-runs.ts'
-import type { AgentContext } from './run-agent.ts'
-import { type CheckResult, runChecks } from './run-checks.ts'
+import { type CheckContext, type CheckedChange, type CheckResult, runChecks } from './run-checks.ts'
 
 /** Whose checks a run gets, and what running them reaches. */
 export interface Checking {
   /** The registration of the fixture as it stands. */
   readonly registration: string
-  readonly context: AgentContext
+  readonly context: CheckContext
 }
 
 /**
@@ -28,7 +27,7 @@ export interface Checking {
  */
 export async function checkOnce(
   fixture: Fixture,
-  run: Pick<StoredRun, 'dir' | 'diff' | 'checks'>,
+  run: CheckedChange & Pick<StoredRun, 'checks'>,
   checking: Checking,
 ): Promise<readonly CheckResult[]> {
   const { registration, context } = checking

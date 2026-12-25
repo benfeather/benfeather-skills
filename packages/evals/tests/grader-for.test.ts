@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { graderFor, HARNESSES, namedGrader } from '../src/harnesses/all.ts'
+import {
+  askedGraderFor,
+  graderFor,
+  HARNESSES,
+  leanGrader,
+  namedGrader,
+} from '../src/harnesses/all.ts'
 
 describe('graderFor', () => {
   it('grades each harness’s runs with a model none of its tiers runs', () => {
@@ -12,6 +18,19 @@ describe('graderFor', () => {
 
   it('refuses runs from a harness it doesn’t know', () => {
     expect(() => graderFor('unknown')).toThrow(expect.objectContaining({ reason: 'bad-run' }))
+  })
+})
+
+describe('askedGraderFor', () => {
+  it('is the runs’ default grader in its lean call, with the prompt cache a second ask reads', () => {
+    const request = { prompt: '', model: 'some-model', effort: 'medium' } as const
+    for (const name of HARNESSES.keys()) {
+      const [asked, judging] = [askedGraderFor(name), leanGrader(graderFor(name))]
+      expect(asked.models.standard).toBe(graderFor(name).models.standard)
+      expect(asked.command(request)).toEqual(judging?.command(request))
+      expect(judging?.env).toHaveProperty('DISABLE_PROMPT_CACHING')
+      expect(asked.env).not.toHaveProperty('DISABLE_PROMPT_CACHING')
+    }
   })
 })
 

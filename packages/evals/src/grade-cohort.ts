@@ -2,17 +2,17 @@ import { checkOnce } from './check-run.ts'
 import { crossPairInputs, type PairShowing } from './cohort-pairs.ts'
 import type { Harness } from './harness.ts'
 import { inSequence } from './in-sequence.ts'
-import type { JudgeContext } from './judge.ts'
 import { graderLabel, judgePairs, type PairJudging } from './judge-pairs.ts'
 import type { StoredRun } from './read-runs.ts'
+import type { CheckContext } from './run-checks.ts'
 import { type Cohort, keepVerdicts, summarise, tieVerdict } from './scorecard.ts'
 import { whysOf } from './why.ts'
 
 /**
- * What grading reaches outside itself: an agent's context, how long a grader may run, who
- * grades each harness's runs, and in how many orders.
+ * What grading reaches outside itself: what checks reach, who grades each harness's runs, and in
+ * how many orders.
  */
-export interface GradingContext extends JudgeContext, Pick<PairShowing, 'orders'> {
+export interface GradingContext extends CheckContext, Pick<PairShowing, 'orders'> {
   /** The grader for a harness's runs: its harness, whose standard tier is the model it judges on. */
   readonly graderFor: (harness: string) => Harness
 }

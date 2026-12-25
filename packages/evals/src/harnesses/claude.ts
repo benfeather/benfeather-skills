@@ -225,16 +225,15 @@ const LEAN_SYSTEM_PROMPT =
   'You are a careful code reviewer with no tools. Where the request asks you to write a file, reply with exactly what the file would hold, and nothing else.'
 
 /**
- * Makes a Claude grader judge in one model call: no tools, a short system prompt, and no prompt
- * cache, since nothing reads a judgement's input twice.
+ * Makes a Claude grader answer in one model call, with no tools and a short system prompt. The
+ * prompt cache stays on: an asked check gives each ask the same input.
  *
  * @param grader - A Claude grader, on whichever model.
  * @returns The grader, called leanly.
  */
-export function lean(grader: Harness): Harness {
+export function leanAsker(grader: Harness): Harness {
   return {
     ...grader,
-    env: { ...grader.env, DISABLE_PROMPT_CACHING: '1' },
     command: (request) => [
       ...grader.command(request),
       '--tools',
@@ -243,4 +242,15 @@ export function lean(grader: Harness): Harness {
       LEAN_SYSTEM_PROMPT,
     ],
   }
+}
+
+/**
+ * Makes a Claude grader judge in {@link leanAsker}'s call with no prompt cache, since nothing
+ * reads a judgement's input twice.
+ *
+ * @param grader - A Claude grader, on whichever model.
+ * @returns The grader, called leanly.
+ */
+export function lean(grader: Harness): Harness {
+  return { ...leanAsker(grader), env: { ...grader.env, DISABLE_PROMPT_CACHING: '1' } }
 }

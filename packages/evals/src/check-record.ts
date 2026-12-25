@@ -13,12 +13,26 @@ const AMENDMENT_SCHEMA = z.object({
   files: z.array(z.string()),
 })
 
+const COMMAND_RESULT_SCHEMA = z.object({
+  name: z.string(),
+  passed: z.boolean(),
+  exitCode: z.number(),
+})
+
+const ASKED_RESULT_SCHEMA = z.object({
+  name: z.string(),
+  passed: z.boolean(),
+  grader: z.string().nullable(),
+  costUsd: z.number().nullable(),
+  answers: z.array(z.object({ question: z.string(), yes: z.number(), no: z.number() })),
+})
+
 const CHECK_RECORD_SCHEMA = z.array(
   z.object({
     at: z.string(),
     registration: z.string(),
     amendment: AMENDMENT_SCHEMA.nullable(),
-    results: z.array(z.object({ name: z.string(), passed: z.boolean(), exitCode: z.number() })),
+    results: z.array(z.union([COMMAND_RESULT_SCHEMA, ASKED_RESULT_SCHEMA])),
   }),
 )
 
@@ -26,7 +40,7 @@ const CHECK_RECORD_SCHEMA = z.array(
 export type Amendment = Readonly<{
   /** The run's own registration. */
   from: string
-  /** The checks added, dropped or given another command, by name. */
+  /** The checks added, dropped, or given another command or question, by name. */
   checks: readonly string[]
   /** The files of the checks folder added, dropped or edited, relative to it. */
   files: readonly string[]

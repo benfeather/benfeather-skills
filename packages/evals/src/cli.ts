@@ -15,7 +15,7 @@ import {
 } from './cli-options.ts'
 import { EvalsError } from './evals-error.ts'
 import { gradeFixture } from './grade-fixture.ts'
-import { GRADER_TIMEOUT_MS, graderFor, HARNESSES } from './harnesses/all.ts'
+import { graderFor, HARNESSES } from './harnesses/all.ts'
 import { loadFixture } from './load-fixture.ts'
 import { machine } from './machine.ts'
 import { runFixture, whyUnsealed } from './run-fixture.ts'
@@ -129,11 +129,7 @@ try {
     const { scorecard, report } = await gradeFixture(
       await loadFixture(values.fixture, machine.exec),
       values.runs,
-      {
-        ...machine,
-        ...gradingOptions(values),
-        graderTimeoutMs: GRADER_TIMEOUT_MS,
-      },
+      { ...machine, ...gradingOptions(values) },
       values.pair?.split(','),
     )
     console.log(report)

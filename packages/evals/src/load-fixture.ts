@@ -18,10 +18,21 @@ const FIXTURE_DIRS = {
 } as const
 
 /** A command run in the worktree after the agent finishes; exit 0 passes. */
-export interface Check {
+export interface CommandCheck {
   readonly name: string
   readonly run: string
 }
+
+/** Yes-or-no questions a grader is asked about a text the agent left; a yes to each passes. */
+export interface AskedCheck {
+  readonly name: string
+  /** The text's file in the worktree, or a glob pattern for several, read as one. */
+  readonly of: string
+  readonly ask: readonly string[]
+}
+
+/** How one thing about a run's outcome is told: by a command, or by asking. */
+export type Check = CommandCheck | AskedCheck
 
 /** A task replayed in a repo: where to start, what to ask, and how to check the result. */
 export interface Fixture {
@@ -51,7 +62,16 @@ export interface Fixture {
 const SCHEMA = z.strictObject({
   repo: z.string().min(1),
   commit: z.string().regex(/^[0-9a-f]{40}$/u, 'a full commit id'),
-  checks: z.array(z.strictObject({ name: z.string().min(1), run: z.string().min(1) })),
+  checks: z.array(
+    z.union([
+      z.strictObject({ name: z.string().min(1), run: z.string().min(1) }),
+      z.strictObject({
+        name: z.string().min(1),
+        of: z.string().min(1),
+        ask: z.array(z.string().min(1)).min(1),
+      }),
+    ]),
+  ),
   keep: KEEP_RULE_SCHEMA,
   graderSeesRun: z.boolean().default(false),
 })

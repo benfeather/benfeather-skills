@@ -34,6 +34,36 @@ describe('loadFixture', () => {
     }
   })
 
+  /**
+   * Reads a copy of the greet fixture with this as its one check.
+   *
+   * @param name - The copy's folder.
+   * @param check - The check, as `fixture.json` holds it.
+   * @returns The fixture.
+   */
+  async function withCheck(name: string, check: object): ReturnType<typeof loadFixture> {
+    const dir = join(broken, name)
+    await cp(join(TASKS, 'synthetic-greet'), dir, { recursive: true })
+    const json = JSON.parse(await readFile(join(dir, 'fixture.json'), 'utf8'))
+    await writeFile(join(dir, 'fixture.json'), JSON.stringify({ ...json, checks: [check] }))
+    return loadFixture(dir, spawnExec)
+  }
+
+  const ASKS = { name: 'says why', of: 'REPLY.md', ask: ['Does it say why?'] }
+
+  it('reads a check that asks', async () => {
+    expect((await withCheck('asks', ASKS)).checks).toEqual([ASKS])
+  })
+
+  it.each([
+    ['asks nothing', { ...ASKS, ask: [] }],
+    ['both asks and runs', { ...ASKS, run: 'true' }],
+  ])('rejects a check that %s', async (name, check) => {
+    await expect(withCheck(name.replaceAll(' ', '-'), check)).rejects.toMatchObject({
+      reason: 'bad-fixture',
+    })
+  })
+
   it('reads the pre-registered rubric and keep rule', async () => {
     const fixture = await loadFixture(join(TASKS, 'synthetic-greet'), spawnExec)
     expect(fixture.rubric.trim()).not.toBe('')

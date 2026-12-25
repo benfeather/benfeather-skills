@@ -4,24 +4,16 @@ import { join } from 'node:path'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { spawnExec } from '../src/exec.ts'
 import { loadFixture } from '../src/load-fixture.ts'
 import { runFixture } from '../src/run-fixture.ts'
 import { RUN_FILES } from '../src/run-record.ts'
 import { fakeHarness, takingTurns } from './fake-harness.ts'
-import { idleHost, loadGreet, noSeal, STUB_GH } from './harness-fixtures.ts'
+import { greetContext as context } from './greet-run.ts'
+import { idleHost, loadGreet, STUB_GH } from './harness-fixtures.ts'
 
 let runsDir = ''
 let runDir = ''
 let request: Parameters<typeof runFixture>[0] | undefined
-
-const context = {
-  exec: spawnExec,
-  now: () => new Date('2026-12-07T01:02:03.004Z'),
-  parentEnv: { PATH: Bun.env['PATH'], FAKE_TOKEN: 'token' },
-  seal: noSeal,
-  host: idleHost,
-}
 
 /**
  * Reads a file of the run folder.
@@ -142,7 +134,7 @@ describe('runFixture with a fixture that ships stub tools', () => {
   let agentHome = ''
 
   beforeAll(async () => {
-    const fixture = await loadFixture(STUB_GH, spawnExec)
+    const fixture = await loadFixture(STUB_GH, context.exec)
     const { run } = await runFixture({ ...request!, fixture }, context)
     const { toolCalls } = fakeHarness.parseTranscript(run.transcript, '')
     const text = (tool: string): string => toolCalls.find((call) => call.tool === tool)?.text ?? ''

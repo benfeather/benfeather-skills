@@ -7,7 +7,7 @@ import type { Fixture } from './load-fixture.ts'
 import { readRuns } from './read-runs.ts'
 import { type Recheck, rechecksOf } from './rechecks.ts'
 import { registrationOf, standingRegistration } from './registration.ts'
-import type { AgentContext } from './run-agent.ts'
+import type { CheckContext } from './run-checks.ts'
 import { setScorecardsAside } from './write-scorecard.ts'
 
 /** What a recheck did. */
@@ -27,7 +27,7 @@ export interface Rechecked {
  *
  * @param fixture - The fixture as it stands.
  * @param runsDir - Where run folders go, one subfolder per fixture.
- * @param context - Commands, clock and parent environment.
+ * @param context - Commands, clock, parent environment and who answers asked checks.
  * @returns What was rechecked.
  * @throws EvalsError `no-runs` when the fixture has none, `not-registered` when anything but the
  *   checks and check scripts changed since a run or no committed version of the fixture has the run's
@@ -36,7 +36,7 @@ export interface Rechecked {
 export async function recheck(
   fixture: Fixture,
   runsDir: string,
-  context: AgentContext,
+  context: CheckContext,
 ): Promise<Rechecked> {
   const dir = join(runsDir, fixture.name)
   const runs = await readRuns(dir)

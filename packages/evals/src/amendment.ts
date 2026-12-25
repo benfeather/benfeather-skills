@@ -26,10 +26,10 @@ function changedKeys(
  * Lists a fixture's checks.
  *
  * @param fixture - The fixture.
- * @returns Each check's command, by its name.
+ * @returns What each check runs or asks, by its name.
  */
-function commandsOf(fixture: Fixture): Record<string, string> {
-  return Object.fromEntries(fixture.checks.map(({ name, run }) => [name, run]))
+function testsOf(fixture: Fixture): Record<string, string> {
+  return Object.fromEntries(fixture.checks.map(({ name, ...test }) => [name, JSON.stringify(test)]))
 }
 
 /**
@@ -65,7 +65,7 @@ function amendmentOf(
   }
   return {
     from: registrationOf(was),
-    checks: changedKeys(commandsOf(was), commandsOf(fixture)),
+    checks: changedKeys(testsOf(was), testsOf(fixture)),
     files: changedKeys(was.checkFiles, checkFiles),
   }
 }

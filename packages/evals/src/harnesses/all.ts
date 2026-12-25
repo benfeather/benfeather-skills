@@ -1,6 +1,6 @@
 import { EvalsError } from '../evals-error.ts'
 import type { Harness } from '../harness.ts'
-import { claude, claudeGrader, lean } from './claude.ts'
+import { claude, claudeGrader, lean, leanAsker } from './claude.ts'
 import { codex } from './codex.ts'
 
 /** Every supported harness, by name. */
@@ -50,6 +50,18 @@ export function graderFor(harness: string): Harness {
   const grader = GRADERS.get(harness)
   if (grader === undefined) throw new EvalsError('bad-run', `no grader for ${harness} runs`)
   return grader
+}
+
+/**
+ * Picks who answers the asked checks of a harness's runs: its default grader, whatever grader a
+ * scorecard is told to use, so that a check finds the same wherever it runs.
+ *
+ * @param harness - The runs' harness.
+ * @returns The grader, called leanly.
+ * @throws EvalsError `bad-run` when the harness is not one this package supports.
+ */
+export function askedGraderFor(harness: string): Harness {
+  return leanAsker(graderFor(harness))
 }
 
 /**

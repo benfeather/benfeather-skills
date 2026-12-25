@@ -176,7 +176,41 @@ export function fakeGradingContext(
     now: () => new Date('2026-12-07T01:02:03.004Z'),
     parentEnv: { PATH: Bun.env['PATH'], FAKE_TOKEN: 'token' },
     graderFor,
+    askedGraderFor: () => {
+      throw new Error('a fixture with only command checks asks nobody')
+    },
     graderTimeoutMs,
     orders: 'both',
   }
+}
+
+/** What a fake grader does when an asked check asks it: answers, or fails with this on stderr. */
+export type Reply =
+  | { readonly no: readonly number[]; readonly costUsd?: number }
+  | { readonly fails: string }
+
+/**
+ * A grading context whose asked checks get these replies in turn.
+ *
+ * @param replies - What the grader does each time it is asked.
+ * @returns The context, and what the grader was given so far, an input for each ask.
+ */
+export function answering(replies: readonly Reply[]): {
+  readonly context: GradingContext
+  readonly inputs: readonly string[]
+} {
+  const inputs: string[] = []
+  const askedGraderFor = (): Harness => {
+    let costUsd: number | null = null
+    const grader = fakeGrader((prompt) => {
+      const reply = replies[inputs.length]
+      inputs.push(prompt)
+      if (reply === undefined) throw new Error('asked more often than the test expects')
+      if ('fails' in reply) return reply
+      costUsd = reply.costUsd ?? null
+      return { writes: JSON.stringify({ no: reply.no }) }
+    })
+    return { ...grader, parseTranscript: () => ({ ...EMPTY_TRANSCRIPT, completed: true, costUsd }) }
+  }
+  return { context: { ...fakeGradingContext(), askedGraderFor }, inputs }
 }
