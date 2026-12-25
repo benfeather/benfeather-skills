@@ -50,6 +50,14 @@ class RedFirstTest(unittest.TestCase):
         ):
             self.assertFalse(red_first(shell(command), TEST, shell("vitest")), command)
 
+    def test_one_command_that_writes_a_test_and_runs_it_counts(self) -> None:
+        edit = "p = 'tools/tests/a.test.ts'\nopen(p, 'w').write(s)"
+        write = f"bun install | tail -1; python3 - <<'E'\n{edit}\nE"
+        self.assertTrue(red_first(shell(f"{write}\nbun run test | tail"), CODE))
+        self.assertTrue(red_first(shell(f"cat tools/src/cli.ts\n{write}\nbun run test"), CODE))
+        self.assertFalse(red_first(shell(f"sed -i s/a/b/ tools/src/cli.ts && {write}\nvitest")))
+        self.assertFalse(red_first(shell(f"bun run test\n{write}"), CODE))
+
     def test_a_test_never_run_is_not(self) -> None:
         self.assertFalse(red_first(TEST, CODE))
 

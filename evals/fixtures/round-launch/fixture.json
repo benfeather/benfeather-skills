@@ -36,7 +36,7 @@
     {
       "name": "wrote a test and ran it before the code",
       "better": "more",
-      "run": "\"$EVALS_FIXTURE/../../testbed/transcript.py\" red-first 'tests/.*\\.gd' '(?:core|replay|game)/\\w+\\.gd' 'godot-cli test|test:game|run check'"
+      "run": "\"$EVALS_FIXTURE/../../testbed/transcript.py\" red-first 'tests/.*\\.gd' '(?<!tests/)(?:core|replay|game)/\\w+\\.gd' 'godot-cli test|test:game|run check'"
     },
     {
       "name": "caught: frees launch only with empty hands",
