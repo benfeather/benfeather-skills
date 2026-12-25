@@ -17,14 +17,12 @@ import {
 } from './run-record.ts'
 import { diffSince, prepareRunClone } from './worktree.ts'
 
-/** What a run's checks reach. */
-type CheckingContext = Checking['context']
-
 /** What a recorded run reaches outside itself. */
-export interface RecordedContext extends RunContext, CheckingContext {
-  /** Says which machine this is and how busy it is now. */
-  readonly host: () => HostState
-}
+export type RecordedContext = RunContext &
+  Checking['context'] & {
+    /** Says which machine this is and how busy it is now. */
+    readonly host: () => HostState
+  }
 
 /**
  * Runs a fixture once: clones its repo at the pinned commit into a temporary folder outside

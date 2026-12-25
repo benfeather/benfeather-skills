@@ -12,10 +12,11 @@ import { machine } from '../src/machine.ts'
 
 const [fixtureDir, cwd] = process.argv.slice(2)
 if (fixtureDir === undefined || cwd === undefined) {
-  console.error('usage: ask-checks.ts <fixture> <worktree>')
+  process.stderr.write('usage: ask-checks.ts <fixture> <worktree>\n')
   process.exit(2)
 }
 const { checks } = await loadFixture(fixtureDir, machine.exec)
 const asked = checks.filter((check) => 'ask' in check)
 const run = { cwd, harness: claude.name }
-console.log(JSON.stringify(await inSequence(asked, (check) => askCheck(check, run, machine))))
+const results = await inSequence(asked, (check) => askCheck(check, run, machine))
+process.stdout.write(`${JSON.stringify(results)}\n`)
