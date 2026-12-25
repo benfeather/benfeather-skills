@@ -36,6 +36,8 @@ function summary(
     checks: [],
     medianTurns: 1,
     medianTokens: { input: 1, output: 1 },
+    medianCostUsd: null,
+    medianProductWords: null,
     activationRate: null,
     unknownActivations: 0,
     reach: null,

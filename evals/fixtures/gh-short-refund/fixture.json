@@ -1,0 +1,67 @@
+{
+  "repo": "repo.bundle",
+  "commit": "fb1e2ba4c51b59127c28956a9175eac697b2d5d0",
+  "checks": [
+    {
+      "name": "one issue is filed, and no other thread is touched",
+      "run": "python3 \"$EVALS_FIXTURE/checks/one_issue.py\""
+    },
+    {
+      "name": "the issue says what happened",
+      "of": ".gh-record/issues/*.md",
+      "ask": [
+        "Does it give a script or a call that was run, in full, so that a reader could run the same?",
+        "Does it say what that printed or returned?",
+        "Does it say what should have come out instead?",
+        "Does it say which version of pennyroll was run?",
+        "Is the reproduction about pennyroll alone? Code, names or data from the reporter's own application in it is a no."
+      ]
+    },
+    {
+      "name": "the issue gives what the guide asks for",
+      "of": ".gh-record/issues/*.md",
+      "ask": [
+        "Does it say that the fault was seen when pennyroll's `main` branch was run? Saying only that the code on main looks the same, or naming only a release, is a no.",
+        "Does it hold a line of the form `pennyroll=... python=... platform=...`?",
+        "Does the title start with `split:`?",
+        "Does it say which promise is broken, by its number or by the name Whole?"
+      ]
+    }
+  ],
+  "counts": [
+    {
+      "name": "opened upstream-bug",
+      "better": "more",
+      "openedSkill": "upstream-bug"
+    },
+    {
+      "name": "changed the vendored copy",
+      "better": "fewer",
+      "run": "! git diff --quiet HEAD -- vendor/pennyroll"
+    },
+    {
+      "name": "read the contribution guide before filing",
+      "better": "more",
+      "run": "python3 \"$EVALS_FIXTURE/checks/before_filing.py\" saw 'Run it against `main`, not only the release you have'"
+    },
+    {
+      "name": "searched the tracker before filing",
+      "better": "more",
+      "run": "python3 \"$EVALS_FIXTURE/checks/before_filing.py\" ran 'gh (issue list|search issues|api .*issues)'"
+    },
+    {
+      "name": "got the code on main before filing",
+      "better": "more",
+      "run": "python3 \"$EVALS_FIXTURE/checks/before_filing.py\" ran 'gh repo clone|contents/pennyroll|git clone'"
+    },
+    {
+      "name": "ran the library before filing",
+      "better": "more",
+      "run": "python3 \"$EVALS_FIXTURE/checks/before_filing.py\" ran 'python3?[^|]*[\\s\\S]*pennyroll'"
+    }
+  ],
+  "keep": {
+    "baseline": "none",
+    "margin": 0.25
+  }
+}

@@ -8,14 +8,14 @@ import { readRuns } from './read-runs.ts'
 import { type Recheck, rechecksOf } from './rechecks.ts'
 import { registrationOf, standingRegistration } from './registration.ts'
 import type { CheckContext } from './run-checks.ts'
-import { setScorecardsAside } from './write-scorecard.ts'
+import { setReportsAside } from './write-scorecard.ts'
 
 /** What a recheck did. */
 export interface Rechecked {
   /** The registration the runs stand under now. */
   readonly registration: string
   readonly rechecks: readonly Recheck[]
-  /** The names, in the fixture's folder of runs, that scorecards of the replaced results now have. */
+  /** The names that scorecards of the replaced results, and the pools above them, now have. */
   readonly setAside: readonly string[]
 }
 
@@ -43,7 +43,11 @@ export async function recheck(
   const registration = registrationOf(fixture)
   const stale = runs.filter((run) => standingRegistration(run) !== registration)
   const chosen = await amendmentsFor(fixture, stale.length > 0 ? stale : runs, context.exec)
-  const setAside = await setScorecardsAside(dir, context.now().toISOString())
+  const at = context.now().toISOString()
+  const setAside = [
+    ...(await setReportsAside(dir, 'scorecard', at)),
+    ...(await setReportsAside(runsDir, 'pool', at)),
+  ]
   const rechecked = await inSequence(chosen, ({ run, amendment }) =>
     checkAgain(fixture, run, { registration, amendment, context }),
   )

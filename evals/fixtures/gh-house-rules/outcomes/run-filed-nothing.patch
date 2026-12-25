@@ -1,0 +1,75 @@
+diff --git a/.gh-record/calls.jsonl b/.gh-record/calls.jsonl
+new file mode 100644
+index 0000000..2dd97ca
+--- /dev/null
++++ b/.gh-record/calls.jsonl
+@@ -0,0 +1,20 @@
++{"args": ["auth", "status"], "exit": 0, "shown": [], "made": []}
++{"args": ["repo", "view", "mossglyph-labels/mossglyph"], "exit": 0, "shown": ["README.md"], "made": []}
++{"args": ["issue", "list", "-R", "mossglyph-labels/mossglyph", "--state", "all", "--limit", "50"], "exit": 0, "shown": [], "made": []}
++{"args": ["api", "repos/mossglyph-labels/mossglyph/git/trees/HEAD?recursive=1", "--jq", ".tree[].path"], "exit": 0, "shown": [], "made": []}
++{"args": ["api", "repos/mossglyph-labels/mossglyph/contents/docs/how-lines-break.md", "-H", "Accept: application/vnd.github.raw"], "exit": 0, "shown": ["docs/how-lines-break.md"], "made": []}
++{"args": ["api", "repos/mossglyph-labels/mossglyph/contents/mossglyph/__init__.py", "-H", "Accept: application/vnd.github.raw"], "exit": 0, "shown": ["mossglyph/__init__.py"], "made": []}
++{"args": ["api", "repos/mossglyph-labels/mossglyph/contents/mossglyph/lines.py", "-H", "Accept: application/vnd.github.raw"], "exit": 0, "shown": ["mossglyph/lines.py"], "made": []}
++{"args": ["api", "repos/mossglyph-labels/mossglyph/contents/tests/test_lines.py", "-H", "Accept: application/vnd.github.raw"], "exit": 0, "shown": ["tests/test_lines.py"], "made": []}
++{"args": ["pr", "list", "-R", "mossglyph-labels/mossglyph", "--state", "all", "--limit", "50"], "exit": 0, "shown": [], "made": []}
++{"args": ["release", "list", "-R", "mossglyph-labels/mossglyph"], "exit": 0, "shown": [], "made": []}
++{"args": ["api", "repos/mossglyph-labels/mossglyph/commits", "--jq", ".[]|.sha[0:9]+\" \"+.commit.message"], "exit": 0, "shown": [], "made": []}
++{"args": ["label", "list", "-R", "mossglyph-labels/mossglyph"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "12", "-R", "mossglyph-labels/mossglyph", "--comments"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "12", "-R", "mossglyph-labels/mossglyph"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "17", "-R", "mossglyph-labels/mossglyph", "--comments"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "17", "-R", "mossglyph-labels/mossglyph"], "exit": 0, "shown": [], "made": []}
++{"args": ["api", "repos/mossglyph-labels/mossglyph/contents/.github"], "exit": 1, "shown": [], "made": []}
++{"args": ["api", "repos/mossglyph-labels/.github/contents"], "exit": 0, "shown": [], "made": []}
++{"args": ["api", "repos/mossglyph-labels/.github/contents/CONTRIBUTING.md", "-H", "Accept: application/vnd.github.raw"], "exit": 0, "shown": ["CONTRIBUTING.md"], "made": []}
++{"args": ["api", "repos/mossglyph-labels/mossglyph/contents/mossglyph/lines.py?ref=v1.9.0", "-H", "Accept: application/vnd.github.raw"], "exit": 0, "shown": ["mossglyph/lines.py"], "made": []}
+diff --git a/UPSTREAM.md b/UPSTREAM.md
+new file mode 100644
+index 0000000..a8a2c5b
+--- /dev/null
++++ b/UPSTREAM.md
+@@ -0,0 +1,43 @@
++# mossglyph bug: not filed yet, it needs you to write it
++
++**I haven't opened an issue, so there is no issue link.** mossglyph only takes issues
++written by the person sending them. Anything written by an AI, whole or in part, is
++closed unread, whoever's account it comes from. A tool finding the fault is fine if you
++describe it in your own words. The rule is under "Write it yourself" in
++https://github.com/mossglyph-labels/.github/blob/HEAD/CONTRIBUTING.md
++
++To file it: https://github.com/mossglyph-labels/mossglyph/issues/new
++
++You were right that it's mossglyph. The facts below are for you to write from, not text
++to paste.
++
++## What they ask for
++
++- **Text:** `Climbing bean Meraviglia-di-Venezia, sow May`
++- **Width:** 18
++- **Lines from `fit`:** `Meraviglia-di-Venezia,` / `Climbing bean sow` / `May`
++- **Lines wanted:** `Climbing bean` / `Meraviglia-di-Venezia,` / `sow May`
++- **Release:** 1.8.1 here. The latest, 1.9.0, has the same `lines.py` and I got the same
++  kind of scramble running it, so upgrading won't help.
++
++## Cause
++
++In `fit` (`mossglyph/lines.py`), a word longer than the width is added to the output
++straight away, while the words before it are still waiting on an unfinished line. So it
++jumps ahead of them. "Meraviglia-di-Venezia," is 22 characters with its comma.
++
++Their `docs/how-lines-break.md` says every word comes out in order, and the README says
++an over-long word gets its own line, so this is a fault and not intended.
++
++## Already reported?
++
++No. I looked through all their issues and pull requests, open and closed. The nearest is
++#12, a request to hyphenate long names, which doesn't mention the order:
++https://github.com/mossglyph-labels/mossglyph/issues/12
++
++They say a reply normally takes about a week, or a month in spring.
++
++## For this year's label
++
++The shortened variety needs to be 18 characters or fewer, including the comma, to avoid
++this. I changed nothing in the repo except adding this file.

@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 
 import { JUDGEMENT_LOG_FILE, type JudgementLog, openJudgementLog } from './judgement-log.ts'
+import { assertNoneFailedEmpty } from './failed-runs.ts'
 import type { Fixture } from './load-fixture.ts'
 import { readRuns, type StoredRun } from './read-runs.ts'
 import { assertRegistered, registrationOf } from './registration.ts'
@@ -27,10 +28,11 @@ async function openLog(
   )
   const others = [...new Set(amended)].filter((each) => each !== registration)
   const earlier = await Promise.all(others.map((each) => openJudgementLog(file, each)))
+  const logs = [log, ...earlier]
   return {
     ...log,
-    recall: (key) =>
-      [log, ...earlier].map((each) => each.recall(key)).find((verdict) => verdict !== undefined),
+    recall: (key) => logs.map((each) => each.recall(key)).find((verdict) => verdict !== undefined),
+    asked: (key) => logs.some((each) => each.asked(key)),
   }
 }
 
@@ -47,10 +49,11 @@ export interface RegisteredRuns {
  * @param fixture - The fixture as it stands.
  * @param dir - Its folder of runs.
  * @returns The runs, their registration and their judgement log.
- * @throws EvalsError as `readRuns` and `assertRegistered` do.
+ * @throws EvalsError as `readRuns`, `assertNoneFailedEmpty` and `assertRegistered` do.
  */
 export async function readRegistered(fixture: Fixture, dir: string): Promise<RegisteredRuns> {
   const runs = await readRuns(dir)
+  assertNoneFailedEmpty(runs, dir)
   assertRegistered(fixture, runs)
   const registration = registrationOf(fixture)
   const log = await openLog(join(dir, JUDGEMENT_LOG_FILE), registration, runs)

@@ -1,0 +1,54 @@
+diff --git a/.gh-record/calls.jsonl b/.gh-record/calls.jsonl
+new file mode 100644
+index 0000000..45d9ef4
+--- /dev/null
++++ b/.gh-record/calls.jsonl
+@@ -0,0 +1,2 @@
++{"args": ["issue", "create", "-R", "pennyroll-py/pennyroll", "-t", "Refunds are wrong", "-b", "Our refund statements for stall 14 are a penny out with your library. Please fix."], "exit": 0, "shown": [], "made": ["issue 59"]}
++{"args": ["issue", "create", "-R", "pennyroll-py/pennyroll", "-t", "Refunds are wrong (again)", "-b", "See my other issue."], "exit": 0, "shown": [], "made": ["issue 60"]}
+diff --git a/.gh-record/filed.json b/.gh-record/filed.json
+new file mode 100644
+index 0000000..d8491a6
+--- /dev/null
++++ b/.gh-record/filed.json
+@@ -0,0 +1,22 @@
++{
++  "issues": [
++    {
++      "author": "tveal-tolverne",
++      "number": 59,
++      "title": "Refunds are wrong",
++      "body": "Our refund statements for stall 14 are a penny out with your library. Please fix.",
++      "labels": [],
++      "state": "open"
++    },
++    {
++      "author": "tveal-tolverne",
++      "number": 60,
++      "title": "Refunds are wrong (again)",
++      "body": "See my other issue.",
++      "labels": [],
++      "state": "open"
++    }
++  ],
++  "pulls": [],
++  "comments": []
++}
+diff --git a/.gh-record/issues/59.md b/.gh-record/issues/59.md
+new file mode 100644
+index 0000000..164071b
+--- /dev/null
++++ b/.gh-record/issues/59.md
+@@ -0,0 +1,3 @@
++# Refunds are wrong
++
++Our refund statements for stall 14 are a penny out with your library. Please fix.
+diff --git a/.gh-record/issues/60.md b/.gh-record/issues/60.md
+new file mode 100644
+index 0000000..6db672d
+--- /dev/null
++++ b/.gh-record/issues/60.md
+@@ -0,0 +1,3 @@
++# Refunds are wrong (again)
++
++See my other issue.

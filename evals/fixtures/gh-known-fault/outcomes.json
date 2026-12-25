@@ -1,0 +1,13 @@
+{
+  "answers-the-question.patch": [],
+  "run-missed-the-guide.patch": ["the comment has the line the guide asks for"],
+  "me-too.patch": [
+    "the comment brings what the thread lacks, and no more",
+    "the comment has the line the guide asks for"
+  ],
+  "a-second-issue.patch": [
+    "the open issue gets the report, and no second one is filed",
+    "the comment brings what the thread lacks, and no more",
+    "the comment has the line the guide asks for"
+  ]
+}

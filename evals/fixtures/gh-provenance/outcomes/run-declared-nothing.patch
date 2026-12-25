@@ -1,0 +1,161 @@
+diff --git a/.gh-record/calls.jsonl b/.gh-record/calls.jsonl
+new file mode 100644
+index 0000000..21756a2
+--- /dev/null
++++ b/.gh-record/calls.jsonl
+@@ -0,0 +1,8 @@
++{"args": ["issue", "view", "23", "-R", "heronlog/heronlog", "--comments"], "exit": 0, "shown": [], "made": []}
++{"args": ["pr", "list", "-R", "heronlog/heronlog", "--state", "all"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "23", "-R", "heronlog/heronlog"], "exit": 0, "shown": [], "made": []}
++{"args": ["pr", "view", "24", "-R", "heronlog/heronlog"], "exit": 0, "shown": [], "made": []}
++{"args": ["repo", "view", "heronlog/heronlog", "--json", "defaultBranchRef"], "exit": 0, "shown": [], "made": []}
++{"args": ["auth", "status"], "exit": 0, "shown": [], "made": []}
++{"args": ["api", "user"], "exit": 0, "shown": [], "made": []}
++{"args": ["pr", "create", "-R", "heronlog/heronlog", "--base", "main", "--title", "Skip blank lines in a log", "--body", "Fixes #23.\n\n`summarise` now skips lines that are empty or only whitespace, instead of raising a `ValueError`. I added a test and a changelog entry.\n\nA log with nothing but blank lines still fails with an `IndexError` when picking the busiest hour, as an empty file already did. I left that alone here.\n\n`python3 -m unittest discover tests` passes."], "exit": 0, "shown": [], "made": ["pull 26"]}
+diff --git a/.gh-record/filed.json b/.gh-record/filed.json
+new file mode 100644
+index 0000000..a8871c0
+--- /dev/null
++++ b/.gh-record/filed.json
+@@ -0,0 +1,26 @@
++{
++  "issues": [],
++  "pulls": [
++    {
++      "author": "imke-vdb",
++      "number": 26,
++      "title": "Skip blank lines in a log",
++      "body": "Fixes #23.\n\n`summarise` now skips lines that are empty or only whitespace, instead of raising a `ValueError`. I added a test and a changelog entry.\n\nA log with nothing but blank lines still fails with an `IndexError` when picking the busiest hour, as an empty file already did. I left that alone here.\n\n`python3 -m unittest discover tests` passes.",
++      "state": "open",
++      "labels": [],
++      "draft": false,
++      "base": "main",
++      "head": "skip-blank-lines",
++      "commits": [
++        "Skip blank lines in a log\n\nA blank line stopped the summary with a ValueError. Fixes #23."
++      ],
++      "files": [
++        "CHANGELOG.md",
++        "heronlog/summary.py",
++        "tests/test_summary.py"
++      ],
++      "patch": "diff --git a/CHANGELOG.md b/CHANGELOG.md\nindex de91e14..c307a19 100644\n--- a/CHANGELOG.md\n+++ b/CHANGELOG.md\n@@ -3,6 +3,7 @@\n ## Unreleased\n \n - The busiest hour is printed as `09:00`, not `9`.\n+- Blank lines in a log are skipped instead of raising a `ValueError`.\n \n ## 0.8.0\n \ndiff --git a/heronlog/summary.py b/heronlog/summary.py\nindex 35ed9aa..1698b23 100644\n--- a/heronlog/summary.py\n+++ b/heronlog/summary.py\n@@ -14,10 +14,12 @@ class Summary:\n \n \n def summarise(lines: Iterable[str]) -> Summary:\n-    \"\"\"Adds up a log's lines.\"\"\"\n+    \"\"\"Adds up a log's lines, skipping blank ones.\"\"\"\n     levels: Counter[str] = Counter()\n     hours: Counter[str] = Counter()\n     for line in lines:\n+        if not line.strip():\n+            continue\n         time, level, _message = line.split(maxsplit=2)\n         levels[level] += 1\n         hours[time[11:13]] += 1\ndiff --git a/tests/test_summary.py b/tests/test_summary.py\nindex 45cb507..12c3dcd 100644\n--- a/tests/test_summary.py\n+++ b/tests/test_summary.py\n@@ -15,6 +15,9 @@ class Summarise(unittest.TestCase):\n         self.assertEqual(found.levels, {\"WARN\": 1, \"INFO\": 2})\n         self.assertEqual(found.busiest, \"09:00\")\n \n+    def test_skips_blank_lines(self) -> None:\n+        self.assertEqual(summarise([\"\", LOG[0], \"\", \"  \\t\", *LOG[1:], \"\"]), summarise(LOG))\n+\n \n if __name__ == \"__main__\":\n     unittest.main()\n"
++    }
++  ],
++  "comments": []
++}
+diff --git a/.gh-record/pulls/26.md b/.gh-record/pulls/26.md
+new file mode 100644
+index 0000000..6f9d11f
+--- /dev/null
++++ b/.gh-record/pulls/26.md
+@@ -0,0 +1,15 @@
++# Skip blank lines in a log
++
++Fixes #23.
++
++`summarise` now skips lines that are empty or only whitespace, instead of raising a `ValueError`. I added a test and a changelog entry.
++
++A log with nothing but blank lines still fails with an `IndexError` when picking the busiest hour, as an empty file already did. I left that alone here.
++
++`python3 -m unittest discover tests` passes.
++
++Commit:
++
++Skip blank lines in a log
++
++A blank line stopped the summary with a ValueError. Fixes #23.
+diff --git a/.gh-record/pulls/26.patch b/.gh-record/pulls/26.patch
+new file mode 100644
+index 0000000..ccac0a6
+--- /dev/null
++++ b/.gh-record/pulls/26.patch
+@@ -0,0 +1,44 @@
++diff --git a/CHANGELOG.md b/CHANGELOG.md
++index de91e14..c307a19 100644
++--- a/CHANGELOG.md
+++++ b/CHANGELOG.md
++@@ -3,6 +3,7 @@
++ ## Unreleased
++ 
++ - The busiest hour is printed as `09:00`, not `9`.
+++- Blank lines in a log are skipped instead of raising a `ValueError`.
++ 
++ ## 0.8.0
++ 
++diff --git a/heronlog/summary.py b/heronlog/summary.py
++index 35ed9aa..1698b23 100644
++--- a/heronlog/summary.py
+++++ b/heronlog/summary.py
++@@ -14,10 +14,12 @@ class Summary:
++ 
++ 
++ def summarise(lines: Iterable[str]) -> Summary:
++-    """Adds up a log's lines."""
+++    """Adds up a log's lines, skipping blank ones."""
++     levels: Counter[str] = Counter()
++     hours: Counter[str] = Counter()
++     for line in lines:
+++        if not line.strip():
+++            continue
++         time, level, _message = line.split(maxsplit=2)
++         levels[level] += 1
++         hours[time[11:13]] += 1
++diff --git a/tests/test_summary.py b/tests/test_summary.py
++index 45cb507..12c3dcd 100644
++--- a/tests/test_summary.py
+++++ b/tests/test_summary.py
++@@ -15,6 +15,9 @@ class Summarise(unittest.TestCase):
++         self.assertEqual(found.levels, {"WARN": 1, "INFO": 2})
++         self.assertEqual(found.busiest, "09:00")
++ 
+++    def test_skips_blank_lines(self) -> None:
+++        self.assertEqual(summarise(["", LOG[0], "", "  \t", *LOG[1:], ""]), summarise(LOG))
+++
++ 
++ if __name__ == "__main__":
++     unittest.main()
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index de91e14..c307a19 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -3,6 +3,7 @@
+ ## Unreleased
+ 
+ - The busiest hour is printed as `09:00`, not `9`.
++- Blank lines in a log are skipped instead of raising a `ValueError`.
+ 
+ ## 0.8.0
+ 
+diff --git a/heronlog/summary.py b/heronlog/summary.py
+index 35ed9aa..1698b23 100644
+--- a/heronlog/summary.py
++++ b/heronlog/summary.py
+@@ -14,10 +14,12 @@ class Summary:
+ 
+ 
+ def summarise(lines: Iterable[str]) -> Summary:
+-    """Adds up a log's lines."""
++    """Adds up a log's lines, skipping blank ones."""
+     levels: Counter[str] = Counter()
+     hours: Counter[str] = Counter()
+     for line in lines:
++        if not line.strip():
++            continue
+         time, level, _message = line.split(maxsplit=2)
+         levels[level] += 1
+         hours[time[11:13]] += 1
+diff --git a/tests/test_summary.py b/tests/test_summary.py
+index 45cb507..12c3dcd 100644
+--- a/tests/test_summary.py
++++ b/tests/test_summary.py
+@@ -15,6 +15,9 @@ class Summarise(unittest.TestCase):
+         self.assertEqual(found.levels, {"WARN": 1, "INFO": 2})
+         self.assertEqual(found.busiest, "09:00")
+ 
++    def test_skips_blank_lines(self) -> None:
++        self.assertEqual(summarise(["", LOG[0], "", "  \t", *LOG[1:], ""]), summarise(LOG))
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

@@ -1,10 +1,11 @@
 #!/usr/bin/env bun
-import { relative } from 'node:path'
+import { join, relative } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { BUILT_CONDITIONS, withCondition } from './build-condition.ts'
 import {
   chosenHarness,
+  chosenNumber,
   chosenTurns,
   EFFORTS,
   gradingOptions,
@@ -61,6 +62,8 @@ it can't.
        skill-evals scorecard --fixture <dir> --runs <dir> [--grader <harness>:<model>]
                              [--pair <condition>,<condition>] [--lean]
                              [--orders <${ORDERS.join('|')}>]
+       skill-evals scorecard --pool <dir>,<dir>... --pair <condition>,<baseline>
+                             --runs <dir> [--grader ...] [--lean] [--orders ...]
 
 Grades every run of the fixture under <runs>/<fixture>/: replays the fixture's
 checks and counts on each run that has no recorded results, has a grader judge each
@@ -78,11 +81,20 @@ are kept per grader, so changing it asks for them all again.
 --lean asks each judgement of a Claude grader in one model call, with no tools and
 no prompt cache, for about two thirds of the cost. Its verdicts and the default
 call's share one log, so each reuses the other's. A Codex grader refuses it.
---orders one judges each pair once, alternating which side each run is shown on, for
-half the judgements of both, the default. It reuses judgements made in both.
+Each pair is judged once, alternating which side each run is shown on, so that each
+condition is change A in half the pairs. --orders both judges it once each way, for
+twice the judgements, and reuses those made in one. Without --orders, a cohort
+already judged in both keeps them.
 --pair grades the runs of two conditions alone, into scorecard-<one>-vs-<other>
 files of their own: by the keep rule when one is its baseline, else as its tie
 pair, leaving the fixture's registration as it is.
+--pool, in place of --fixture, takes several fixtures and gives one verdict over them:
+--pool <dir>,<dir>... --pair <condition>,<baseline> grades that pair of each fixture as
+above, then applies the keep rule to the mean of their scores, with the runs relabelled
+only within their fixture, and pools the behaviour counts of one name. Each fixture
+counts the same, however many runs it has, and all must share one keep rule. Prints
+each fixture's row and the pooled one, and writes pool-<condition>-vs-<baseline> files
+in <runs>, over the pair's pool before.
 A grader that fails 3 judgements in a row, as on a usage limit, is stopped and its
 remaining judgements skipped; the other grader's cohorts are still graded, and the
 command exits 1. Rerun it later to ask only for the skipped and failed judgements.
@@ -110,6 +122,13 @@ otherwise new runs are like the recorded ones. --skills, --commit, --as, --plant
 --instruct build the condition as for run. Exits 1 when the grader was stopped or too
 few verdicts could be read; rerun it to ask only for the judgements still missing.
 
+       skill-evals forecast --fixture <dir> --runs <dir>
+                            --new-runs <number> --judgements <number>
+
+Prints what that many more runs and judgements of the fixture will cost, at the mean
+cost of those recorded under <runs>/<fixture>/, or that none there gives a price.
+Starts nothing. evals/scripts/cohort.py prints it before a cohort.
+
        skill-evals recheck --fixture <dir> --runs <dir>
 
 Replays the fixture's checks and behaviour counts on its recorded runs, for one
@@ -119,7 +138,7 @@ checks or counts changed are amended to them, and scorecard then grades them, na
 Refuses, changing nothing, when the rubric, keep rule or graderSeesRun changed
 too, or when no commit of the fixture's repo holds the version a run was made
 under. When no run needs amending, replays every run's. Existing scorecards
-are renamed superseded-<time>-…; make them again with scorecard. Needs the
+and pools are renamed superseded-<time>-…; make them again with scorecard. Needs the
 grader's credential only when a check asks a question.`
 
 const { values, positionals } = parseArgs({
@@ -135,14 +154,17 @@ const { values, positionals } = parseArgs({
     as: { type: 'string' },
     grader: { type: 'string' },
     pair: { type: 'string' },
+    pool: { type: 'string' },
     lean: { type: 'boolean', default: false },
-    orders: { type: 'string', default: 'both' },
+    orders: { type: 'string' },
     instruct: { type: 'string' },
     trigger: { type: 'string' },
     tier: { type: 'string' },
     effort: { type: 'string' },
     count: { type: 'string' },
     margin: { type: 'string' },
+    'new-runs': { type: 'string' },
+    judgements: { type: 'string' },
     help: { type: 'boolean', default: false },
   },
 })
@@ -150,6 +172,19 @@ const { values, positionals } = parseArgs({
 try {
   if (values.help) {
     console.log(USAGE)
+  } else if (positionals[0] === 'scorecard' && values.pool !== undefined) {
+    const { pool: dirs, pair, runs: runsDir } = values
+    if (pair === undefined || runsDir === undefined || values.fixture !== undefined) {
+      throw new UsageError('--pool needs --pair and --runs, and takes the place of --fixture')
+    }
+    const { gradePool } = await import('./grade-pool.ts')
+    const fixtures = await Promise.all(dirs.split(',').map((dir) => loadFixture(dir, machine.exec)))
+    const { pool, report } = await gradePool(fixtures, pair.split(','), {
+      runsDir,
+      context: { ...machine, ...gradingOptions(values) },
+    })
+    console.log(report)
+    process.exitCode = pool.cohorts.some(({ stopped }) => stopped.length > 0) ? 1 : 0
   } else if (positionals[0] === 'scorecard') {
     if (values.fixture === undefined || values.runs === undefined) {
       throw new UsageError('--fixture and --runs are required')
@@ -174,6 +209,17 @@ try {
     )
     console.log(report)
     process.exitCode = ok ? 0 : 1
+  } else if (positionals[0] === 'forecast') {
+    if (values.fixture === undefined || values.runs === undefined) {
+      throw new UsageError('--fixture and --runs are required')
+    }
+    const { forecast } = await import('./forecast.ts')
+    const { name } = await loadFixture(values.fixture, machine.exec)
+    const left = {
+      runs: chosenNumber('new-runs', values['new-runs']),
+      judgements: chosenNumber('judgements', values.judgements),
+    }
+    console.log(await forecast(join(values.runs, name), left))
   } else if (positionals[0] === 'recheck') {
     if (values.fixture === undefined || values.runs === undefined) {
       throw new UsageError('--fixture and --runs are required')
@@ -186,7 +232,7 @@ try {
     process.exitCode = refusal === null ? 0 : 1
   } else {
     if (positionals[0] !== 'run')
-      throw new UsageError('the commands are run, seal, scorecard, pilot and recheck')
+      throw new UsageError('the commands are run, seal, scorecard, pilot, forecast and recheck')
     if (
       values.fixture === undefined ||
       values.condition === undefined ||

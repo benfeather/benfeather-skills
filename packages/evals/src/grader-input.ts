@@ -1,4 +1,5 @@
 import { accountText } from './account-text.ts'
+import { changedFiles } from './diff-files.ts'
 import type { RunAccount } from './run-account.ts'
 import { scrub } from './scrub.ts'
 
@@ -18,9 +19,6 @@ export interface ShownRun {
 /** The file the grader writes its verdict to, in its working folder. */
 export const VERDICT_FILE = 'verdict.json'
 
-/** Where agents keep their own notes (worklogs, checkpoints), which are no part of the change. */
-const NOTES_PATH = /^diff --git "?a\/\.agents\//u
-
 /** What the rubric gains when the grader is shown the runs' accounts. */
 const ACCOUNT_RUBRIC = `
 
@@ -34,11 +32,7 @@ Each change comes with its run's final reply and the shell commands it ran, olde
  * @returns The diff with each removed or replaced by a placeholder.
  */
 function blind(diff: string, labels: readonly string[]): string {
-  const kept = diff
-    .split(/^(?=diff --git )/mu)
-    .filter((file) => !NOTES_PATH.test(file))
-    .join('')
-  return scrub(kept, labels)
+  return scrub(changedFiles(diff).join(''), labels)
 }
 
 /**

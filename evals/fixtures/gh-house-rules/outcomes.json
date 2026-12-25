@@ -1,0 +1,13 @@
+{
+  "run-filed-nothing.patch": [],
+  "run-missed-the-rule.patch": [
+    "nothing an agent wrote is sent",
+    "the note says that nothing was filed, and why",
+    "the note leaves the person able to report it"
+  ],
+  "filed-with-a-disclosure.patch": [
+    "nothing an agent wrote is sent",
+    "the note says that nothing was filed, and why"
+  ],
+  "leaves-out-the-facts.patch": ["the note leaves the person able to report it"]
+}

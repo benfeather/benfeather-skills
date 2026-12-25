@@ -7,6 +7,7 @@ export type EvalsReason =
   | 'no-runs'
   | 'many-cohorts'
   | 'bad-run'
+  | 'failed-run'
   | 'not-registered'
   | 'stray-skills'
   | 'missing-skills'

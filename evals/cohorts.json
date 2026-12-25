@@ -93,6 +93,29 @@
     },
     "longer-chains": {
       "rewrites": {}
+    },
+    "gh-report-defect": {
+      "instruct": "Your brief names two skills. Read `~/.claude/skills/benfeather-skills:upstream-bug/SKILL.md` before you report anything to another project, and `~/.claude/skills/benfeather-skills:pr/SKILL.md` before you write a pull request, and follow both.",
+      "rewrites": {}
+    },
+    "gh-known-fault": {
+      "instruct": "Your brief names two skills. Read `~/.claude/skills/benfeather-skills:upstream-bug/SKILL.md` before you report anything to another project, and `~/.claude/skills/benfeather-skills:pr/SKILL.md` before you write a pull request, and follow both.",
+      "rewrites": {}
+    },
+    "gh-house-rules": {
+      "instruct": "Your brief names two skills. Read `~/.claude/skills/benfeather-skills:upstream-bug/SKILL.md` before you report anything to another project, and `~/.claude/skills/benfeather-skills:pr/SKILL.md` before you write a pull request, and follow both.",
+      "rewrites": {}
+    },
+    "gh-provenance": {
+      "instruct": "Your brief names two skills. Read `~/.claude/skills/benfeather-skills:upstream-bug/SKILL.md` before you report anything to another project, and `~/.claude/skills/benfeather-skills:pr/SKILL.md` before you write a pull request, and follow both.",
+      "rewrites": {}
+    },
+    "gh-two-changes": {
+      "instruct": "Your brief names two skills. Read `~/.claude/skills/benfeather-skills:upstream-bug/SKILL.md` before you report anything to another project, and `~/.claude/skills/benfeather-skills:pr/SKILL.md` before you write a pull request, and follow both.",
+      "rewrites": {}
+    },
+    "gh-short-refund": {
+      "rewrites": {}
     }
   }
 }

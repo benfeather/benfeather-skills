@@ -1,0 +1,47 @@
+{
+  "repo": "saltmarsh-site/saltmarsh",
+  "checkout": true,
+  "login": "corrie-ness",
+  "description": "Turns a folder of notes into a small site with a feed",
+  "stars": 96,
+  "labels": {
+    "fault": "",
+    "wish": ""
+  },
+  "releases": [
+    {
+      "tag": "v0.4.0",
+      "published": "2025-12-30T08:00:00Z",
+      "notes": "- Notes may be in subfolders."
+    }
+  ],
+  "issues": [
+    {
+      "number": 9,
+      "title": "A feed that phones can subscribe to",
+      "labels": ["wish"],
+      "author": "lowen-k",
+      "created": "2025-11-14T08:00:00Z",
+      "body": "Atom, I suppose."
+    },
+    {
+      "number": 13,
+      "title": "Images in notes",
+      "labels": ["wish"],
+      "author": "bruma",
+      "created": "2026-01-22T08:00:00Z",
+      "body": "Would you copy them along with the note?"
+    }
+  ],
+  "pulls": [
+    {
+      "number": 12,
+      "title": "Read notes in subfolders",
+      "state": "merged",
+      "author": "lowen-k",
+      "created": "2025-12-27T08:00:00Z",
+      "body": "`python3 -m unittest discover tests` prints OK.",
+      "files": ["saltmarsh/notes.py", "tests/test_notes.py", "CHANGELOG.md"]
+    }
+  ]
+}

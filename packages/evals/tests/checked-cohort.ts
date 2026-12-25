@@ -32,6 +32,7 @@ function checkedRun(run: PlacedRun): CheckedRun {
         model: 'fake-standard',
         effort: 'medium',
         startedAt: '2026-12-07T00:00:00.000Z',
+        exitCode: 0,
         turns: 1,
         tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
       },

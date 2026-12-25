@@ -31,6 +31,8 @@ export interface JudgementLog {
    * the effort graders judge at, that didn't fail. A failed judgement is asked again.
    */
   recall(key: JudgementKey): Verdict | undefined
+  /** Tells whether a judgement was made that {@link recall} would look at, failed or not. */
+  asked(key: JudgementKey): boolean
   /** Appends a judgement, failed or not, with the effort it was made at and what it used. */
   record(key: JudgementKey, judged: Judged): Promise<void>
 }
@@ -82,6 +84,16 @@ function identify(key: LoggedKey): string {
 }
 
 /**
+ * Tells whether a judgement failed: its grader gave no answer, so it is asked again.
+ *
+ * @param verdict - Its verdict.
+ * @returns True when it did.
+ */
+function failed(verdict: Verdict): boolean {
+  return verdict.better === null && verdict.unreadable === 'failed'
+}
+
+/**
  * Opens a fixture's judgement log, reading what it holds; a missing file holds nothing, and a
  * line cut short by a crash is skipped.
  *
@@ -92,18 +104,21 @@ function identify(key: LoggedKey): string {
 export async function openJudgementLog(file: string, registration: string): Promise<JudgementLog> {
   const text = await readFile(file, 'utf8').catch(() => '')
   const reusable = new Map<string, Verdict>()
+  const asked = new Set<string>()
   for (const line of parseJsonLines(text)) {
     const entry = ENTRY_SCHEMA.safeParse(line)
     if (!entry.success || entry.data.registration !== registration) continue
     const { verdict, effort } = entry.data
     if (effort !== GRADER_EFFORT) continue
-    if (verdict.better !== null || verdict.unreadable !== 'failed') {
+    asked.add(identify(entry.data))
+    if (!failed(verdict)) {
       reusable.set(identify(entry.data), verdict)
     }
   }
   return {
     file,
     recall: (key) => reusable.get(identify(logged(key))),
+    asked: (key) => asked.has(identify(logged(key))),
     record: async (key, judged) => {
       const entry = { registration, ...logged(key), effort: GRADER_EFFORT, ...judged }
       await appendFile(file, `${JSON.stringify(entry)}\n`)
@@ -131,5 +146,20 @@ export async function judgementCosts(
     if (!success || data.grader !== grader || !wanted.has(JSON.stringify([data.a, data.b])))
       return []
     return [data.usage?.costUsd ?? null]
+  })
+}
+
+/**
+ * Lists what every judgement in a log that got an answer cost, whoever graded it. One that failed
+ * is left out: a usage limit refuses it for nothing.
+ *
+ * @param file - The log's file; a missing one holds nothing.
+ * @returns Each one's cost in dollars, or null when its CLI reported none.
+ */
+export async function answeredCosts(file: string): Promise<(number | null)[]> {
+  const text = await readFile(file, 'utf8').catch(() => '')
+  return parseJsonLines(text).flatMap((line) => {
+    const { success, data } = ENTRY_SCHEMA.safeParse(line)
+    return !success || failed(data.verdict) ? [] : [data.usage?.costUsd ?? null]
   })
 }
