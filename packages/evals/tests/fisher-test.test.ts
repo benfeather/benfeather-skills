@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest'
 
-import { fisherP, stratifiedFisherP } from '../src/fisher-test.ts'
+import { type Occurrences, stratifiedFisherP } from '../src/fisher-test.ts'
 
-describe('fisherP', () => {
+/**
+ * Fisher's exact test on two groups, a single stratum.
+ *
+ * @param one - A group's occurrences.
+ * @param other - The other's.
+ * @returns The p-value.
+ */
+function fisherP(one: Occurrences, other: Occurrences): number {
+  return stratifiedFisherP([[one, other]])
+}
+
+describe('stratifiedFisherP on one stratum', () => {
   it.each([
     ['Fisher’s tea tasting', [3, 4], [1, 4], 34 / 70],
     ['a table with unequal groups', [8, 10], [1, 6], 280 / 8008],
@@ -21,7 +32,7 @@ describe('fisherP', () => {
   })
 })
 
-describe('stratifiedFisherP', () => {
+describe('stratifiedFisherP over several', () => {
   // Three of six runs dealt to two groups of three fall 1, 9, 9, 1 of 20 ways, by the first's
   // share. Two such fixtures' sums fall 1, 18, 99, 164, 99, 18, 1 of 400.
   it.each([

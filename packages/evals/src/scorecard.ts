@@ -277,7 +277,7 @@ function countReadable(judgements: readonly Judgement[]): ConditionSummary['judg
  * @param summary - The condition's summary.
  * @returns True when its readable share reaches {@link MIN_READABLE_SHARE}.
  */
-function readableEnough(summary: ConditionSummary): boolean {
+export function readableEnough(summary: ConditionSummary): boolean {
   const { judgements } = summary
   return judgements.total > 0 && judgements.readable / judgements.total >= MIN_READABLE_SHARE
 }

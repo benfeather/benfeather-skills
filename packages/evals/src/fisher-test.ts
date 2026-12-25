@@ -74,7 +74,7 @@ function dealBoth(one: Deals, other: Deals): Deals {
  * The two-sided p-value of Fisher's exact test stratified, such as by fixture: the share of ways
  * to deal each stratum's occurrences to its own two groups' runs whose total for the first group
  * is no likelier than the one that fell. It is the exact conditional form of the
- * Cochran-Mantel-Haenszel test. Ways are counted in whole numbers, so two equally likely totals
+ * Cochran-Mantel-Haenszel test, and with one stratum Fisher's own. Ways are counted in whole numbers, so two equally likely totals
  * always compare as equal.
  *
  * @param strata - Each stratum's two groups, in one order throughout.
@@ -86,19 +86,7 @@ export function stratifiedFisherP(
   const { ways, fell } = strata
     .map(([one, other]) => dealsOf(one, other))
     .reduce((dealt, each) => dealBoth(dealt, each), { ways: [1n], fell: 0 })
-  const chosen = ways[fell] ?? 0n
+  const chosen = total(ways.slice(fell, fell + 1))
   const asUnlikely = total(ways.filter((each) => each <= chosen))
   return Number((asUnlikely * SCALE) / total(ways)) / Number(SCALE)
-}
-
-/**
- * The two-sided p-value of Fisher's exact test: the share of ways to deal the occurrences to the
- * two groups' runs that are no likelier than the way they fell.
- *
- * @param one - A group's occurrences.
- * @param other - The other's.
- * @returns The p-value, at most 1; 1 when either group has no runs.
- */
-export function fisherP(one: Occurrences, other: Occurrences): number {
-  return stratifiedFisherP([[one, other]])
 }

@@ -62,6 +62,8 @@ it can't.
        skill-evals scorecard --fixture <dir> --runs <dir> [--grader <harness>:<model>]
                              [--pair <condition>,<condition>] [--lean]
                              [--orders <${ORDERS.join('|')}>]
+       skill-evals scorecard --pool <dir>,<dir>... --pair <condition>,<baseline>
+                             --runs <dir> [--grader ...] [--lean] [--orders ...]
 
 Grades every run of the fixture under <runs>/<fixture>/: replays the fixture's
 checks and counts on each run that has no recorded results, has a grader judge each
@@ -86,6 +88,13 @@ already judged in both keeps them.
 --pair grades the runs of two conditions alone, into scorecard-<one>-vs-<other>
 files of their own: by the keep rule when one is its baseline, else as its tie
 pair, leaving the fixture's registration as it is.
+--pool, in place of --fixture, takes several fixtures and gives one verdict over them:
+--pool <dir>,<dir>... --pair <condition>,<baseline> grades that pair of each fixture as
+above, then applies the keep rule to the mean of their scores, with the runs relabelled
+only within their fixture, and pools the behaviour counts of one name. Each fixture
+counts the same, however many runs it has, and all must share one keep rule. Prints
+each fixture's row and the pooled one, and writes pool-<condition>-vs-<baseline> files
+in <runs>, over the pair's pool before.
 A grader that fails 3 judgements in a row, as on a usage limit, is stopped and its
 remaining judgements skipped; the other grader's cohorts are still graded, and the
 command exits 1. Rerun it later to ask only for the skipped and failed judgements.
@@ -129,7 +138,7 @@ checks or counts changed are amended to them, and scorecard then grades them, na
 Refuses, changing nothing, when the rubric, keep rule or graderSeesRun changed
 too, or when no commit of the fixture's repo holds the version a run was made
 under. When no run needs amending, replays every run's. Existing scorecards
-are renamed superseded-<time>-…; make them again with scorecard. Needs the
+and pools are renamed superseded-<time>-…; make them again with scorecard. Needs the
 grader's credential only when a check asks a question.`
 
 const { values, positionals } = parseArgs({
@@ -145,6 +154,7 @@ const { values, positionals } = parseArgs({
     as: { type: 'string' },
     grader: { type: 'string' },
     pair: { type: 'string' },
+    pool: { type: 'string' },
     lean: { type: 'boolean', default: false },
     orders: { type: 'string' },
     instruct: { type: 'string' },
@@ -162,6 +172,19 @@ const { values, positionals } = parseArgs({
 try {
   if (values.help) {
     console.log(USAGE)
+  } else if (positionals[0] === 'scorecard' && values.pool !== undefined) {
+    const { pool: dirs, pair, runs: runsDir } = values
+    if (pair === undefined || runsDir === undefined || values.fixture !== undefined) {
+      throw new UsageError('--pool needs --pair and --runs, and takes the place of --fixture')
+    }
+    const { gradePool } = await import('./grade-pool.ts')
+    const fixtures = await Promise.all(dirs.split(',').map((dir) => loadFixture(dir, machine.exec)))
+    const { pool, report } = await gradePool(fixtures, pair.split(','), {
+      runsDir,
+      context: { ...machine, ...gradingOptions(values) },
+    })
+    console.log(report)
+    process.exitCode = pool.cohorts.some(({ stopped }) => stopped.length > 0) ? 1 : 0
   } else if (positionals[0] === 'scorecard') {
     if (values.fixture === undefined || values.runs === undefined) {
       throw new UsageError('--fixture and --runs are required')

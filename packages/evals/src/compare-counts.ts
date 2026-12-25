@@ -1,5 +1,5 @@
 import type { BehaviourCount, BetterCount, CountResult } from './behaviour-count.ts'
-import { fisherP } from './fisher-test.ts'
+import { stratifiedFisherP } from './fisher-test.ts'
 
 /** What was counted in one run. */
 export interface CountedOutcome {
@@ -51,27 +51,57 @@ export function totalOf(
   return { condition, happened, runs, unknown: found.length - runs }
 }
 
+/** Two conditions' totals of one count. */
+type CountPair = CountComparison['pair']
+
+/** How far from level float rounding may leave shares that are. */
+const LEVEL = 1e-9
+
 /**
- * Compares two conditions on one count.
+ * Adds up one condition's totals.
  *
- * @param count - The count.
- * @param pair - The conditions' totals.
- * @returns The comparison.
+ * @param totals - Its totals, at least one.
+ * @returns Their sum.
  */
-function compare(
-  count: BehaviourCount,
-  pair: readonly [ConditionCount, ConditionCount],
+function sumOf(totals: readonly ConditionCount[]): ConditionCount {
+  return totals.reduce((sum, each) => ({
+    condition: sum.condition,
+    happened: sum.happened + each.happened,
+    runs: sum.runs + each.runs,
+    unknown: sum.unknown + each.unknown,
+  }))
+}
+
+/**
+ * Compares two conditions on one count over strata, such as fixtures, each within itself.
+ *
+ * @param count - The count's name and which way is better.
+ * @param strata - The conditions' totals in each, at least one, the conditions in one order.
+ * @returns The comparison: totals added up, and who is ahead by how often the first condition did
+ *   it over what each stratum's own share would have it do.
+ */
+export function compareStrata(
+  count: Pick<BehaviourCount, 'name' | 'better'>,
+  strata: readonly CountPair[],
 ): CountComparison {
   const { name, better } = count
-  const [one, other] = pair
-  const lead = one.happened * other.runs - other.happened * one.runs
-  const leader = lead > 0 === (better === 'more') ? one : other
+  const pair = [sumOf(strata.map(([one]) => one)), sumOf(strata.map(([, other]) => other))] as const
+  const lead = strata.reduce((sum, [one, other]) => {
+    const excess = one.happened * other.runs - other.happened * one.runs
+    return sum + excess / Math.max(1, one.runs + other.runs)
+  }, 0)
+  const leader = lead > 0 === (better === 'more') ? pair[0] : pair[1]
   return {
     name,
     better,
     pair,
-    ahead: lead === 0 ? null : leader.condition,
-    p: fisherP([one.happened, one.runs], [other.happened, other.runs]),
+    ahead: Math.abs(lead) < LEVEL ? null : leader.condition,
+    p: stratifiedFisherP(
+      strata.map(([one, other]) => [
+        [one.happened, one.runs],
+        [other.happened, other.runs],
+      ]),
+    ),
   }
 }
 
@@ -96,9 +126,8 @@ export function compareCounts(
       .slice(index + 1)
       .flatMap((other) =>
         counts.map((count) =>
-          compare(count, [
-            totalOf(one, count.name, outcomes),
-            totalOf(other, count.name, outcomes),
+          compareStrata(count, [
+            [totalOf(one, count.name, outcomes), totalOf(other, count.name, outcomes)],
           ]),
         ),
       ),

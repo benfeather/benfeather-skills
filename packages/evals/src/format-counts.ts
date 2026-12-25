@@ -19,7 +19,7 @@ export function occurrences(count: Omit<ConditionCount, 'condition'>): string {
  * @param comparison - The comparison.
  * @returns A Markdown list item.
  */
-function countLine(comparison: CountComparison): string {
+export function countLine(comparison: CountComparison): string {
   const { name, better, pair, ahead, p } = comparison
   const [one, other] = pair
   const did = `${occurrences(one)} against ${occurrences(other)} (${pValue(p)})`

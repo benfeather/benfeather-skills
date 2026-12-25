@@ -23,7 +23,7 @@ const NONE = '–'
  * @param value - A share from 0 to 1, or null.
  * @returns The percentage, or a dash.
  */
-function percent(value: number | null): string {
+export function percent(value: number | null): string {
   return value === null ? NONE : `${Math.round(value * 100)}%`
 }
 
@@ -33,7 +33,7 @@ function percent(value: number | null): string {
  * @param value - A score, or null.
  * @returns The score, or a dash.
  */
-function score(value: number | null): string {
+export function score(value: number | null): string {
   return value === null ? NONE : value.toFixed(2)
 }
 
@@ -77,14 +77,25 @@ function row(summary: ConditionSummary): string {
  * Formats one keep verdict.
  *
  * @param verdict - The verdict.
- * @param conditions - The cohort's summaries, for what the two conditions' runs cost.
+ * @returns A Markdown list item.
+ */
+export function verdictText(verdict: KeepVerdict): string {
+  const { condition, baseline } = verdict
+  if (verdict.keep === null) return `- ${condition}: **no verdict**: ${verdict.withheld}`
+  return `- ${condition}: **${verdict.keep ? 'keep' : 'cut'}** (margin ${score(verdict.margin)} over ${baseline}, ${pValue(verdict.p)})`
+}
+
+/**
+ * Formats one keep verdict with what the two conditions' runs cost.
+ *
+ * @param verdict - The verdict.
+ * @param conditions - The cohort's summaries.
  * @returns A Markdown list item.
  */
 function verdictLine(verdict: KeepVerdict, conditions: readonly ConditionSummary[]): string {
-  const { condition, baseline } = verdict
-  if (verdict.keep === null) return `- ${condition}: **no verdict**: ${verdict.withheld}`
-  const cost = costAgainst(conditions, [condition, baseline])
-  return `- ${condition}: **${verdict.keep ? 'keep' : 'cut'}** (margin ${score(verdict.margin)} over ${baseline}, ${pValue(verdict.p)})${cost}`
+  const { condition, baseline, keep } = verdict
+  const cost = keep === null ? '' : costAgainst(conditions, [condition, baseline])
+  return `${verdictText(verdict)}${cost}`
 }
 
 /**

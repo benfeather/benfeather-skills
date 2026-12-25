@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_ALPHA } from '../src/keep-rule.ts'
+import { poolScorecards } from '../src/pool.ts'
 import { keepVerdicts } from '../src/scorecard.ts'
 import type { Better } from '../src/judge.ts'
 import type { Orders } from '../src/pair-order.ts'
 import { judgedCohort, type PlacedRun } from './checked-cohort.ts'
+import { scorecardOf } from './pooling.ts'
 
 const RULE = { baseline: 'none', margin: 0.25 }
 
@@ -87,4 +89,20 @@ describe('the keep rule, on a skill that changes nothing', () => {
       expect(falseKeepRate(runs, prefersFirst, 'one')).toBeLessThanOrEqual(DEFAULT_ALPHA)
     },
   )
+
+  it('keeps it no more often than alpha pooled over two fixtures of unlike sizes', () => {
+    const [threes, fours] = [3, 4].map((runs) =>
+      labellings(runs).map((conditions) =>
+        scorecardOf({ fixture: String(runs), conditions: judgedCohort(conditions, consistent) }),
+      ),
+    )
+    const verdicts = (threes ?? []).flatMap((three) =>
+      (fours ?? []).map(
+        (four) => poolScorecards([three, four], 'useless', RULE).cohorts[0]?.verdict,
+      ),
+    )
+    const rate = verdicts.filter((verdict) => verdict?.keep === true).length / verdicts.length
+    expect(rate).toBeGreaterThan(0)
+    expect(rate).toBeLessThanOrEqual(DEFAULT_ALPHA)
+  })
 })
