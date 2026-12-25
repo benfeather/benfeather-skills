@@ -171,3 +171,14 @@ describe('codex.parseTranscript', () => {
     expect(codex.parseTranscript(text, join(HOME, codex.home.skillsDir)).completed).toBe(false)
   })
 })
+
+describe('claude.turnLimit', () => {
+  it('tells a session its limit ended from one that finished or failed', async () => {
+    const ended = (subtype: string): string =>
+      JSON.stringify({ type: 'result', subtype, is_error: true, num_turns: 2 })
+    const reached = (text: string): boolean | undefined => claude.turnLimit?.reached(text)
+    expect(reached(ended('error_max_turns'))).toBe(true)
+    expect(reached(ended('error_during_execution'))).toBe(false)
+    expect(reached(await transcript('claude.jsonl'))).toBe(false)
+  })
+})

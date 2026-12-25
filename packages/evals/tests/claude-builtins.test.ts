@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { buildSandbox, settleFiles } from '../src/build-sandbox.ts'
 import { spawnExec } from '../src/exec.ts'
-import { claude } from '../src/harnesses/claude.ts'
+import { claude, claudeGrader, lean } from '../src/harnesses/claude.ts'
 import { parseClaudeBuiltins } from '../src/harnesses/claude-transcript.ts'
 import { type Condition, loadCondition } from '../src/load-condition.ts'
 import { CONDITIONS } from './harness-fixtures.ts'
@@ -25,28 +25,29 @@ afterAll(async () => {
 })
 
 /**
- * Starts the installed `claude`'s skills listing in a sandbox built from the condition, with its
- * builtins settled, and reads what its init event lists. With no credential it stops before a
- * model call.
+ * Starts the installed `claude` in a sandbox built from the condition, with its builtins settled.
+ * With no credential it stops at its init event, before a model call.
  *
  * @param condition - The condition.
  * @param name - A folder name for the sandbox.
- * @returns The skills and plugins Claude Code loaded.
+ * @param harness - How Claude Code is called; as a run's agent by default.
+ * @returns The transcript it printed.
  */
-async function loadedUnder(
+async function startedUnder(
   condition: Condition,
   name: string,
-): Promise<ReturnType<typeof parseClaudeBuiltins>> {
+  harness: typeof claude = claude,
+): Promise<string> {
   const parentEnv = {
     PATH: Bun.env['PATH'],
     TMPDIR: Bun.env['TMPDIR'],
     ANTHROPIC_API_KEY: 'unused',
   }
-  const files = await settleFiles(claude, condition.skills, parentEnv, spawnExec)
+  const files = await settleFiles(harness, condition.skills, parentEnv, spawnExec)
   const sandbox = await buildSandbox({
     files,
     condition,
-    harness: claude,
+    harness,
     dir: join(root, name, 'home'),
     parentEnv,
     shell: { bin: undefined, vars: {} },
@@ -54,10 +55,18 @@ async function loadedUnder(
   const { ANTHROPIC_API_KEY: _unused, ...env } = sandbox.env
   const cwd = join(root, name, 'repo')
   await mkdir(cwd, { recursive: true })
-  const command = claude.skillsListing?.command ?? []
-  const { stdout } = await spawnExec(command, { cwd, env, timeoutMs: REAL_CLAUDE_TIMEOUT_MS })
-  return parseClaudeBuiltins(stdout)
+  const request = { prompt: 'Reply with OK.', model: harness.models.fast, effort: 'low' } as const
+  const { stdout } = await spawnExec(harness.command(request), {
+    cwd,
+    env,
+    input: request.prompt,
+    timeoutMs: REAL_CLAUDE_TIMEOUT_MS,
+  })
+  return stdout
 }
+
+/** The tools that start or message a sub-agent; Claude Code's init event calls `Agent` by its older name, `Task`. */
+const SUB_AGENT_TOOLS = ['Agent', 'Task', 'ListAgents', 'SendMessage']
 
 /** An init event listing three builtin skills, as an uncredentialed `claude -p` prints it. */
 const BUILTINS_TRANSCRIPT = join(import.meta.dirname, 'transcripts', 'claude-builtins.jsonl')
@@ -85,14 +94,26 @@ describe('claude.skillsListing.parse', () => {
 
 describe.skipIf(Bun.which('claude') === null)('the installed claude in a settled sandbox', () => {
   it(
-    'loads no plugin and no skill under the no-skills condition',
+    'loads no plugin, skill or sub-agent tool under the no-skills condition',
     async () => {
       const empty = join(root, 'none-condition')
       await mkdir(empty)
-      expect(await loadedUnder(await loadCondition(empty), 'none')).toEqual({
-        skills: [],
-        plugins: [],
-      })
+      const transcript = await startedUnder(await loadCondition(empty), 'none')
+      expect(parseClaudeBuiltins(transcript)).toEqual({ skills: [], plugins: [] })
+      expect(transcript).toContain('"Bash"')
+      expect(SUB_AGENT_TOOLS.filter((tool) => transcript.includes(`"${tool}"`))).toEqual([])
+    },
+    REAL_CLAUDE_TIMEOUT_MS,
+  )
+
+  it(
+    'has no tool as a lean grader',
+    async () => {
+      const empty = join(root, 'lean-condition')
+      await mkdir(empty)
+      const grader = lean(claudeGrader)
+      const transcript = await startedUnder(await loadCondition(empty), 'lean', grader)
+      expect(transcript).toMatch(/"tools":\s*\[\s*\]/u)
     },
     REAL_CLAUDE_TIMEOUT_MS,
   )
@@ -101,7 +122,7 @@ describe.skipIf(Bun.which('claude') === null)('the installed claude in a settled
     'loads only the condition’s skills under a condition with skills',
     async () => {
       const condition = await loadCondition(join(CONDITIONS, 'greeting-style'))
-      expect(await loadedUnder(condition, 'greeting-style')).toEqual({
+      expect(parseClaudeBuiltins(await startedUnder(condition, 'greeting-style'))).toEqual({
         skills: ['shell-style'],
         plugins: [],
       })

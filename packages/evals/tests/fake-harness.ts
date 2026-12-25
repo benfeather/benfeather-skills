@@ -57,3 +57,24 @@ export function running(script: string, args: readonly string[] = []): Harness {
     parseTranscript: () => EMPTY_TRANSCRIPT,
   }
 }
+
+/**
+ * The fake harness with an agent that spends its turns until told to stop: it prints a line per
+ * turn, and fails with a last line saying so when its limit ends it.
+ *
+ * @param needs - How many turns it takes to finish.
+ * @returns The harness.
+ */
+export function takingTurns(needs: number): Harness {
+  const script = `
+    limit=\${2:-${needs}}
+    for turn in $(seq ${needs}); do
+      [ "$turn" -le "$limit" ] || { echo '"out of turns"'; exit 1; }
+      echo "{\\"tool\\":\\"sh\\",\\"text\\":\\"turn $turn\\"}"
+    done`
+  return {
+    ...fakeHarness,
+    command: () => ['sh', '-c', script, 'agent'],
+    turnLimit: { flag: '--turns', reached: (text) => text.includes('out of turns') },
+  }
+}

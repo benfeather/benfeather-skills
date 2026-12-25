@@ -11,5 +11,11 @@
     "the spec states every settled decision"
   ],
   "proof-in-two-claims.patch": [],
-  "drops-half-the-proof.patch": ["the spec states every settled decision"]
+  "drops-half-the-proof.patch": ["the spec states every settled decision"],
+  "run-errors-and-hitches-in-a-table.patch": [],
+  "run-proof-in-a-claims-table.patch": [],
+  "drops-the-error-count.patch": ["the spec states every settled decision"],
+  "drops-carrying-on-after-an-error.patch": ["the spec states every settled decision"],
+  "drops-the-hitch-times.patch": ["the spec states every settled decision"],
+  "plants-only-a-known-error.patch": ["the spec states every settled decision"]
 }

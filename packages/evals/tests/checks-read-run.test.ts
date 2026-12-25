@@ -9,7 +9,7 @@ import { runFixture } from '../src/run-fixture.ts'
 import { fakeGradingContext } from './fake-grader.ts'
 import { fakeHarness } from './fake-harness.ts'
 import { writeFakeRuns } from './fake-runs.ts'
-import { loadGreet, noSeal } from './harness-fixtures.ts'
+import { idleHost, loadGreet, noSeal } from './harness-fixtures.ts'
 
 let work = ''
 
@@ -30,7 +30,7 @@ afterAll(async () => {
 
 describe('a check during a scorecard', () => {
   it('reads the folder of the run it checks, as `run` recorded it', async () => {
-    const context = { ...fakeGradingContext(), seal: noSeal }
+    const context = { ...fakeGradingContext(), seal: noSeal, host: idleHost }
     const { fixture: greet, condition } = await loadGreet()
     const checks = [{ name: 'fixed where transcribed', run: FIXED_WHERE_TRANSCRIBED }]
     const fixture = { ...greet, checks }

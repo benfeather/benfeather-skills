@@ -26,12 +26,17 @@ function summary(condition: string, meanScore: number | null): ConditionSummary 
     medianTokens: { input: 1000, output: 100 },
     activationRate: condition === 'none' ? null : 1,
     unknownActivations: 0,
+    reach:
+      condition === 'none'
+        ? null
+        : { briefed: [{ skill: 'tdd', opened: 2, runs: 3 }], unprompted: [], unknown: 0 },
     judgements: { readable: meanScore === null ? 0 : 12, total: 12 },
   }
 }
 
 const SCORECARD: Scorecard = {
   fixture: 'synthetic-greet',
+  rechecks: [],
   registration: 'digest',
   keep: { baseline: 'none', margin: 0.2 },
   cohorts: [
@@ -41,6 +46,7 @@ const SCORECARD: Scorecard = {
       effort: 'medium',
       grader: 'claude claude-sonnet-5-5',
       stopped: null,
+      orders: 'both',
       conditions: [summary('none', 0.4), summary('mine', 0.6), summary('theirs', null)],
       verdicts: [
         { condition: 'mine', baseline: 'none', margin: 0.2, p: 0.012, keep: true },
@@ -54,6 +60,7 @@ const SCORECARD: Scorecard = {
         },
       ],
       tie: { pair: ['mine', 'theirs'], winner: 'mine', by: 'words', margin: 0.1, p: 0.34 },
+      why: [],
       judgements: [],
     },
   ],
@@ -83,6 +90,11 @@ describe('formatScorecard', () => {
     const unknown = formatScorecard({ ...SCORECARD, cohorts: [{ ...cohort!, conditions }] })
     expect(unknown).toMatch(/^\| mine \|.*\| 50% \(1 unknown\) \|$/mu)
     expect(unknown).toMatch(/^\| theirs \|.*\| – \(3 unknown\) \|$/mu)
+  })
+
+  it('says how each skill condition’s skills were reached, and nothing for one without', () => {
+    expect(text).toMatch(/^- Skills of mine: briefed to open tdd \(2 of 3 runs\)/mu)
+    expect(text).not.toContain('Skills of none')
   })
 
   it('states each verdict', () => {

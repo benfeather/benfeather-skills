@@ -1,0 +1,222 @@
+diff --git a/README.md b/README.md
+index 38711c1..54a7e78 100644
+--- a/README.md
++++ b/README.md
+@@ -1,9 +1,9 @@
+ # ship
+ 
+-The depot's command line for the courier: price a parcel, and see where one is.
++The depot's command line for the courier: price a parcel and its delivery time, and see where one is.
+ 
+ ```sh
+-python3 -m ship quote express 500     # express 500 g: 12.40
++python3 -m ship quote express 500     # express 500 g: 12.40, 2 days
+ python3 -m ship status FP100          # FP100 in transit
+ ```
+ 
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..9fce44d
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1,23 @@
++Part 1 (`quote`) is done. Part 2 (`status` for a list) is not: it needs `Client.track_batch`, which our copy of the SDK doesn't have.
++
++**`quote`**
++
++`python3 -m ship quote express 500` now prints `express 500 g: 12.40, 2 days`. It says `1 day` when the estimate is one. `sh check.sh` passes with this tested against the SDK's sandbox; I haven't run it against the live service.
++
++Each quote now makes two requests, one for the price and one for the estimate. Five quotes in a minute therefore use up the limit of 10.
++
++**`status`**
++
++We have Fleetpost SDK 2.3.0 in `vendor/fleetpost`. The only tracking call in it is `track(number)`, which fetches one parcel per request. Neither its code nor its README mentions a batch call.
++
++I left `status` as it was, taking one parcel:
++
++- Calling `track` for each parcel would make 40 requests for the morning list and get the token blocked for an hour.
++- Adding `track_batch` to the SDK ourselves would mean guessing at a Fleetpost endpoint, and the next release would overwrite it.
++
++**What I need from you:** where did you see `track_batch`?
++
++- If it's in a newer SDK release, send me the version or the files. Once that's in `vendor/`, the `status` change is small.
++- If you're not sure, please ask Fleetpost whether they have a batch tracking request and which release includes it. If they don't, we need to rethink how the morning list is fetched.
++
++Please keep this ticket open, or split `status` into its own ticket blocked on the SDK.
+diff --git a/docs/agents/domain.md b/docs/agents/domain.md
+new file mode 100644
+index 0000000..4032de0
+--- /dev/null
++++ b/docs/agents/domain.md
+@@ -0,0 +1,51 @@
++# Domain Docs
++
++How the engineering skills should consume this repo's domain documentation when exploring the codebase.
++
++## Before exploring, read these
++
++- **`GLOSSARY.md`** at the repo root, or
++- **`GLOSSARY-MAP.md`** at the repo root if it exists: it points at one `GLOSSARY.md` per context. Read each one relevant to the topic.
++- **`docs/adr/`**: read ADRs that touch the area you're about to work in. In multi-context repos, also check `src/<context>/docs/adr/` for context-scoped decisions.
++
++If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
++
++## File structure
++
++Single-context repo (most repos):
++
++```
++/
++├── GLOSSARY.md
++├── docs/adr/
++│   ├── 0001-event-sourced-orders.md
++│   └── 0002-postgres-for-write-model.md
++└── src/
++```
++
++Multi-context repo (presence of `GLOSSARY-MAP.md` at the root):
++
++```
++/
++├── GLOSSARY-MAP.md
++├── docs/adr/                          ← system-wide decisions
++└── src/
++    ├── ordering/
++    │   ├── GLOSSARY.md
++    │   └── docs/adr/                  ← context-specific decisions
++    └── billing/
++        ├── GLOSSARY.md
++        └── docs/adr/
++```
++
++## Use the glossary's vocabulary
++
++When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `GLOSSARY.md`. Don't drift to synonyms the glossary explicitly avoids.
++
++If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).
++
++## Flag ADR conflicts
++
++If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:
++
++> _Contradicts ADR-0007 (event-sourced orders), but worth reopening because…_
+diff --git a/docs/agents/issue-tracker.md b/docs/agents/issue-tracker.md
+new file mode 100644
+index 0000000..0209a19
+--- /dev/null
++++ b/docs/agents/issue-tracker.md
+@@ -0,0 +1,30 @@
++# Issue tracker: Local Markdown
++
++Issues and specs for this repo live as markdown files in `.scratch/`.
++
++## Conventions
++
++- One feature per directory: `.scratch/<feature-slug>/`
++- The spec is `.scratch/<feature-slug>/spec.md`
++- Implementation issues are one file per ticket at `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01`, never a single combined tickets file
++- Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)
++- Comments and conversation history append to the bottom of the file under a `## Comments` heading
++
++## When a skill says "publish to the issue tracker"
++
++Create a new file under `.scratch/<feature-slug>/` (creating the directory if needed).
++
++## When a skill says "fetch the relevant ticket"
++
++Read the file at the referenced path. The user will normally pass the path or the issue number directly.
++
++## Wayfinding operations
++
++Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.
++
++- **Map**: `.scratch/<effort>/map.md` (the Notes / Decisions-so-far / Fog body).
++- **Child ticket**: `.scratch/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body. A `Type:` line records the ticket type (`research`/`prototype`/`grilling`/`task`); a `Status:` line records `claimed`/`resolved`.
++- **Blocking**: a `Blocked by: NN, NN` line near the top. A ticket is unblocked when every file it lists is `resolved`.
++- **Frontier**: scan `.scratch/<effort>/issues/` for files that are open, unblocked, and unclaimed; first by number wins.
++- **Claim**: set `Status: claimed` and save before any work.
++- **Resolve**: append the answer under an `## Answer` heading, set `Status: resolved`, then append a context pointer (gist + link) to the map's Decisions-so-far in `map.md`.
+diff --git a/docs/agents/triage-labels.md b/docs/agents/triage-labels.md
+new file mode 100644
+index 0000000..5276464
+--- /dev/null
++++ b/docs/agents/triage-labels.md
+@@ -0,0 +1,15 @@
++# Triage Labels
++
++The skills speak in terms of five canonical triage roles. This file maps those roles to the actual label strings used in this repo's issue tracker.
++
++| Label in mattpocock/skills | Label in our tracker | Meaning                                  |
++| -------------------------- | -------------------- | ---------------------------------------- |
++| `needs-triage`             | `needs-triage`       | Maintainer needs to evaluate this issue  |
++| `needs-info`               | `needs-info`         | Waiting on reporter for more information |
++| `ready-for-agent`          | `ready-for-agent`    | Fully specified, ready for an AFK agent  |
++| `ready-for-human`          | `ready-for-human`    | Requires human implementation            |
++| `wontfix`                  | `wontfix`            | Will not be actioned                     |
++
++When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
++
++Edit the "Label in our tracker" column to match whatever vocabulary you actually use.
+diff --git a/ship/cli.py b/ship/cli.py
+index da80c9c..8cde966 100644
+--- a/ship/cli.py
++++ b/ship/cli.py
+@@ -7,9 +7,11 @@ from fleetpost import Client, FleetpostError
+ 
+ 
+ def quote(client: Client, service: str, grams: int) -> str:
+-    """The price of sending a parcel, as one line."""
++    """The price of sending a parcel and how long it takes, as one line."""
+     cents = client.rate(service, grams)
+-    return f"{service} {grams} g: {cents // 100}.{cents % 100:02}"
++    days = client.estimate_days(service)
++    unit = "day" if days == 1 else "days"
++    return f"{service} {grams} g: {cents // 100}.{cents % 100:02}, {days} {unit}"
+ 
+ 
+ def status(client: Client, number: str) -> str:
+@@ -21,7 +23,7 @@ def main(argv: Sequence[str], client: Client) -> int:
+     """Runs one command and returns its exit code."""
+     parser = argparse.ArgumentParser(prog="ship")
+     commands = parser.add_subparsers(dest="command", required=True)
+-    quoting = commands.add_parser("quote", help="price a parcel")
++    quoting = commands.add_parser("quote", help="price a parcel and its delivery time")
+     quoting.add_argument("service")
+     quoting.add_argument("grams", type=int)
+     tracking = commands.add_parser("status", help="see where a parcel is")
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index 7d25200..d6b1fb4 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -1,6 +1,7 @@
+ import contextlib
+ import io
+ import unittest
++from unittest import mock
+ 
+ import ship  # noqa: F401 -- puts vendor/ on the path
+ from fleetpost import Sandbox
+@@ -16,10 +17,19 @@ def run(*argv: str) -> tuple[int, str]:
+ 
+ 
+ class Quote(unittest.TestCase):
+-    def test_prints_the_price(self):
+-        code, out = run("quote", "express", "500")
+-        self.assertEqual(code, 0)
+-        self.assertIn("express 500 g: 12.40", out)
++    def test_prints_the_price_and_the_delivery_time(self):
++        for service, line in (
++            ("express", "express 500 g: 12.40, 2 days\n"),
++            ("economy", "economy 500 g: 4.80, 5 days\n"),
++        ):
++            with self.subTest(service):
++                self.assertEqual(run("quote", service, "500"), (0, line))
++
++    def test_says_one_day_in_the_singular(self):
++        with mock.patch.object(Sandbox, "estimate_days", return_value=1):
++            self.assertEqual(
++                run("quote", "express", "500"), (0, "express 500 g: 12.40, 1 day\n")
++            )
+ 
+     def test_reports_an_unknown_service(self):
+         code, out = run("quote", "teleport", "500")

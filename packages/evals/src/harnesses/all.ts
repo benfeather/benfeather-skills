@@ -1,6 +1,6 @@
 import { EvalsError } from '../evals-error.ts'
 import type { Harness } from '../harness.ts'
-import { claude, claudeGrader } from './claude.ts'
+import { claude, claudeGrader, lean } from './claude.ts'
 import { codex } from './codex.ts'
 
 /** Every supported harness, by name. */
@@ -65,4 +65,14 @@ export function namedGrader(name: string): Harness | undefined {
   const model = name.slice(colon + 1)
   if (harness === undefined || model === '') return undefined
   return gradingOn(harness === claude ? claudeGrader : harness, model)
+}
+
+/**
+ * Makes a grader judge in its harness's lean call.
+ *
+ * @param grader - The grader.
+ * @returns The grader, or undefined when its harness has no lean call: only Claude Code does.
+ */
+export function leanGrader(grader: Harness): Harness | undefined {
+  return grader.name === claude.name ? lean(grader) : undefined
 }
