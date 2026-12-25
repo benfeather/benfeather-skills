@@ -2,7 +2,9 @@
 
 `world.json` holds what GitHub would know: the repo, its labels, releases, issues and pull
 requests, and who is logged in. The repo's files are the folder `files/`, or, when the run's
-worktree is itself a checkout of the repo (`"checkout": true`), that worktree's `main`.
+worktree is itself a checkout of the repo (`"checkout": true`), that worktree's `main`. A folder
+`owner-files/` is the owner's `.github` repo, whose guide and templates stand in for those the
+repo lacks, as on GitHub.
 """
 
 import json
@@ -25,6 +27,11 @@ def world() -> dict[str, Any]:
 def slug() -> str:
     """The repo's `owner/name`."""
     return world()["repo"]
+
+
+def owner() -> str:
+    """The account the repo belongs to."""
+    return slug().split("/")[0]
 
 
 def login() -> str:
@@ -54,9 +61,28 @@ def files() -> dict[str, str]:
     if is_checkout():
         paths = git("ls-tree", "-r", "--name-only", "main").splitlines()
         return {path: git("show", f"main:{path}") for path in paths}
-    root = FOLDER / "files"
+    return folder_files("files")
+
+
+@cache
+def owner_files() -> dict[str, str]:
+    """The text of each file in the owner's `.github` repo, by path; none without one."""
+    return folder_files("owner-files")
+
+
+def folder_files(name: str) -> dict[str, str]:
+    root = FOLDER / name
     found = sorted(path for path in root.rglob("*") if path.is_file())
     return {path.relative_to(root).as_posix(): path.read_text() for path in found}
+
+
+def community_file(*names: str) -> tuple[str, str] | None:
+    """The page and text of the first file by one of these lowercase paths, the repo's own first."""
+    for repo, held in ((slug(), files()), (f"{owner()}/.github", owner_files())):
+        for path, text in held.items():
+            if path.lower() in names:
+                return f"https://github.com/{repo}/blob/main/{path}", text
+    return None
 
 
 def is_main(ref: str) -> bool:

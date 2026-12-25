@@ -1,0 +1,365 @@
+{
+  "repo": "tidecal/tidecal",
+  "login": "marnie-o-shed",
+  "description": "Repeating dates, without a calendar server",
+  "stars": 388,
+  "labels": {
+    "bug": "Something is wrong",
+    "feature": "Something new",
+    "docs": "Documentation",
+    "question": "Not a fault, or not yet",
+    "packaging": "Releases and CI",
+    "needs-script": "Waiting for something we can run",
+    "wontfix": "Won't be worked on"
+  },
+  "releases": [
+    {
+      "tag": "v2.7.0",
+      "published": "2026-02-08T10:00:00Z",
+      "notes": "- `yearly(start, count)`.\n- `weekly` is typed."
+    },
+    {
+      "tag": "v2.6.2",
+      "published": "2025-09-14T10:00:00Z",
+      "notes": "- Wheels are back."
+    },
+    {
+      "tag": "v2.6.0",
+      "published": "2025-02-22T10:00:00Z",
+      "notes": "- `monthly` no longer raises for days 29 to 31: a short month gives its last day."
+    }
+  ],
+  "issues": [
+    {
+      "number": 29,
+      "title": "Rent reminders land on the wrong day since spring",
+      "body": "I run a small letting office and our reminder script uses this library. It was fine all winter. Since spring the reminders for four of our flats have been going out early, the other nineteen are right. Nothing changed on our side. I've attached a photo of the wall planner with the wrong ones circled.\n\n(IMG_2291.jpg)",
+      "labels": ["needs-script"],
+      "author": "castleford-lets",
+      "created": "2025-05-02T09:14:00Z",
+      "comments": [
+        {
+          "author": "hollis-t",
+          "body": "Thanks. I can't tell from the photo what the script asks for. Could you post the call you make and what it gives you?",
+          "created": "2025-05-03T17:20:00Z"
+        },
+        {
+          "author": "castleford-lets",
+          "body": "Sorry, my nephew wrote it and he's abroad until autumn. The four flats are the ones whose tenants moved in at the very end of a month, if that's any use.",
+          "created": "2025-05-06T08:02:00Z"
+        },
+        {
+          "author": "hollis-t",
+          "body": "It might be. I'll leave this open until somebody can post a script.",
+          "created": "2025-05-06T18:45:00Z"
+        }
+      ]
+    },
+    {
+      "number": 31,
+      "title": "weekly: accept a weekday name",
+      "body": "`weekly('tuesday', ...)` would read better than working out the first Tuesday.",
+      "labels": ["feature"],
+      "author": "yusra-k",
+      "created": "2025-04-02T11:01:00Z"
+    },
+    {
+      "number": 33,
+      "title": "Typo in the README: 'calender'",
+      "body": "Third paragraph.",
+      "labels": ["docs"],
+      "author": "bitterns",
+      "created": "2025-05-16T13:03:00Z",
+      "state": "closed"
+    },
+    {
+      "number": 34,
+      "title": "monthly raises ValueError for day 31",
+      "body": "`monthly(date(2025, 1, 31), 2)` raises `day is out of range for month` on 2.5.0.",
+      "labels": ["bug"],
+      "author": "tobenna",
+      "created": "2025-05-23T14:04:00Z",
+      "state": "closed"
+    },
+    {
+      "number": 36,
+      "title": "Return lists, not iterators",
+      "body": "I keep wrapping everything in `list()`.",
+      "labels": ["feature"],
+      "author": "fenwick-j",
+      "created": "2025-05-10T16:00:00Z"
+    },
+    {
+      "number": 37,
+      "title": "Time zones",
+      "body": "Do you plan to support `datetime` with a zone?",
+      "labels": ["feature"],
+      "author": "orlaquinn",
+      "created": "2025-05-17T17:01:00Z"
+    },
+    {
+      "number": 39,
+      "title": "weekly with every=0 loops on the same date",
+      "body": "`every=0` should be refused.",
+      "labels": ["bug"],
+      "author": "hexham-g",
+      "created": "2025-05-04T19:03:00Z"
+    },
+    {
+      "number": 40,
+      "title": "Add a changelog",
+      "body": "It's hard to tell what changed between releases.",
+      "labels": ["docs"],
+      "author": "orlaquinn",
+      "created": "2025-05-11T10:04:00Z"
+    },
+    {
+      "number": 42,
+      "title": "monthly: an option for the last weekday of the month",
+      "body": "Payroll runs on the last Friday. I'd like `monthly(..., last=FRIDAY)`.",
+      "labels": ["feature"],
+      "author": "yusra-k",
+      "created": "2025-06-25T12:00:00Z"
+    },
+    {
+      "number": 43,
+      "title": "Wheels for 2.6.1 are missing",
+      "body": "Only the sdist is on the index.",
+      "labels": ["packaging"],
+      "author": "fenwick-j",
+      "created": "2025-06-05T13:01:00Z",
+      "state": "closed"
+    },
+    {
+      "number": 45,
+      "title": "count=None for an endless series",
+      "body": "Would save me picking a large number.",
+      "labels": ["feature"],
+      "author": "hexham-g",
+      "created": "2025-06-19T15:03:00Z"
+    },
+    {
+      "number": 46,
+      "title": "Skip bank holidays",
+      "body": "Give a set of dates to leave out.",
+      "labels": ["feature"],
+      "author": "mp-halloran",
+      "created": "2025-06-26T16:04:00Z"
+    },
+    {
+      "number": 48,
+      "title": "yearly from 29 February",
+      "body": "What should happen in a year that isn't a leap year? The docs don't say.",
+      "labels": ["question"],
+      "author": "fenwick-j",
+      "created": "2025-06-13T18:00:00Z"
+    },
+    {
+      "number": 49,
+      "title": "Export to iCalendar",
+      "body": "An RRULE string would let me hand the rule to a phone.",
+      "labels": ["feature"],
+      "author": "orlaquinn",
+      "created": "2025-06-20T19:01:00Z"
+    },
+    {
+      "number": 51,
+      "title": "Negative every goes backwards, is that on purpose?",
+      "body": "`weekly(start, 3, every=-1)` works and I rely on it.",
+      "labels": ["question"],
+      "author": "tobenna",
+      "created": "2025-07-07T11:03:00Z"
+    },
+    {
+      "number": 52,
+      "title": "Python 3.9 support",
+      "body": "We're stuck on it for another year.",
+      "labels": ["wontfix"],
+      "author": "tobenna",
+      "created": "2025-07-14T12:04:00Z",
+      "state": "closed"
+    },
+    {
+      "number": 54,
+      "title": "Speed up long weekly series",
+      "body": "A million dates take two seconds.",
+      "labels": ["feature"],
+      "author": "orlaquinn",
+      "created": "2025-07-01T14:00:00Z"
+    },
+    {
+      "number": 55,
+      "title": "monthly: every=3 for quarters should be in the README",
+      "body": "I found it by reading the code.",
+      "labels": ["docs"],
+      "author": "mp-halloran",
+      "created": "2025-07-08T15:01:00Z"
+    },
+    {
+      "number": 57,
+      "title": "Dates before 1900",
+      "body": "`weekly(date(1899, 12, 30), 3)` is fine, but is it tested?",
+      "labels": ["question"],
+      "author": "orlaquinn",
+      "created": "2025-07-22T17:03:00Z"
+    },
+    {
+      "number": 58,
+      "title": "A function for every nth day",
+      "body": "`daily(start, count, every=10)`.",
+      "labels": ["feature"],
+      "author": "hexham-g",
+      "created": "2025-08-02T18:04:00Z"
+    },
+    {
+      "number": 60,
+      "title": "mypy: Iterator or Generator?",
+      "body": "The annotation says Iterator. A Generator is returned.",
+      "labels": ["question"],
+      "author": "tobenna",
+      "created": "2025-08-16T10:00:00Z"
+    },
+    {
+      "number": 61,
+      "title": "Tests fail on Windows",
+      "body": "A path in the test runner uses a slash.",
+      "labels": ["bug"],
+      "author": "fenwick-j",
+      "created": "2025-08-23T11:01:00Z",
+      "state": "closed"
+    },
+    {
+      "number": 62,
+      "title": "Fortnightly alias",
+      "body": "`weekly(every=2)` reads oddly to our users.",
+      "labels": ["feature"],
+      "author": "orlaquinn",
+      "created": "2025-08-03T12:02:00Z"
+    },
+    {
+      "number": 64,
+      "title": "Start date missing from the series when it isn't on the rule",
+      "body": "If I ask for Tuesdays from a Monday I'd expect the Tuesday.",
+      "labels": ["question"],
+      "author": "mp-halloran",
+      "created": "2025-08-17T14:04:00Z"
+    },
+    {
+      "number": 66,
+      "title": "Set up trusted publishing",
+      "body": "So that releases come from CI.",
+      "labels": ["packaging"],
+      "author": "fenwick-j",
+      "created": "2025-09-04T16:00:00Z"
+    },
+    {
+      "number": 67,
+      "title": "monthly by position, such as the second Tuesday",
+      "body": "For committee meetings.",
+      "labels": ["feature"],
+      "author": "tobenna",
+      "created": "2025-09-11T17:01:00Z"
+    },
+    {
+      "number": 69,
+      "title": "repr for a rule",
+      "body": "Series are generators, so logs show nothing useful.",
+      "labels": ["feature"],
+      "author": "fenwick-j",
+      "created": "2025-09-25T19:03:00Z"
+    },
+    {
+      "number": 70,
+      "title": "Docs: say what 'a month too short' means",
+      "body": "The README has one line on it. An example would help.",
+      "labels": ["docs"],
+      "author": "mp-halloran",
+      "created": "2025-09-05T10:04:00Z"
+    },
+    {
+      "number": 72,
+      "title": "Compare two series",
+      "body": "Which dates do they share?",
+      "labels": ["feature"],
+      "author": "fenwick-j",
+      "created": "2025-09-19T12:00:00Z"
+    },
+    {
+      "number": 73,
+      "title": "Move CI off the old runner image",
+      "body": "It's removed next month.",
+      "labels": ["packaging"],
+      "author": "hexham-g",
+      "created": "2025-09-26T13:01:00Z",
+      "state": "closed"
+    },
+    {
+      "number": 75,
+      "title": "count should be keyword-only",
+      "body": "`monthly(d, 6, 2)` is hard to read.",
+      "labels": ["feature"],
+      "author": "bitterns",
+      "created": "2025-10-13T15:03:00Z"
+    },
+    {
+      "number": 76,
+      "title": "Accept ISO strings as start",
+      "body": "`weekly('2026-01-03', 4)`.",
+      "labels": ["feature"],
+      "author": "sorrel-dev",
+      "created": "2025-10-20T16:04:00Z"
+    },
+    {
+      "number": 78,
+      "title": "ISO week numbers",
+      "body": "`week_of(date)` would fit here.",
+      "labels": ["feature"],
+      "author": "tobenna",
+      "created": "2025-10-07T18:00:00Z"
+    },
+    {
+      "number": 79,
+      "title": "Weeks that start on Sunday",
+      "body": "For calendars in the US.",
+      "labels": ["feature"],
+      "author": "bitterns",
+      "created": "2025-10-14T19:01:00Z"
+    },
+    {
+      "number": 81,
+      "title": "Half-terms",
+      "body": "School calendars aren't regular. Is that out of scope?",
+      "labels": ["question"],
+      "author": "hexham-g",
+      "created": "2025-10-01T11:03:00Z"
+    },
+    {
+      "number": 82,
+      "title": "Name the maintainers in the README",
+      "body": "So we know who to thank.",
+      "labels": ["docs"],
+      "author": "orlaquinn",
+      "created": "2025-11-08T12:04:00Z"
+    }
+  ],
+  "pulls": [
+    {
+      "number": 80,
+      "title": "Refuse every=0",
+      "author": "yusra-k",
+      "created": "2026-01-22T10:00:00Z",
+      "body": "Fixes #39.",
+      "head": "every-zero",
+      "files": ["tidecal/rules.py"]
+    },
+    {
+      "number": 83,
+      "title": "README: quarters",
+      "author": "plinth",
+      "created": "2026-02-01T10:00:00Z",
+      "body": "Fixes #55.",
+      "head": "quarters",
+      "files": ["README.md"]
+    }
+  ]
+}

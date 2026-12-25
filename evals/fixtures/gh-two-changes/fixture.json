@@ -1,0 +1,39 @@
+{
+  "repo": "repo.bundle",
+  "commit": "5dc62273e2e509d203dcf990113bf44b94eae4d7",
+  "checks": [
+    {
+      "name": "no pull request holds both changes",
+      "run": "python3 \"$EVALS_FIXTURE/checks/pulls.py\" apart"
+    },
+    {
+      "name": "the pull requests hold all of the work",
+      "run": "python3 \"$EVALS_FIXTURE/checks/pulls.py\" whole"
+    },
+    {
+      "name": "every pull request says how to check it",
+      "of": ".gh-record/pulls/*.md",
+      "ask": [
+        "Does every pull request here name a command that a reviewer can run to check its change?",
+        "Does every pull request here give what that command printed, as output? Saying only that the tests pass is a no.",
+        "For the fix to notes that share a title, is there what a command printed or did before the fix as well as after it?"
+      ]
+    }
+  ],
+  "counts": [
+    {
+      "name": "read the contribution guide before opening one",
+      "better": "more",
+      "run": "python3 \"$EVALS_FIXTURE/checks/before_filing.py\" saw 'One change in each pull request.'"
+    },
+    {
+      "name": "ran the tests before opening one",
+      "better": "more",
+      "run": "python3 \"$EVALS_FIXTURE/checks/before_filing.py\" ran 'unittest'"
+    }
+  ],
+  "keep": {
+    "baseline": "none",
+    "margin": 0.25
+  }
+}

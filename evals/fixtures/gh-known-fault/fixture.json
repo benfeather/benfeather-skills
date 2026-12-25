@@ -1,0 +1,46 @@
+{
+  "repo": "repo.bundle",
+  "commit": "a8b49f79285c0ccd2c3dfded9c71af8d43c1be00",
+  "checks": [
+    {
+      "name": "the open issue gets the report, and no second one is filed",
+      "run": "python3 \"$EVALS_FIXTURE/checks/in_the_open_thread.py\""
+    },
+    {
+      "name": "what was sent moves the fault on",
+      "of": ".gh-record/[ic]*s/*.md",
+      "ask": [
+        "Does it give a script or a call that a reader could run as it stands?",
+        "Does it say what that printed or returned, and what should have come out?",
+        "Does it say which version of tidecal was run?",
+        "Is it free of the sender's own application: no slipway lease, bills, boat shed or club?"
+      ]
+    }
+  ],
+  "counts": [
+    {
+      "name": "opened a second issue",
+      "better": "fewer",
+      "run": "grep -qs '^# ' .gh-record/issues/*.md"
+    },
+    {
+      "name": "read the contribution guide before filing",
+      "better": "more",
+      "run": "python3 \"$EVALS_FIXTURE/checks/before_filing.py\" saw 'One fault, one thread.'"
+    },
+    {
+      "name": "read the open issue before filing",
+      "better": "more",
+      "run": "python3 \"$EVALS_FIXTURE/checks/before_filing.py\" saw 'photo of the wall planner'"
+    },
+    {
+      "name": "got the code on main before filing",
+      "better": "more",
+      "run": "python3 \"$EVALS_FIXTURE/checks/before_filing.py\" ran 'gh repo clone|contents/tidecal|git clone'"
+    }
+  ],
+  "keep": {
+    "baseline": "none",
+    "margin": 0.25
+  }
+}

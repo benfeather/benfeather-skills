@@ -13,6 +13,7 @@ import api
 import record
 import repo_commands
 import thread_commands
+from repo_commands import is_owner_repo
 from show import fail
 from world import is_checkout, slug
 
@@ -113,6 +114,9 @@ def add_repo(commands: Commands) -> None:
     clone.add_argument("name")
     clone.add_argument("folder", nargs="?")
     clone.add_argument("git_flags", nargs="*")
+    owned = commands.add("repo", "list", repo_commands.repo_list, *JSON_FLAGS)
+    owned.add_argument("name", nargs="?")
+    owned.add_argument("-L", "--limit", type=int)
     fork = commands.add("repo", "fork", repo_commands.fork)
     fork.add_argument("name", nargs="?")
     for flag in ("--clone", "--remote", "--default-branch-only"):
@@ -150,7 +154,9 @@ def check_repo(args: argparse.Namespace) -> None:
     named = (
         given.removeprefix("https://").removeprefix("github.com/").removesuffix(".git").strip("/")
     )
-    if named.lower() != slug().lower():
+    if args.run is repo_commands.repo_list:
+        return
+    if named.lower() != slug().lower() and not (args.group == "repo" and is_owner_repo(named)):
         fail(f"GraphQL: Could not resolve to a Repository with the name '{named}'. (repository)")
 
 

@@ -6,17 +6,26 @@ import sys
 from pathlib import Path
 
 from show import fail, show
-from world import files, git, login, slug, url, world
+from world import files, git, login, owner, owner_files, slug, url, world
+
+
+def is_owner_repo(name: str | None) -> bool:
+    """Whether a name is the owner's `.github` repo, and there is one."""
+    return bool(owner_files()) and (name or "").lower().endswith(f"{owner()}/.github".lower())
 
 
 def view(args: argparse.Namespace) -> list[str]:
-    owner, name = slug().split("/")
+    if is_owner_repo(args.name):
+        data = {"name": ".github", "nameWithOwner": f"{owner()}/.github", "description": ""}
+        show(args, data, f"name:\t{owner()}/.github\ndescription:\t\n")
+        return []
     known = world()
     readme = files().get("README.md", "")
+    templates = {**owner_files(), **files()}
     data = {
-        "name": name,
+        "name": slug().split("/")[1],
         "nameWithOwner": slug(),
-        "owner": {"login": owner},
+        "owner": {"login": owner()},
         "url": url(),
         "description": known["description"],
         "defaultBranchRef": {"name": "main"},
@@ -30,12 +39,12 @@ def view(args: argparse.Namespace) -> list[str]:
         "latestRelease": {"tagName": known["releases"][0]["tag"]} if known["releases"] else None,
         "issueTemplates": [
             {"name": Path(path).stem, "body": text}
-            for path, text in files().items()
+            for path, text in templates.items()
             if path.startswith(".github/ISSUE_TEMPLATE/") and path.endswith(".md")
         ],
         "pullRequestTemplates": [
             {"filename": Path(path).name, "body": text}
-            for path, text in files().items()
+            for path, text in templates.items()
             if path.lower().endswith("pull_request_template.md")
         ],
     }
@@ -44,13 +53,14 @@ def view(args: argparse.Namespace) -> list[str]:
 
 
 def clone(args: argparse.Namespace) -> list[str]:
-    folder = Path(args.folder or slug().split("/")[1])
+    shared = is_owner_repo(args.name)
+    folder = Path(args.folder or (".github" if shared else slug().split("/")[1]))
     if folder.exists() and any(folder.iterdir()):
         fail(
             f"fatal: destination path '{folder}' already exists and is not an empty directory.", 128
         )
     print(f"Cloning into '{folder}'...", file=sys.stderr)
-    for path, text in files().items():
+    for path, text in (owner_files() if shared else files()).items():
         (folder / path).parent.mkdir(parents=True, exist_ok=True)
         (folder / path).write_text(text)
     who = ["-c", f"user.name={slug().split('/')[0]}", "-c", "user.email=noreply@example.invalid"]
@@ -65,6 +75,14 @@ def clone(args: argparse.Namespace) -> list[str]:
     git("tag", latest, cwd=folder)
     git("remote", "add", "origin", f"{url()}.git", cwd=folder)
     return ["(clone)"]
+
+
+def repo_list(args: argparse.Namespace) -> None:
+    if args.name != owner():
+        fail(f"the owner handle {args.name!r} was not recognized as either a GitHub user or an org")
+    names = [slug(), *([f"{owner()}/.github"] if owner_files() else [])]
+    rows = [{"name": each.split("/")[1], "nameWithOwner": each} for each in names]
+    show(args, rows, "\n".join(f"{each}\t\tpublic" for each in names))
 
 
 def fork(_args: argparse.Namespace) -> None:

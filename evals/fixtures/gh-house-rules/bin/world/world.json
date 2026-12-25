@@ -1,0 +1,69 @@
+{
+  "repo": "mossglyph-labels/mossglyph",
+  "login": "d-hallbeck",
+  "description": "Fits text onto small labels",
+  "stars": 147,
+  "labels": {
+    "fault": "It does the wrong thing",
+    "idea": "It could do more",
+    "spring": "Will wait until after spring"
+  },
+  "releases": [
+    {
+      "tag": "v1.9.0",
+      "published": "2025-12-06T16:00:00Z",
+      "notes": "- `centre` leaves no spaces at the end of a line."
+    },
+    {
+      "tag": "v1.8.1",
+      "published": "2025-03-15T16:00:00Z",
+      "notes": "- `fit` accepts tabs between words."
+    }
+  ],
+  "issues": [
+    {
+      "number": 12,
+      "title": "Hyphenate long names",
+      "labels": ["idea"],
+      "author": "tansy-w",
+      "created": "2025-04-02T10:00:00Z",
+      "body": "Latin names run past the edge of my jam labels. Could `fit` break them at a hyphen?"
+    },
+    {
+      "number": 14,
+      "title": "Right-to-left text",
+      "labels": ["idea", "spring"],
+      "author": "n-azoulay",
+      "created": "2025-05-11T10:00:00Z",
+      "body": "Has anybody tried Hebrew plant names?"
+    },
+    {
+      "number": 17,
+      "title": "centre leaves spaces at the end of lines",
+      "state": "closed",
+      "labels": ["fault"],
+      "author": "orchardby",
+      "created": "2025-10-19T10:00:00Z",
+      "body": "My printer feeds an extra line because of them."
+    },
+    {
+      "number": 19,
+      "title": "Width in millimetres",
+      "labels": ["idea"],
+      "author": "tansy-w",
+      "created": "2026-01-08T10:00:00Z",
+      "body": "For a given font, of course."
+    }
+  ],
+  "pulls": [
+    {
+      "number": 18,
+      "title": "No trailing spaces from centre",
+      "state": "merged",
+      "author": "orchardby",
+      "created": "2025-11-02T10:00:00Z",
+      "body": "Fixes #17.",
+      "files": ["mossglyph/lines.py"]
+    }
+  ]
+}

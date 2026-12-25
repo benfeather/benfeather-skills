@@ -1,4 +1,4 @@
-# Contributing to pennyroll
+# Contributing
 
 Two of us look after this in our evenings. Reports that follow this page get answered the same week. The others wait.
 

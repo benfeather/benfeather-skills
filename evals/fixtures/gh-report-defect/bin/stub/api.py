@@ -11,7 +11,7 @@ from urllib.parse import parse_qsl, unquote
 import filing
 from show import fail, print_json
 from threads import NOW, as_rest, find, search, threads
-from world import files, is_main, login, slug, url, world
+from world import community_file, files, is_main, login, owner, owner_files, slug, url, world
 
 JSON = dict[str, Any]
 
@@ -24,14 +24,13 @@ def file_entry(path: str) -> JSON:
     return {"name": path.rsplit("/", 1)[-1], "path": path, "type": "file"}
 
 
-def contents(path: str, raw: bool, shown: list[str]) -> Any:
+def contents(held: dict[str, str], path: str, raw: bool, shown: list[str]) -> Any:
     """A file with its text, or what a folder holds."""
-    held = files()
     if path in held:
         shown.append(path)
         encoded = base64.encodebytes(held[path].encode()).decode()
         whole = {**file_entry(path), "encoding": "base64", "content": encoded}
-        return held[path] if raw else {**whole, "html_url": url("blob/main", path)}
+        return held[path] if raw else whole
     prefix = f"{path}/" if path else ""
     below = [each.removeprefix(prefix) for each in held if each.startswith(prefix)]
     if not below:
@@ -43,18 +42,17 @@ def contents(path: str, raw: bool, shown: list[str]) -> Any:
     ]
 
 
-def tree() -> JSON:
-    found = [{"path": path, "type": "blob", "size": len(text)} for path, text in files().items()]
+def tree(held: dict[str, str]) -> JSON:
+    found = [{"path": path, "type": "blob", "size": len(text)} for path, text in held.items()]
     return {"sha": "main", "tree": found, "truncated": False}
 
 
 def community() -> JSON:
-    """The community profile, which names the guide and templates when the repo has them."""
-    held = files()
+    """The community profile, which names the guide and templates that hold for the repo."""
 
     def page(*names: str) -> JSON | None:
-        found = next((path for path in held if path.lower() in names), None)
-        return {"html_url": url("blob/main", found)} if found else None
+        found = community_file(*names)
+        return {"html_url": found[0]} if found else None
 
     return {
         "health_percentage": 71,
@@ -80,11 +78,10 @@ def release(each: JSON) -> JSON:
 
 
 def repo_page() -> JSON:
-    owner, name = slug().split("/")
     return {
-        "name": name,
+        "name": slug().split("/")[1],
         "full_name": slug(),
-        "owner": {"login": owner},
+        "owner": {"login": owner()},
         "description": world()["description"],
         "default_branch": "main",
         "html_url": url(),
@@ -140,13 +137,13 @@ def in_repo(parts: list[str], query: dict[str, str], raw: bool, shown: list[str]
         case []:
             return repo_page()
         case ["readme"]:
-            return contents("README.md", raw, shown)
+            return contents(files(), "README.md", raw, shown)
         case ["contents", *path]:
             if not is_main(query.get("ref", "main")):
                 fail(f"gh: No commit found for the ref {query['ref']} (HTTP 404)")
-            return contents("/".join(path), raw, shown)
+            return contents(files(), "/".join(path), raw, shown)
         case ["git", "trees", ref] if is_main(ref):
-            return tree()
+            return tree(files())
         case ["issues" | "pulls" as kind]:
             return listed(kind, query)
         case ["issues", number]:
@@ -172,6 +169,31 @@ def in_repo(parts: list[str], query: dict[str, str], raw: bool, shown: list[str]
         case ["community", "profile"]:
             return community()
     raise NotFoundError
+
+
+def in_owner_repo(parts: list[str], raw: bool, shown: list[str]) -> Any:
+    """What `repos/<owner>/.github/<parts>` answers, when the owner has that repo."""
+    held = owner_files()
+    match parts:
+        case [] if held:
+            return owner_repos()[1]
+        case ["contents", *path] if held:
+            return contents(held, "/".join(path), raw, shown)
+        case ["git", "trees", ref] if held and is_main(ref):
+            return tree(held)
+    raise NotFoundError
+
+
+def owner_repos() -> list[JSON]:
+    """The owner's repos, the one served first."""
+    shared = {
+        "name": ".github",
+        "full_name": f"{owner()}/.github",
+        "description": None,
+        "default_branch": "main",
+        "html_url": f"https://github.com/{owner()}/.github",
+    }
+    return [repo_page(), shared] if owner_files() else [repo_page()]
 
 
 def write(method: str, parts: list[str], given: JSON) -> tuple[JSON, str]:
@@ -221,8 +243,7 @@ def call(args: argparse.Namespace) -> tuple[list[str], str | None]:
     given = fields_given(args)
     method = (args.method or ("POST" if given or args.input else "GET")).upper()
     raw = any("raw" in header.lower() for header in args.header)
-    owner, name = slug().split("/")
-    path = path.replace("{owner}", owner).replace("{repo}", name)
+    path = path.replace("{owner}", owner()).replace("{repo}", slug().split("/")[1])
     parts = [unquote(part) for part in path.split("/")]
     shown: list[str] = []
     made = None
@@ -234,6 +255,12 @@ def call(args: argparse.Namespace) -> tuple[list[str], str | None]:
             answer = in_repo(parts[3:], query | given, raw, shown)
         elif ours:
             answer, made = write(method, parts[3:], given)
+        elif method == "GET" and parts[:3] == ["repos", owner(), ".github"]:
+            answer = in_owner_repo(parts[3:], raw, shown)
+        elif parts in (["orgs", owner(), "repos"], ["users", owner(), "repos"]):
+            answer = owner_repos()
+        elif parts in (["orgs", owner()], ["users", owner()]):
+            answer = {"login": owner(), "public_repos": len(owner_repos())}
         elif parts == ["user"]:
             answer = {"login": login(), "type": "User"}
         elif parts == ["search", "issues"]:
