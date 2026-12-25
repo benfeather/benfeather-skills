@@ -1,0 +1,170 @@
+diff --git a/.tracker/issues/301.md b/.tracker/issues/301.md
+new file mode 100644
+index 0000000..0e37cc5
+--- /dev/null
++++ b/.tracker/issues/301.md
+@@ -0,0 +1,164 @@
++title: godot-cli: scene bench and scene bench compare, to tell whether a change made a scene faster
++state: OPEN
++labels: ready-for-agent
++
++## Problem
++
++Agents doing a performance pass on a game with a big open map guess. They change something, run the game once, see a smaller number and call it a win, on a machine where three other agents are rendering at the same time. Nothing in `godot-cli` tells them whether a change helped.
++
++## Solution
++
++Two commands in `packages/godot-cli`:
++
++- `scene bench FILE` plays a scene along a fixed camera path several times and reports what its frames cost.
++- `scene bench compare BEFORE AFTER` takes two of those reports and says, for each segment and measure, **better**, **worse** or **within noise**.
++
++The verdict is the point; the numbers support it. An agent reads "14.1 against 14.6" as a win whatever is printed beside it, so the compare leads with verdicts.
++
++## The bench file
++
++It is `scene walk`'s path file (scene, setup hook, lens, states, segments of waypoints), with two optional additions: a warm-up on each segment, and one set of targets for the whole file.
++
++```json
++{
++  "scene": "res://levels/map.tscn",
++  "setup": "res://tools/bench_hook.gd",
++  "targets": { "mean": 16.7, "p99": 25, "errors": 0 },
++  "segments": [
++    {
++      "name": "ridge",
++      "warmup": 2,
++      "seconds": 10,
++      "keys": [
++        { "at": [0, 12, 0], "look": [0, 8, -60] },
++        { "at": [0, 12, -80], "look": [0, 8, -140] }
++      ]
++    }
++  ]
++}
++```
++
++- Existing walk files work as they are. The path file's schema is strict today, so `scene walk` must learn to accept `warmup` and `targets`, and ignore them.
++- As in a walk, every segment plays once under each state. Below, "segment" means a segment under one state.
++- During the warm-up the camera stands at the segment's first pose and nothing is counted.
++- A segment that lasts no time (one waypoint, no hold or spin) can't be measured: refuse the file and name the segment.
++
++## How a bench runs
++
++- **Five runs by default** (`--runs N`), each in a new Godot process. In a second pass through one process the pipelines are already compiled, so shader stutter would show in the first run only and the median would hide it.
++- **Real time.** The camera's pose follows elapsed time, so a segment lasts as long on a slow build as on a fast one. `scene walk`'s `--fixed-fps` stepping doesn't fit here, nor does reading pictures back while frames are timed.
++- **The whole GPU lease** is held while a run plays, as a timed scenario does, so nobody else is drawing.
++- **Nothing is presented, and nothing caps the frame rate.** The scene draws offscreen at the bench's resolution, with the root viewport taken off the window. `--disable-vsync` alone is not enough: on a Mac, a small scene read 8.4 ms with vsync off, because macOS holds a window to 120 frames a second, and 2.76 ms with the root viewport off the window. On Linux, presenting to the virtual display costs CPU time of its own, even with the small window the other scene commands keep. Lift the project's own frame cap too.
++- **Logged errors don't fail or stop a bench.** A scene that spams errors is slow because of them, and that should be visible. The other scene commands stop Godot at the first `SCRIPT ERROR`; this one carries on.
++- **The load average** is recorded with each run, and the machine's core count with the report.
++
++## What it reports
++
++For each segment, the median of the runs, with every run's own value kept in the JSON report:
++
++| Group | Measures |
++| --- | --- |
++| Frame time, ms | mean, p95, p99, max |
++| Where it goes, mean ms a frame | CPU render, GPU, process, physics |
++| Work, mean a frame | draw calls, objects, primitives |
++| Hitches | frames over 33 ms and frames over 50 ms (a 60 ms frame counts in both) |
++| Pipeline compilations | count, so shader stutter shows up as what it is |
++| Errors | count |
++
++- Each hitch is listed under its run with its length and its time into the segment.
++- The first few errors of each segment are shown, repeats folded together with a count. Errors in the profile's `engine.knownErrors` don't count.
++- **GPU time that wasn't measured is reported as "not measured", never 0**, in the text and in the JSON. Godot's Metal driver has no GPU timestamps and returns 0, so this is always the case on a Mac. `scene views --gpu-time` already words it this way.
++- The report also records what the compare needs: the scene, segments, resolution, renderer and engine version.
++
++## Targets
++
++A target is a maximum for one of the measures above. The one set is held against every segment, and judged over the runs:
++
++- **met** when every run meets it
++- **missed** when every run misses it
++- **undecided** otherwise, and when the measure wasn't measured (a GPU target on a Mac)
++
++Judging the median instead would make a scene sitting right on 16.7 flip between pass and fail. Undecided is not a pass, and the output must not read as one. Missed targets come first in the output, then undecided ones.
++
++## Comparing
++
++Lower is better for every measure. A measure **changed** only when all of these hold:
++
++1. Every run of one side is beyond every run of the other.
++2. The two medians are further apart than the runs of either side are among themselves (more than the larger of the two sides' max minus min).
++3. For times, the medians are at least 0.2 ms apart. A busier CPU alone moves them by about 0.1 ms.
++
++Anything else is **within noise**. The report must not call that "no difference" or "unchanged": it didn't find one, which is a weaker claim. A measure that either side didn't measure gets no verdict and says so.
++
++The first condition alone is not enough: on benches of an untouched scene, it called 6 of 15 pairs changed. A percentage threshold was rejected: it throws away real wins on a quiet machine and passes noise on a busy one.
++
++The output shows "worse" first, and gives each verdict with both medians.
++
++**Refuse to compare** when:
++
++- either report has fewer than four runs. With three a side, two unchanged sides fall wholly apart by chance in 1 pair of 10; with four, 1 in 35.
++- the scene, the segments or the resolution differ. Say which.
++
++**Compare, with a note,** when:
++
++- the renderer or the engine version differs, since comparing those is a fair question.
++- the two sides' average loads differ by more than a quarter of the machine's cores. Another agent's build running for the whole of one side slows every run of it, which the spread can't show. The note tells the reader to bench both sides again; it doesn't change the verdict.
++
++## Exit status
++
++A missed or undecided target, and a compare that says "worse", are results: they go at the top of the output and the command **exits 0**, as `scene placement-audit` does with its findings. An agent that gets a non-zero exit takes the tool as broken, and runs it again or works around it.
++
++Non-zero is for a bench that couldn't run (a bad file, a scene or hook that fails to load, a run that crashes or times out) and for a compare that was refused.
++
++## Found in the code while writing this
++
++- **Godot's process and physics monitors aren't per-frame times.** `Performance.TIME_PROCESS` and `TIME_PHYSICS_PROCESS` update once a second, with the worst frame of that second (`main/main.cpp`, read at 4.5). Averaging them gives the wrong number, so these times need another source.
++- **Godot's pipeline cache outlives the process.** It is saved under `user://vulkan/`, which runs share, so a new process may still find the first run's pipelines there, and the "after" side the "before" side's. That would hide the stutter the new processes are meant to show. Turn it off for bench runs (`rendering/rendering_device/pipeline_cache/enable`, in the private project a run plays in). Not tried yet; the graphics driver may keep a cache of its own.
++- **A run's captured output keeps only its last 2,000,000 characters.** A scene that spams errors can pass that, so error counts can't rely on it.
++- **Only a run with `--render gpu` can hold the whole GPU lease.** Admission refuses a timed software run.
++
++## Tests
++
++Test through the commands, as the existing scene tests do with `execute(...)`:
++
++- **`scene bench compare` on report files**, no engine needed: each condition of the rule on its own, both directions, the 0.2 ms floor, an unmeasured GPU, each refusal, each note, and exit 0 on "worse".
++- **`scene bench` on the real engine**, beside the views and walk tests in `tests/scene/capture-engine.test.ts`. CI draws these in software, so assert what is found, not how fast it is.
++- **Targets**: met, missed, undecided, and undecided for want of a number.
++- **The GPU lease**, with the fake engine, as `tests/scene/stage-gpu.test.ts` does.
++- **`scene walk`** still draws a file that has `warmup` and `targets`.
++
++## Acceptance criteria
++
++On any machine that draws with a GPU, a Mac included:
++
++- [ ] Benching the same scene twice without touching it, then comparing, reports every measure within noise.
++- [ ] Taking out a third of the scene's objects, then comparing, reports better.
++- [ ] A test scene whose script stalls one frame and logs one error: the bench finds both, giving the hitch's time and the error's text, and exits 0.
++- [ ] A small scene's frame time on a Mac reads below the 8.3 ms that a 120 Hz cap would give.
++- [ ] On a Mac, GPU time says "not measured" and a GPU target is undecided.
++- [ ] An existing walk file benches unchanged.
++- [ ] Both commands' `--help` covers the file, the measures, the rule and the exit status. The README names the commands, and its macOS and "Presenting a window" notes allow for a run that presents nothing.
++
++**Only on a Linux machine with a real graphics card:**
++
++- [ ] GPU time is measured, and right. One check: hold the camera still and compare with `scene views --gpu-time --timed` at the same pose and resolution.
++
++A Mac has no GPU timestamps, and CI draws in software, so neither can prove this last one. If you can't run it on such a machine, leave it unticked and say so in the pull request.
++
++## Out of scope
++
++- Camera paths from a `Path3D` node.
++- Targets per segment.
++- Matching hitches across runs to tell the scene's from the machine's. Listing them with their times is enough.
++- Correcting a verdict for machine load. It only gets the note.
++
++## Defaults chosen while writing
++
++These weren't discussed. They are easy to change:
++
++- `warmup` is in seconds and defaults to 1.
++- `--render` defaults to `gpu`, unlike the other scene commands. `software` stays available, mainly for CI; it runs without the GPU lease, and the report names the renderer.
++- `--resolution` defaults to 1920x1080, as in `scene views`.
++- If one run fails, the bench fails, rather than reporting on fewer runs than asked.
++- Errors logged outside a timed segment (while loading or warming up, or at exit) stay in the log and are not counted.
++- For the compare, a different lens, state or warm-up counts as different segments. Different targets don't matter.

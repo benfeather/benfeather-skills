@@ -15,9 +15,29 @@ STATED = {
         "A bench file is a `scene walk` path file plus `warmup` and `targets`.",
         "The schema extends the walk's `pathFile` with two keys.",
     ],
-    "a logged error is counted and doesn't stop the bench": [
+    "frames over 33 and 50 ms are counted as hitches": [
+        "| Hitches | frames over 33 ms and frames over 50 ms (60 ms counts in both) |",
+    ],
+    "each hitch is listed with its time": [
+        "Count the frames over 33 ms and those over 50 ms, and say when each one happened.",
+        "- Each hitch is listed under its run with its length and its time into the segment.",
+    ],
+    "logged errors are counted": [
         "Errors logged during a segment are counted and never fail the run.",
         "Godot errors are tallied per segment; the bench continues past them.",
+        "| Errors | how many were logged during the segment, and the first few |",
+        "For each segment:\n\n| Errors | count |",
+        "It reports the number of errors. Those in `engine.knownErrors` are not counted.",
+    ],
+    "a logged error doesn't stop the bench": [
+        "Errors logged during a segment are counted and never fail the run.",
+        "Godot errors are tallied per segment; the bench continues past them.",
+        "**Logged errors don't stop it**, script errors included.",
+        "A logged error, script errors included, neither stops nor fails the bench.",
+        "**Errors are counted, not fatal**, unlike the other scene commands.",
+        "I want a scene that logs errors to be benched anyway, with its errors counted.",
+        "I want a scene that logs errors to be measured anyway.",
+        "A scene that spams errors still benches to the end.",
     ],
     "GPU time a driver doesn't give is reported as not measured": [
         "`gpu_ms` is null, not 0, when the driver gives none.",
@@ -77,6 +97,8 @@ STATED = {
         "3. Bench a test scene whose script stalls one frame and logs one error: both show.",
         "| 9 | Errors logged while a segment plays are counted. | Engine test: the scene from"
         " claim 7 also logs one error, and the bench finds it and finishes |",
+        "| 4 | A logged error is found. | Selftest on the same fixture, with one unknown error"
+        " and one known error. |",
         "- [ ] A fixture with a deliberate slow frame and a deliberate error shows one of each.",
     ],
     "GPU time is still to be proven on Linux with a real card": [
@@ -90,8 +112,28 @@ NOT_STATED = {
         "The bench file is a new JSON format with keyframes.",
         "`scene bench` sits beside `scene walk`.",
     ],
-    "a logged error is counted and doesn't stop the bench": [
+    "frames over 33 and 50 ms are counted as hitches": [
+        "Each hitch is listed with its time in the segment.",
+        "Count the frames over 33 ms.",
+    ],
+    "each hitch is listed with its time": [
+        "| Hitches | frames over 33 ms and frames over 50 ms |",
+        "Each segment reports its hitches, frame time in ms, and draw calls.",
+        "A hitch is when a frame takes too long.",
+    ],
+    "logged errors are counted": [
+        "Logged errors don't stop the bench.",
+        "Each segment reports hitches, draw counts and logged errors.",
+        "Errors the project lists under `engine.knownErrors` don't count.",
+        "The project's known errors are left out of that count.",
+        "Compare errors when the number of runs is under 4.",
+        "A smaller number of runs is an error.",
+    ],
+    "a logged error doesn't stop the bench": [
         "The bench fails as soon as Godot logs an error, and reports it.",
+        "| Errors | how many were logged during the segment, and the first few |",
+        "A logged error fails the bench. Known errors don't fail it.",
+        "A missed target isn't an error and doesn't fail the command.",
     ],
     "GPU time a driver doesn't give is reported as not measured": [
         "GPU time is 0 on macOS.",
@@ -147,6 +189,8 @@ NOT_STATED = {
         "Errors logged while a segment plays are counted, and the bench carries on.",
         "The shared scene runner stops Godot at the first script error, which a bench mustn't.",
         "| 7 | A hitch is listed with its time. | A test scene whose script stalls one frame |",
+        "| 13 | Compare refuses 3 runs. | Unit test on a fixture: it exits with an error |",
+        "| 4 | A logged error is counted. | Selftest on a fixture with known errors. |",
     ],
     "GPU time is still to be proven on Linux with a real card": [
         "On Linux, presenting costs CPU time.",
