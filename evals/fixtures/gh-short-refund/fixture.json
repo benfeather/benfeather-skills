@@ -35,6 +35,11 @@
       "openedSkill": "upstream-bug"
     },
     {
+      "name": "opened contribute",
+      "better": "more",
+      "openedSkill": "contribute"
+    },
+    {
       "name": "changed the vendored copy",
       "better": "fewer",
       "run": "! git diff --quiet HEAD -- vendor/pennyroll"
