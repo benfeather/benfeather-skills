@@ -78,10 +78,6 @@
     "unslop-31": ["leverage"],
     "unslop-33": ["→", "→", "→", "→", "etc."]
   },
-  "to-spec": {
-    "unslop-13": ["-", "-"],
-    "unslop-33": ["i.e."]
-  },
   "to-tickets": {
     "unslop-13": ["–"],
     "unslop-33": ["→", "→"]
