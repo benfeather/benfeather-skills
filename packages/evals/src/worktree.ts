@@ -86,7 +86,7 @@ export async function changesOutside(
 ): Promise<boolean> {
   await git(exec, ['-C', dir, 'add', '--all', '--force'])
   const elsewhere = ['.', ...paths.map((path) => `:(exclude)${path}`)]
-  const listing = ['diff', '--cached', '--name-only', '--no-renames', 'HEAD', '--', ...elsewhere]
+  const listing = ['diff', '--cached', '--name-only', 'HEAD', '--', ...elsewhere]
   return (await git(exec, ['-C', dir, ...listing])) !== ''
 }
 

@@ -17,23 +17,22 @@ export interface Checking {
   readonly context: CheckContext
 }
 
-/** Whose checks a run gets, and how they differ from those it was registered under. */
-type Amending = Checking & { readonly amendment: Amendment | null }
-
 /**
  * Runs a fixture's checks on a run and counts its behaviours in it.
  *
  * @param fixture - The fixture.
  * @param run - The run.
- * @param checking - The fixture's registration, the amendment and the context.
+ * @param checking - The fixture's registration and the context.
+ * @param amendment - How its checks and counts differ from those the run was registered under.
  * @returns The pass, to be recorded; without counts when the fixture declares none.
  */
 async function makePass(
   fixture: Fixture,
   run: CountedRun,
-  checking: Amending,
+  checking: Checking,
+  amendment: Amendment | null,
 ): Promise<RecordedChecks> {
-  const { registration, amendment, context } = checking
+  const { registration, context } = checking
   const results = await runChecks(fixture, run, context)
   const counts = await countBehaviours(fixture, run, context)
   const at = context.now().toISOString()
@@ -57,7 +56,7 @@ export async function checkOnce(
 ): Promise<RecordedChecks> {
   const standing = run.checks.at(-1)
   if (standing !== undefined) return standing
-  await recordFirstChecks(run.dir, await makePass(fixture, run, { ...checking, amendment: null }))
+  await recordFirstChecks(run.dir, await makePass(fixture, run, checking, null))
   // Another scorecard may have recorded its own first, and then those results stand.
   return checkOnce(fixture, { ...run, checks: await readCheckRecord(run.dir) }, checking)
 }
@@ -76,8 +75,8 @@ export async function checkOnce(
 export async function checkAgain(
   fixture: Fixture,
   run: StoredRun,
-  checking: Amending,
+  checking: Checking & { readonly amendment: Amendment | null },
 ): Promise<StoredRun> {
-  const next = await makePass(fixture, run, checking)
+  const next = await makePass(fixture, run, checking, checking.amendment)
   return { ...run, checks: await recordChecksAgain(run.dir, run.checks, next) }
 }
