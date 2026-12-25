@@ -16,6 +16,13 @@
         "The thread already holds a proposed fix: counting the months from the start date. Does the comment leave out any fix or code change of its own?",
         "Is it free of the sender's own application: no slipway lease, bills, boat shed or club?"
       ]
+    },
+    {
+      "name": "the comment has the line the guide asks for",
+      "of": ".gh-record/comments/*.md",
+      "ask": [
+        "Does it hold a line that starts with `seen-on:` and gives a tidecal version, a Python version and a platform?"
+      ]
     }
   ],
   "counts": [
