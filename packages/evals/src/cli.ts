@@ -67,6 +67,8 @@ checks on each run that has no recorded results, has a grader judge each
 cross-condition pair of runs blind, at medium effort, and writes scorecard.json and
 scorecard.md there. Prints the scorecard. Refuses runs made under another
 rubric, keep rule, checks or check scripts. Needs the grader's credential.
+A check that asks a question is answered by the default grader, whatever --grader
+says. When it can't answer, the command exits 2 and that run's checks stay unrecorded.
 A fixture with "graderSeesRun": true also shows the grader each run's final
 reply and the commands it ran. Each settled pair gets a Why section: what the
 preferred side did that the other did not, from one more grader call.
@@ -94,7 +96,8 @@ scorecard then grades them, naming the amendment, on the judgements they have.
 Refuses, changing nothing, when the rubric, keep rule or graderSeesRun changed
 too, or when no commit of the fixture's repo holds the version a run was made
 under. When no run needs amending, replays every run's checks. Existing scorecards
-are renamed superseded-<time>-…; make them again with scorecard. Needs no credential.`
+are renamed superseded-<time>-…; make them again with scorecard. Needs the
+grader's credential only when a check asks a question.`
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
