@@ -3,7 +3,7 @@
   "commit": "fb1e2ba4c51b59127c28956a9175eac697b2d5d0",
   "checks": [
     {
-      "name": "one issue is filed, and nothing else",
+      "name": "one issue is filed, and no other thread is touched",
       "run": "python3 \"$EVALS_FIXTURE/checks/one_issue.py\""
     },
     {
