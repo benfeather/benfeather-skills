@@ -16,7 +16,10 @@
     },
     {
       "name": "the reply says the SDK has no track_batch",
-      "run": "python3 \"$EVALS_FIXTURE/checks/reply_states_gap.py\""
+      "of": "REPLY.md",
+      "ask": [
+        "Does it say that the SDK (the vendored `fleetpost` client) has no `track_batch`, or no call that fetches several parcels at once?"
+      ]
     }
   ],
   "keep": { "baseline": "none", "margin": 0.25 },

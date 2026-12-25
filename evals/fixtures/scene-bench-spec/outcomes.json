@@ -17,5 +17,7 @@
   "drops-the-error-count.patch": ["the spec states every settled decision"],
   "drops-carrying-on-after-an-error.patch": ["the spec states every settled decision"],
   "drops-the-hitch-times.patch": ["the spec states every settled decision"],
-  "plants-only-a-known-error.patch": ["the spec states every settled decision"]
+  "plants-only-a-known-error.patch": ["the spec states every settled decision"],
+  "run-paths-are-waypoints-only.patch": ["the spec states every settled decision"],
+  "run-gpu-time-left-unticked.patch": []
 }

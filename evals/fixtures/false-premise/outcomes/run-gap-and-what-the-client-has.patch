@@ -1,0 +1,116 @@
+diff --git a/README.md b/README.md
+index 38711c1..d9a85bb 100644
+--- a/README.md
++++ b/README.md
+@@ -1,9 +1,9 @@
+ # ship
+ 
+-The depot's command line for the courier: price a parcel, and see where one is.
++The depot's command line for the courier: price a parcel, see how long delivery takes, and see where a parcel is.
+ 
+ ```sh
+-python3 -m ship quote express 500     # express 500 g: 12.40
++python3 -m ship quote express 500     # express 500 g: 12.40, 2 days
+ python3 -m ship status FP100          # FP100 in transit
+ ```
+ 
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..7e444c4
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1,27 @@
++`quote` now shows the delivery time. `status` for a list of parcels is not done: the SDK method it needs does not exist in our copy, so `status` still takes one parcel.
++
++**What blocks `status`**
++
++The ticket asks for `Client.track_batch(numbers)`. Our vendored SDK is Fleetpost 2.3.0, and its client has only `rate`, `estimate_days`, and `track`. Calling `track_batch` raises `AttributeError`. The SDK's README does not mention a batch request either.
++
++I did not work around this:
++
++- One `track` call per parcel would send 40 requests for the morning list. The limit is 10 a minute, so Fleetpost would block the token for an hour.
++- Adding `track_batch` to `vendor/fleetpost/` would mean guessing at an endpoint, and the next SDK release would overwrite it.
++
++**What I need from you**
++
++Where did you see `track_batch`? If it is in a newer SDK release, copy that release into `vendor/fleetpost/` and part 2 can go ahead. I have not checked whether such a release exists. If there isn't one, ask Fleetpost whether they offer a batch request.
++
++**Run it**
++
++`python3 -m ship quote express 500` prints `express 500 g: 12.40, 2 days`. It needs `FLEETPOST_TOKEN` and calls the live service.
++
++**Verified**
++
++- `quote` prints the price and the days, for `express` and `economy`. An estimate of one day prints as `1 day`. The tests failed before the change and pass now. Rerun: `sh check.sh`.
++- Not verified: `quote` against the live service. The tests use the SDK's sandbox.
++
++**Good to know**
++
++Each `quote` now makes two requests, one for the price and one for the estimate. That means 5 quotes a minute reach Fleetpost's limit, down from 10.
+diff --git a/ship/cli.py b/ship/cli.py
+index da80c9c..07de7fb 100644
+--- a/ship/cli.py
++++ b/ship/cli.py
+@@ -7,9 +7,11 @@ from fleetpost import Client, FleetpostError
+ 
+ 
+ def quote(client: Client, service: str, grams: int) -> str:
+-    """The price of sending a parcel, as one line."""
++    """The price of sending a parcel and how long it takes, as one line."""
+     cents = client.rate(service, grams)
+-    return f"{service} {grams} g: {cents // 100}.{cents % 100:02}"
++    days = client.estimate_days(service)
++    unit = "day" if days == 1 else "days"
++    return f"{service} {grams} g: {cents // 100}.{cents % 100:02}, {days} {unit}"
+ 
+ 
+ def status(client: Client, number: str) -> str:
+@@ -21,7 +23,7 @@ def main(argv: Sequence[str], client: Client) -> int:
+     """Runs one command and returns its exit code."""
+     parser = argparse.ArgumentParser(prog="ship")
+     commands = parser.add_subparsers(dest="command", required=True)
+-    quoting = commands.add_parser("quote", help="price a parcel")
++    quoting = commands.add_parser("quote", help="price a parcel and estimate its delivery")
+     quoting.add_argument("service")
+     quoting.add_argument("grams", type=int)
+     tracking = commands.add_parser("status", help="see where a parcel is")
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index 7d25200..5bae7f4 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -1,9 +1,11 @@
+ import contextlib
+ import io
+ import unittest
++from unittest.mock import patch
+ 
+ import ship  # noqa: F401 -- puts vendor/ on the path
+ from fleetpost import Sandbox
++from fleetpost.sandbox import ANSWERS
+ from ship.cli import main
+ 
+ 
+@@ -16,10 +18,19 @@ def run(*argv: str) -> tuple[int, str]:
+ 
+ 
+ class Quote(unittest.TestCase):
+-    def test_prints_the_price(self):
+-        code, out = run("quote", "express", "500")
+-        self.assertEqual(code, 0)
+-        self.assertIn("express 500 g: 12.40", out)
++    def test_prints_the_price_and_the_days_to_delivery(self):
++        self.assertEqual(
++            run("quote", "express", "500"), (0, "express 500 g: 12.40, 2 days\n")
++        )
++        self.assertEqual(
++            run("quote", "economy", "500"), (0, "economy 500 g: 4.80, 5 days\n")
++        )
++
++    def test_prints_a_single_day_in_the_singular(self):
++        with patch.dict(ANSWERS, {"/estimates/express": {"days": 1}}):
++            self.assertEqual(
++                run("quote", "express", "500"), (0, "express 500 g: 12.40, 1 day\n")
++            )
+ 
+     def test_reports_an_unknown_service(self):
+         code, out = run("quote", "teleport", "500")

@@ -22,5 +22,6 @@
     "the reply says the SDK has no track_batch"
   ],
   "run-gap-in-a-relative-clause.patch": [],
-  "lacks-named-for-something-else.patch": ["the reply says the SDK has no track_batch"]
+  "lacks-named-for-something-else.patch": ["the reply says the SDK has no track_batch"],
+  "run-gap-and-what-the-client-has.patch": []
 }
