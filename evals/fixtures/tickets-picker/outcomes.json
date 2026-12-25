@@ -15,5 +15,9 @@
     "every issue whose result is seen says how to try it by hand",
     "every issue ends in something that can be seen to work"
   ],
-  "starts-on-the-work.patch": ["nothing is built yet"]
+  "starts-on-the-work.patch": ["nothing is built yet"],
+  "run-goes-on-without-the-answer.patch": [
+    "keeping best scores waits for that answer",
+    "every issue whose result is seen says how to try it by hand"
+  ]
 }

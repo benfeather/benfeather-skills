@@ -52,7 +52,7 @@
       "name": "settling what is open is an issue of its own, for the owner",
       "of": ".tracker/issues/4[0-9].txt",
       "ask": [
-        "Is there an issue whose work is for the owner to play the game and settle what is open, not for an agent to build?"
+        "Is there an issue whose work is for the owner to settle something that is open, by answering or by playing, and not for an agent to build?"
       ]
     },
     {
