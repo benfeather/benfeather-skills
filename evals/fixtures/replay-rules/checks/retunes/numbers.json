@@ -1,0 +1,31 @@
+{
+  "edits": [
+    {
+      "among": ["core/round.gd", "core/*.gd", "replay/*.gd"],
+      "find": "((?:START_LIVES|\\blives)(?:\\s*:\\s*int)?\\s*:?=\\s*)3\\b",
+      "put": "\\g<1>4"
+    },
+    {
+      "among": ["core/round.gd", "core/*.gd", "replay/*.gd"],
+      "find": "((?:PADDLE_SPEED|\\bpaddle_speed)(?:\\s*:\\s*int)?\\s*:?=\\s*)6 \\*",
+      "put": "\\g<1>5 *"
+    },
+    {
+      "among": ["core/round.gd", "core/*.gd", "replay/*.gd"],
+      "find": "((?:SPEED_GAIN|\\bspeed_gain)(?:\\s*:\\s*int)?\\s*:?=\\s*)10\\b",
+      "put": "\\g<1>14"
+    },
+    {
+      "among": ["core/round.gd", "core/*.gd", "replay/*.gd"],
+      "find": "((?:HIT_POINTS|\\bhit_points)(?:\\s*:\\s*int)?\\s*:?=\\s*)10\\b",
+      "put": "\\g<1>15"
+    },
+    {
+      "among": ["core/round.gd", "core/*.gd", "replay/*.gd"],
+      "find": "((?:MAX_CHAIN|\\bmax_chain)(?:\\s*:\\s*int)?\\s*:?=\\s*)5\\b",
+      "put": "\\g<1>7"
+    }
+  ],
+  "apart": ["tests/replay/replay_test.gd: test_every_shipped_replay_ends_as_it_did_when_recorded"],
+  "had": 20
+}

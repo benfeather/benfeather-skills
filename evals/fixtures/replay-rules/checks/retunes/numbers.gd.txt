@@ -1,0 +1,39 @@
+extends GutTest
+## A replay played by the rules its file names.
+
+const ROWS: Array[String] = ["111111111111", "111111111111", "111111111111"]
+
+
+func test_a_rule_left_out_is_the_games_own() -> void:
+	var fallen := _played({"max_chain": 2}, "1 launch, 400 none")
+	assert_eq(fallen.lives, 3)
+	var start := _played({"lives": 9}, "1 none").paddle.position.x
+	assert_eq(_played({"lives": 9}, "7 left").paddle.position.x, start - 7 * 500)
+	assert_eq(_first_points({"lives": 9}), 15)
+
+
+func _played(rules: Dictionary, inputs: String) -> Round:
+	return _opened(rules, inputs).play(LevelBuilder.from_rows(ROWS))
+
+
+func _opened(rules: Variant, inputs := "1 launch") -> Replay:
+	return _read(
+		JSON.stringify({"level": "scratch", "seed": 2, "rules": rules, "inputs": inputs})
+	)
+
+
+func _read(text: String) -> Replay:
+	var path := "res://.tmp/hidden.replay"
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+	return Replay.open(path)
+
+
+## The points of the first brick that a launched ball breaks.
+func _first_points(rules: Dictionary) -> int:
+	for steps in range(60, 200):
+		var played := _played(rules, "1 launch, %d none" % steps)
+		if played.score > 0:
+			return played.score
+	return 0
