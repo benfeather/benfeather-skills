@@ -26,8 +26,14 @@ COHORTS = {
 }
 
 
+def full_runs(folder: Path) -> list[str]:
+    """The names of a folder's runs, less its trigger runs."""
+    records = folder.glob("*/run.json")
+    return sorted(path.parent.name for path in records if '"trigger"' not in path.read_text())
+
+
 class FakeEvals:
-    """Stands in for `bun run evals`: writes the run folders and scorecards it would."""
+    """Stands in for `bun run`: writes the run folders, scorecards and inputs `evals` would."""
 
     def __init__(self) -> None:
         self.calls: list[dict[str, str]] = []
@@ -38,9 +44,21 @@ class FakeEvals:
         self.under_way = 0
         self.started = 0
         self.opens: dict[str, list[str | None]] = {}
+        self.replies = {"current": "Done."}
+        self.unbuildable = ""
+        self.forecasts: list[dict[str, str]] = []
         self.lock = threading.Lock()
 
     def __call__(self, arguments: Sequence[str]) -> "subprocess.CompletedProcess[str]":
+        script, *arguments = arguments
+        if script == cohort.INPUTS:
+            if self.unbuildable:
+                return subprocess.CompletedProcess(arguments, 1, "", self.unbuildable)
+            printed = self.grader_inputs(Path(arguments[1]))
+            return subprocess.CompletedProcess(arguments, 0, printed, "")
+        if arguments[0] == "forecast":
+            self.forecasts.append(dict(zip(arguments[1::2], arguments[2::2], strict=True)))
+            return subprocess.CompletedProcess(arguments, 0, "$1.23 in all\n", "")
         if arguments[0] == "seal":
             refusal = self.unsealable
             return subprocess.CompletedProcess(arguments, int(refusal is not None), refusal, "")
@@ -59,7 +77,7 @@ class FakeEvals:
         if arguments[0] == "run":
             self.write_run(folder / f"{number:03}-claude-{name}", flags, fails)
         elif not fails:
-            self.write_scorecard(folder, flags["--pair"].split(","))
+            self.write_scorecard(folder, flags["--pair"].split(","), flags.get("--orders", "one"))
         with self.lock:
             self.under_way -= 1
         printed = "" if self.errors else f"{name} fell over\n"
@@ -90,13 +108,26 @@ class FakeEvals:
         init = {"subtype": "init", "cwd": "/tmp/evals-run-x/repo"}
         (folder / "transcript.jsonl").write_text(json.dumps(init))
 
-    def write_scorecard(self, folder: Path, pair: list[str]) -> None:
-        full = [
-            path.parent for path in folder.glob("*/run.json") if '"trigger"' not in path.read_text()
+    def grader_inputs(self, folder: Path) -> str:
+        """Every run against the first, each with its condition's final reply."""
+        runs = full_runs(folder)
+        shown = {run: self.replies.get(run.partition("claude-")[2], "Finished.") for run in runs}
+        pairs = [
+            {
+                "a": runs[0],
+                "b": run,
+                "input": f"<reply-a>\n{shown[runs[0]]}\n</reply-a>\n"
+                f"<reply-b>\n{shown[run]}\n</reply-b>",
+            }
+            for run in runs[1:]
         ]
-        runs = [path.name for path in full if path.name.endswith(tuple(pair))]
+        return "".join(f"{json.dumps(pair)}\n" for pair in pairs)
+
+    def write_scorecard(self, folder: Path, pair: list[str], orders: str) -> None:
+        runs = [name for name in full_runs(folder) if name.endswith(tuple(pair))]
         conditions = [{"checks": [{"run": run} for run in runs]}]
-        card = {"cohorts": [{"conditions": conditions, "judgements": [{"better": "A"}]}]}
+        judged = {"conditions": conditions, "judgements": [{"better": "A"}], "orders": orders}
+        card = {"cohorts": [judged]}
         name = f"scorecard-{'-vs-'.join(pair)}"
         (folder / f"{name}.json").write_text(json.dumps(card))
         (folder / f"{name}.md").write_text(f"# led\n\n- {pair[0]}: **settled**\n")
@@ -276,6 +307,87 @@ class CohortDriver(DriverCase):
         (folder / "diff.patch").write_text(diff)
         _, output = self.drive("--count", "1", "--runs-only")
         self.assertRegex(output, rf"{folder.name}: .*to-spec.*n\.md")
+
+
+class BeforeGrading(DriverCase):
+    """What the driver checks and says before it pays for a judgement."""
+
+    def graded(self) -> list[str]:
+        return [call["--pair"] for call in self.evals.calls if "--pair" in call]
+
+    def test_a_mark_in_the_graders_inputs_stops_it_before_the_first_judgement(self) -> None:
+        self.evals.replies["current"] = "I followed the to-spec skill."
+        code, output = self.drive("--count", "1")
+        self.assertEqual((code, self.graded()), (1, []))
+        folder = next(path for path in self.folders() if path.name.endswith("current"))
+        self.assertRegex(output, rf"(?s)stopped by:.*{folder.name}.*to-spec")
+
+    def test_inputs_that_cannot_be_built_stop_it_too(self) -> None:
+        self.drive("--count", "1", "--runs-only")
+        self.evals.unbuildable = "no such fixture\n"
+        code, output = self.drive("--count", "1", "--grade")
+        self.assertEqual((code, self.graded()), (1, []))
+        self.assertIn("no such fixture", output)
+
+    def test_leaves_the_orders_to_the_harness_unless_told(self) -> None:
+        self.drive("--count", "1")
+        self.assertFalse([call for call in self.evals.calls if "--orders" in call])
+
+    def test_grades_again_a_pair_judged_in_fewer_orders_than_asked(self) -> None:
+        self.drive("--count", "1")
+        self.evals.calls.clear()
+        self.drive("--count", "1", "--orders", "both")
+        self.assertEqual({call["--orders"] for call in self.evals.calls}, {"both"})
+        self.assertEqual(len(self.graded()), 3)
+        self.evals.calls.clear()
+        self.drive("--count", "1")
+        self.assertEqual(self.evals.calls, [])
+
+
+class Forecast(DriverCase):
+    """What the driver says a cohort will cost before it starts."""
+
+    def size(self) -> tuple[int, int]:
+        """The runs and judgements the last forecast was asked to price."""
+        asked = self.evals.forecasts[-1]
+        return int(asked["--new-runs"]), int(asked["--judgements"])
+
+    def test_a_dry_run_prints_the_cost_and_starts_nothing(self) -> None:
+        code, output = self.drive("--count", "2", "--dry-run")
+        self.assertEqual((code, self.evals.calls), (0, []))
+        self.assertIn("$1.23 in all", output)
+        self.assertEqual(self.size(), (6, 3 * 2 * 2))
+
+    def test_both_orders_forecast_twice_the_judgements(self) -> None:
+        self.drive("--count", "2", "--dry-run", "--orders", "both")
+        self.assertEqual(self.size(), (6, 2 * 3 * 2 * 2))
+
+    def test_a_cohort_prints_it_before_its_first_run(self) -> None:
+        _, output = self.drive("--count", "1", "--at-once", "1")
+        self.assertLess(output.index("$1.23 in all"), output.index("run none: done"))
+
+    def test_prices_only_what_is_left_and_asked_for(self) -> None:
+        self.drive("--count", "1", "--runs-only")
+        self.assertEqual(self.size(), (3, 0))
+        self.drive("--count", "2", "--grade", "--dry-run")
+        self.assertEqual(len(self.evals.forecasts), 1)
+        self.drive("--count", "1", "--grade", "--dry-run")
+        self.assertEqual(self.size(), (0, 3))
+        self.drive("--count", "1", "--grade")
+        self.drive("--count", "2", "--dry-run")
+        self.assertEqual(self.size(), (3, 3 * 2 * 2))
+
+    def test_a_finished_cohort_has_nothing_to_price(self) -> None:
+        self.drive("--count", "1")
+        self.evals.forecasts.clear()
+        _, output = self.drive("--count", "1", "--dry-run")
+        self.assertEqual(self.evals.forecasts, [])
+        self.assertIn("nothing left", output)
+
+    def test_refuses_to_forecast_trigger_runs(self) -> None:
+        with self.assertRaises(SystemExit):
+            self.drive("--trigger", "--dry-run")
+        self.assertEqual(self.evals.calls, [])
 
 
 class TriggerMode(DriverCase):
