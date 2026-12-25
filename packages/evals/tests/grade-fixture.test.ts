@@ -138,9 +138,9 @@ describe('gradeFixture', () => {
     expect(failing.length).toBeGreaterThan(0)
     for (const { run, results } of failing) {
       expect(conditionOf(run)).toBe('none')
-      for (const { name, passed, exitCode } of results) {
-        expect(fixture!.checks.map((check) => check.name)).toContain(name)
-        expect(passed).toBe(exitCode === 0)
+      for (const result of results) {
+        expect(fixture!.checks.map((check) => check.name)).toContain(result.name)
+        expect(result.passed).toBe('exitCode' in result && result.exitCode === 0)
       }
     }
   })

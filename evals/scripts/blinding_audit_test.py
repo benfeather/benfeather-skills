@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from blinding_audit import audit, reads_outside, skill_pattern, skills_named
+from blinding_audit import account_names, audit, reads_outside, skill_pattern, skills_named
 
 PATTERN = skill_pattern(["ours:verify", "ours:to-spec"])
 SANDBOX = "/tmp/evals-run-aB3/repo"
@@ -69,6 +69,45 @@ def answered(command: str, result: str) -> str:
         {"type": "user", "message": {"content": [answer]}},
     ]
     return "\n".join(map(json.dumps, events))
+
+
+def said(reply: str) -> str:
+    """A transcript of a run that ends with this reply."""
+    return json.dumps({"type": "result", "result": reply})
+
+
+class AccountNames(unittest.TestCase):
+    """Skill names in a run's final reply and its commands, which a grader may be shown."""
+
+    def test_finds_a_skill_the_reply_names(self) -> None:
+        for reply in ("Done, per the `verify` skill.", "Written with to-spec."):
+            with self.subTest(reply):
+                self.assertEqual(len(account_names(said(reply), PATTERN)), 1)
+
+    def test_finds_a_skill_a_codex_reply_or_command_names(self) -> None:
+        for item in (
+            {"type": "agent_message", "text": "Written with to-spec."},
+            {"type": "command_execution", "command": "echo to-spec"},
+        ):
+            event = json.dumps({"type": "item.completed", "item": item})
+            with self.subTest(item):
+                self.assertEqual(len(account_names(event, PATTERN)), 1)
+
+    def test_finds_a_skill_a_command_names(self) -> None:
+        self.assertEqual(len(account_names(answered("echo to-spec", ""), PATTERN)), 1)
+
+    def test_passes_what_the_grader_never_sees(self) -> None:
+        skill = f"{SANDBOX}/../home/.claude/skills/ours:to-spec/SKILL.md"
+        for text in (
+            answered(f"cat {skill} && ls", "to-spec"),
+            transcript("Read", file_path=skill),
+            f"{said('Written with to-spec.')}\n{said('Tests pass.')}",
+        ):
+            with self.subTest(text):
+                self.assertEqual(account_names(text, PATTERN), [])
+
+    def test_passes_ordinary_words(self) -> None:
+        self.assertEqual(account_names(said("I ran it to verify the fix."), PATTERN), [])
 
 
 class ReadsOutside(unittest.TestCase):
@@ -164,6 +203,17 @@ class Audit(unittest.TestCase):
                 (folder / "diff.patch").write_text(diff("to-spec") if name == "one" else diff("x"))
                 (folder / "transcript.jsonl").write_text(transcript("Bash", command="true"))
             self.assertEqual(list(audit(Path(scratch).iterdir())), ["one"])
+
+    def test_covers_the_reply_and_the_commands(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            folder = Path(scratch) / "one"
+            folder.mkdir()
+            record = {"skills": ["ours:to-spec"], "sealed": True}
+            (folder / "run.json").write_text(json.dumps(record))
+            (folder / "diff.patch").write_text(diff("x"))
+            ran = answered("echo to-spec", "")
+            (folder / "transcript.jsonl").write_text(f"{ran}\n{said('Per to-spec.')}")
+            self.assertEqual(len(audit([folder])["one"]), 2)
 
 
 if __name__ == "__main__":

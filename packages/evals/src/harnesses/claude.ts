@@ -5,14 +5,18 @@ import {
   type ClaudeBuiltins,
   parseClaudeBuiltins,
   parseClaudeTranscript,
+  reachedMaxTurns,
 } from './claude-transcript.ts'
 
 const SETTINGS_FILE = '.claude/settings.json'
 
 const MODELS = { fast: 'claude-haiku-5-5', standard: 'claude-sonnet-5-5', deep: 'claude-opus-5-6' }
 
-/** Built-in tools no run needs: scheduling, plan mode, worktrees, and claude.ai and app features. */
+/** Built-in tools no run needs: sub-agents, scheduling, plan mode, worktrees, and claude.ai and app features. */
 const DENIED_TOOLS = [
+  'Agent',
+  'ListAgents',
+  'SendMessage',
   'Workflow',
   'Monitor',
   'RemoteTrigger',
@@ -202,6 +206,7 @@ export const claude: Harness = {
   // The sandbox's settings already turn the builtins off, so the init event lists what the agent will see.
   skillsListing: { command: PROBE_COMMAND, parse: (result) => initBuiltins(result).skills },
   command,
+  turnLimit: { flag: '--max-turns', reached: reachedMaxTurns },
   parseTranscript: parseClaudeTranscript,
 }
 
@@ -210,4 +215,42 @@ export const claudeGrader: Harness = {
   ...claude,
   home: { ...claude.home, files: { [SETTINGS_FILE]: settingsJson(GRADER_SETTINGS) } },
   settle: (probe, skills) => settle(GRADER_SETTINGS, probe, skills),
+}
+
+/**
+ * A lean grader's whole system prompt. A grader's input ends by asking for a file, whichever
+ * harness reads it, and this one can only reply.
+ */
+const LEAN_SYSTEM_PROMPT =
+  'You are a careful code reviewer with no tools. Where the request asks you to write a file, reply with exactly what the file would hold, and nothing else.'
+
+/**
+ * Makes a Claude grader answer in one model call, with no tools and a short system prompt. The
+ * prompt cache stays on: an asked check gives each ask the same input.
+ *
+ * @param grader - A Claude grader, on whichever model.
+ * @returns The grader, called leanly.
+ */
+export function leanAsker(grader: Harness): Harness {
+  return {
+    ...grader,
+    command: (request) => [
+      ...grader.command(request),
+      '--tools',
+      '',
+      '--system-prompt',
+      LEAN_SYSTEM_PROMPT,
+    ],
+  }
+}
+
+/**
+ * Makes a Claude grader judge in {@link leanAsker}'s call with no prompt cache, since nothing
+ * reads a judgement's input twice.
+ *
+ * @param grader - A Claude grader, on whichever model.
+ * @returns The grader, called leanly.
+ */
+export function lean(grader: Harness): Harness {
+  return { ...leanAsker(grader), env: { ...grader.env, DISABLE_PROMPT_CACHING: '1' } }
 }

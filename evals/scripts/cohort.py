@@ -5,6 +5,11 @@ A cohort is the fixture under `none`, under `current` (our skills at the commit 
 and under each rewrite cohorts.json lists for it, the same number of runs each. Runs a folder
 already records are skipped, and judgements already made are reused. `current` is graded against
 `none`, and each rewrite against `current` and against `none`, once both sides have all their runs.
+
+With --trigger it asks a cheaper question: which skills an agent opens when nothing tells it to.
+Each skill condition gets runs without cohorts.json's line, stopped after a few turns, and the
+summary is how many of them opened each skill. Those runs are never graded or counted toward the
+cohort.
 """
 
 import argparse
@@ -15,9 +20,11 @@ import sys
 import threading
 from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
+
+from openings import Made, openings
 
 ROOT = Path(__file__).resolve().parents[2]
 COHORTS = ROOT / "evals/cohorts.json"
@@ -26,6 +33,9 @@ BASELINE = "none"
 CURRENT = "current"
 # The agent every run is made with, as `evals run` takes it and run.json records it.
 AGENT = {"harness": "claude", "tier": "deep", "effort": "medium"}
+# How many turns a trigger run gets. In #243's cohorts, 64 of the 74 skills an agent opened with no
+# line or other skill sending it there were open by its third reply; most later ones came mid-task.
+TRIGGER_TURNS = 3
 # How much of a failed step's stderr to show: enough for a Bun crash's error, code and stack.
 ERROR_LINES = 25
 
@@ -55,13 +65,19 @@ class Condition:
 
 @dataclass(frozen=True)
 class Plan:
-    """A fixture's conditions, how many runs each gets, and the rewrites that have no commit yet."""
+    """A fixture's conditions, how many runs each gets, and the rewrites that have no commit yet.
+
+    `lines` holds each line of instruction the fixture's cohort gives a condition. `turns` is where
+    this plan's runs are stopped, when they are trigger runs.
+    """
 
     fixture: Path
     runs: Path
     count: int
     conditions: tuple[Condition, ...]
     pending: tuple[str, ...]
+    lines: frozenset[str]
+    turns: int | None = None
 
     @property
     def folder(self) -> Path:
@@ -96,7 +112,8 @@ class Run:
     def failure(self) -> str | None:
         """How the agent failed, or None when it finished."""
         code, completed = self.record["exitCode"], self.record["completed"]
-        if code == 0 and completed:
+        stopped = self.record.get("trigger", {}).get("stopped", False)
+        if stopped or (code == 0 and completed):
             return None
         ending = "" if completed else ", incomplete"
         return f"exit {code}{ending} after {self.record['durationMs'] / 1000:.0f} s"
@@ -116,7 +133,14 @@ def load_plan(cohorts: dict[str, Any], fixture: Path, runs: Path, count: int) ->
     own = {name: rewrite.get("instruct", line) for name, rewrite in listed["rewrites"].items()}
     conditions = [Condition(name, commit, own.get(name, line)) for name, commit in ours.items()]
     pending = tuple(name for name, commit in commits.items() if not commit)
-    return Plan(fixture, runs, count, (Condition(BASELINE), *conditions), pending)
+    lines = frozenset(each.instruct for each in conditions if each.instruct)
+    return Plan(fixture, runs, count, (Condition(BASELINE), *conditions), pending, lines)
+
+
+def trigger_plan(plan: Plan, turns: int) -> Plan:
+    """The plan for trigger runs: each skill condition without its line, stopped after `turns`."""
+    skilled = tuple(replace(each, instruct=None) for each in plan.conditions if each.commit)
+    return replace(plan, conditions=skilled, turns=turns)
 
 
 def misfit(run: Run, plan: Plan) -> str | None:
@@ -129,15 +153,17 @@ def misfit(run: Run, plan: Plan) -> str | None:
         return f"made with {made_with}, not {AGENT}"
     if list(run.record["revisions"].values()) != ([condition.commit] if condition.commit else []):
         return f"made from {run.record['revisions']}, not {condition.commit}"
-    lines = run.record.get("instructions", "").splitlines()
-    told = {each.instruct for each in plan.conditions if each.instruct in lines}
+    told = plan.lines.intersection(run.record.get("instructions", "").splitlines())
     if told != ({condition.instruct} if condition.instruct else set()):
         return "its instructions don't match the line cohorts.json gives its condition"
     return None
 
 
 def recorded(plan: Plan) -> list[Run]:
-    """The cohort's recorded runs, oldest first; a folder that isn't one of its runs is an error."""
+    """The plan's recorded runs, oldest first; a folder that isn't one of its runs is an error.
+
+    Trigger runs are no part of a cohort, nor of a plan that stops its runs at another turn.
+    """
     folders = sorted(path for path in plan.folder.glob("*") if path.is_dir())
     runs: list[Run] = []
     problems: list[str] = []
@@ -146,6 +172,8 @@ def recorded(plan: Plan) -> list[Run]:
             run = Run(folder, json.loads((folder / "run.json").read_text()))
         except (FileNotFoundError, json.JSONDecodeError):
             problems.append(f"{folder.name}: no readable run.json")
+            continue
+        if run.record.get("trigger", {}).get("maxTurns") != plan.turns:
             continue
         problem = misfit(run, plan)
         if problem is not None:
@@ -210,8 +238,12 @@ def make_runs(plan: Plan, limit: int, evals: Evals) -> list[str]:
     """Makes the runs left to make, and returns what failed."""
     where = ["--fixture", str(plan.fixture), "--runs", str(plan.runs)]
     agent = [part for key, value in AGENT.items() for part in (f"--{key}", value)]
+    limit_turns = [] if plan.turns is None else ["--trigger", str(plan.turns)]
     left = to_make(plan, recorded(plan))
-    jobs = [(f"run {each.name}", ["run", *where, *each.arguments(), *agent]) for each in left]
+    jobs = [
+        (f"run {each.name}", ["run", *where, *each.arguments(), *agent, *limit_turns])
+        for each in left
+    ]
     if jobs:
         check_seal(evals)
     return at_once(jobs, limit, evals)
@@ -243,10 +275,13 @@ def to_grade(plan: Plan, runs: Sequence[Run]) -> list[tuple[str, str]]:
 
 
 def grade(plan: Plan, limit: int, evals: Evals) -> list[str]:
-    """Grades each pair that is ready, and returns what failed."""
+    """Grades each pair that is ready, in the grader's lean call, and returns what failed."""
     where = ["--fixture", str(plan.fixture), "--runs", str(plan.runs)]
     jobs = [
-        (f"grade {one} against {other}", ["scorecard", *where, "--pair", f"{one},{other}"])
+        (
+            f"grade {one} against {other}",
+            ["scorecard", *where, "--lean", "--pair", f"{one},{other}"],
+        )
         for one, other in to_grade(plan, recorded(plan))
     ]
     return at_once(jobs, limit, evals)
@@ -313,6 +348,40 @@ def drive(plan: Plan, limit: int, stages: tuple[bool, bool], evals: Evals) -> in
     return 1 if left or failures else 0
 
 
+def trigger_summary(plan: Plan, runs: Sequence[Run], left: Sequence[str]) -> list[str]:
+    """How many trigger runs of each condition opened each skill, what they cost, what is left."""
+    whole = {
+        each.name: [run for run in runs if run.condition == each.name and run.failure is None]
+        for each in plan.conditions
+    }
+    made = {
+        name: Made(ran[0].record["skills"], [run.folder for run in ran])
+        for name, ran in whole.items()
+        if ran
+    }
+    cost = sum(run.record["costUsd"] or 0 for run in runs)
+    return [
+        f"{plan.fixture.name}: {len(runs)} unbriefed runs, {plan.turns} turns each, ${cost:.2f}",
+        *section("runs that opened each skill", openings(made)),
+        *section(
+            "failed runs (delete a folder to make it again)",
+            [f"{run.folder.name}: {run.failure}" for run in runs if run.failure],
+        ),
+        *section("waiting for a commit in cohorts.json", plan.pending),
+        *section("left", left),
+    ]
+
+
+def drive_trigger(plan: Plan, limit: int, evals: Evals) -> int:
+    """Makes a trigger plan's runs, prints what they opened, and returns the code."""
+    failures = make_runs(plan, limit, evals)
+    runs = recorded(plan)
+    left = left_over(plan, runs, grading=False)
+    stopped = section("stopped by", failures) if failures else []
+    print("\n".join([*trigger_summary(plan, runs, left), *stopped]))
+    return 1 if left or failures else 0
+
+
 def bun_evals(arguments: Sequence[str]) -> "subprocess.CompletedProcess[str]":
     """Runs this repo's `evals` from its root, where Bun reads the `.env` that holds the token."""
     return subprocess.run(
@@ -338,10 +407,20 @@ def main(arguments: Sequence[str], evals: Evals = bun_evals) -> int:
     stage = parser.add_mutually_exclusive_group()
     stage.add_argument("--runs-only", action="store_true", help="make runs, and grade nothing")
     stage.add_argument("--grade", action="store_true", help="grade what is made, and run nothing")
+    stage.add_argument(
+        "--trigger",
+        type=positive,
+        nargs="?",
+        const=TRIGGER_TURNS,
+        metavar="TURNS",
+        help=f"make unbriefed runs stopped after TURNS ({TRIGGER_TURNS}), and count what they open",
+    )
     given = parser.parse_args(arguments)
     try:
         cohorts = json.loads(COHORTS.read_text())
         plan = load_plan(cohorts, given.fixture.resolve(), given.runs.resolve(), given.count)
+        if given.trigger is not None:
+            return drive_trigger(trigger_plan(plan, given.trigger), given.at_once, evals)
         return drive(plan, given.at_once, (not given.grade, not given.runs_only), evals)
     except CohortError as error:
         print(error, file=sys.stderr)

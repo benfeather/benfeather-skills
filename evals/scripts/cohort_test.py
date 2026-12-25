@@ -15,6 +15,7 @@ from unittest import mock
 import cohort
 
 OURS, REWRITE = "a" * 40, "b" * 40
+SKILLS = ["ours:to-spec", "ours:verify", "ours:tdd"]
 LINE = "Begin by loading the `start` skill."
 COHORTS = {
     "current": OURS,
@@ -36,13 +37,16 @@ class FakeEvals:
         self.most_at_once = 0
         self.under_way = 0
         self.started = 0
+        self.opens: dict[str, list[str | None]] = {}
         self.lock = threading.Lock()
 
     def __call__(self, arguments: Sequence[str]) -> "subprocess.CompletedProcess[str]":
         if arguments[0] == "seal":
             refusal = self.unsealable
             return subprocess.CompletedProcess(arguments, int(refusal is not None), refusal, "")
-        flags = dict(zip(arguments[1::2], arguments[2::2], strict=True))
+        lean = "--lean" in arguments
+        valued = [each for each in arguments[1:] if each != "--lean"]
+        flags = dict(zip(valued[::2], valued[1::2], strict=True)) | ({"--lean": ""} if lean else {})
         with self.lock:
             self.calls.append(flags)
             self.started += 1
@@ -65,23 +69,32 @@ class FakeEvals:
         commit = flags.get("--commit")
         record = {
             "condition": flags.get("--as", flags["--condition"]),
-            "skills": ["ours:to-spec"] if commit else [],
+            "skills": SKILLS if commit else [],
             "revisions": {"ours": commit} if commit else {},
             "instructions": f"Shared.\n\n{flags.get('--instruct', '')}\n",
             **{key: flags[f"--{key}"] for key in ("harness", "tier", "effort")},
             "exitCode": int(fails),
             "completed": not fails,
             "durationMs": 3000,
+            "costUsd": 0.05,
             "sealed": True,
         }
+        if "--trigger" in flags:
+            stopped = {"maxTurns": int(flags["--trigger"]), "stopped": not fails}
+            record |= {"trigger": stopped, "exitCode": 1}
         folder.mkdir(parents=True)
         (folder / "run.json").write_text(json.dumps(record))
         (folder / "diff.patch").write_text("")
+        opened = [{"skill": skill} for skill in self.opens.get(record["condition"], [])]
+        (folder / "activation.json").write_text(json.dumps(opened))
         init = {"subtype": "init", "cwd": "/tmp/evals-run-x/repo"}
         (folder / "transcript.jsonl").write_text(json.dumps(init))
 
     def write_scorecard(self, folder: Path, pair: list[str]) -> None:
-        runs = [path.name for path in folder.iterdir() if path.name.endswith(tuple(pair))]
+        full = [
+            path.parent for path in folder.glob("*/run.json") if '"trigger"' not in path.read_text()
+        ]
+        runs = [path.name for path in full if path.name.endswith(tuple(pair))]
         conditions = [{"checks": [{"run": run} for run in runs]}]
         card = {"cohorts": [{"conditions": conditions, "judgements": [{"better": "A"}]}]}
         name = f"scorecard-{'-vs-'.join(pair)}"
@@ -89,7 +102,7 @@ class FakeEvals:
         (folder / f"{name}.md").write_text(f"# led\n\n- {pair[0]}: **settled**\n")
 
 
-class CohortDriver(unittest.TestCase):
+class DriverCase(unittest.TestCase):
     """The driver on a fixture of three conditions, in a scratch runs folder."""
 
     def setUp(self) -> None:
@@ -121,6 +134,10 @@ class CohortDriver(unittest.TestCase):
         file = folder / "run.json"
         file.write_text(json.dumps(json.loads(file.read_text()) | changes))
 
+
+class CohortDriver(DriverCase):
+    """The driver making and grading whole runs."""
+
     def test_makes_each_condition_its_runs_and_grades_the_named_pairs(self) -> None:
         code, output = self.drive("--count", "2")
         self.assertEqual(code, 0, output)
@@ -128,6 +145,8 @@ class CohortDriver(unittest.TestCase):
             self.assertEqual(self.conditions().count(name), 2)
         pairs = [call["--pair"] for call in self.evals.calls if "--pair" in call]
         self.assertCountEqual(pairs, ["current,none", "rewrite,current", "rewrite,none"])
+        for call in self.evals.calls:
+            self.assertEqual("--lean" in call, "--pair" in call)
         self.assertIn("rewrite: **settled**", output)
 
     def test_makes_a_round_of_every_condition_before_the_next(self) -> None:
@@ -257,6 +276,62 @@ class CohortDriver(unittest.TestCase):
         (folder / "diff.patch").write_text(diff)
         _, output = self.drive("--count", "1", "--runs-only")
         self.assertRegex(output, rf"{folder.name}: .*to-spec.*n\.md")
+
+
+class TriggerMode(DriverCase):
+    """The driver's trigger runs, whose agents are stopped after a few turns."""
+
+    def test_makes_unbriefed_trigger_runs_of_each_skill_condition_and_grades_nothing(self) -> None:
+        code, output = self.drive("--count", "2", "--trigger", "4")
+        self.assertEqual(code, 0, output)
+        self.assertCountEqual(self.conditions(), ["current", "rewrite"] * 2)
+        for call in self.evals.calls:
+            self.assertEqual(call["--trigger"], "4")
+            self.assertNotIn("--instruct", call)
+            self.assertNotIn("--pair", call)
+
+    def test_prints_how_many_runs_opened_each_skill_by_condition(self) -> None:
+        self.evals.opens = {"current": ["ours:tdd", "ours:tdd", None], "rewrite": []}
+        _, output = self.drive("--count", "2", "--trigger")
+        self.assertRegex(output, r"current +tdd: 2 of 2")
+        self.assertRegex(output, r"rewrite +tdd: 0 of 2")
+        self.assertRegex(output, r"current +2 runs opened files with no name logged")
+        self.assertIn("opened by no run: to-spec, verify\n", output)
+        self.assertIn("$0.20", output)
+
+    def test_makes_only_the_trigger_runs_that_are_missing(self) -> None:
+        self.drive("--count", "1", "--trigger")
+        self.evals.calls.clear()
+        self.drive("--count", "2", "--trigger")
+        self.assertEqual(len(self.evals.calls), 2)
+
+    def test_counts_no_run_made_at_another_limit(self) -> None:
+        self.drive("--count", "1", "--trigger", "1")
+        self.evals.calls.clear()
+        self.drive("--count", "1", "--trigger", "2")
+        self.assertEqual(len(self.evals.calls), 2)
+
+    def test_a_cohort_counts_and_grades_no_trigger_run(self) -> None:
+        self.drive("--count", "1", "--trigger")
+        self.evals.calls.clear()
+        code, output = self.drive("--count", "1")
+        self.assertEqual(code, 0, output)
+        self.assertEqual(len([call for call in self.evals.calls if "--as" in call]), 2)
+        self.assertIn("led: 3 runs recorded", output)
+
+    def test_leaves_a_failed_run_out_of_the_table_and_names_it(self) -> None:
+        self.evals.opens = {"current": ["ours:tdd"], "rewrite": ["ours:tdd"]}
+        self.drive("--count", "1", "--trigger")
+        self.evals.failing = "current"
+        code, output = self.drive("--count", "2", "--trigger", "--at-once", "1")
+        self.assertEqual(code, 1)
+        self.assertRegex(output, r"current +tdd: 1 of 1")
+        self.assertRegex(output, r"claude-current: exit 1, incomplete")
+
+    def test_refuses_a_trigger_run_that_was_briefed(self) -> None:
+        self.drive("--count", "1", "--trigger")
+        self.edit(self.folders()[0], instructions=f"Shared.\n\n{LINE}\n")
+        self.assertEqual(self.drive("--count", "1", "--trigger")[0], 2)
 
 
 class CommittedManifest(unittest.TestCase):

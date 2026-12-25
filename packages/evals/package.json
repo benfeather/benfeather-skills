@@ -22,7 +22,9 @@
   ],
   "type": "module",
   "scripts": {
+    "ask-checks": "bun scripts/ask-checks.ts",
     "build": "bun build src/cli.ts --target bun --outdir dist",
+    "grader-agreement": "bun scripts/grader-agreement.ts",
     "prepack": "bun run build",
     "test": "bun --bun vitest run --coverage",
     "test:fast": "bun --bun vitest run",

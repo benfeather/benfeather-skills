@@ -15,7 +15,7 @@ export interface Activation {
 }
 
 /** The {@link Activation} tool of a skill the prompt invoked by name, which loaded its SKILL.md. */
-const PROMPT = 'prompt'
+export const PROMPT = 'prompt'
 
 /** Tools whose input can name a skill file, in a pattern or in prose, without opening one. */
 const NOT_READERS = new Set(['Glob', 'Write', 'Edit'])

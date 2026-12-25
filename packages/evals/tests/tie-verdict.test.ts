@@ -38,6 +38,7 @@ function summary(
     medianTokens: { input: 1, output: 1 },
     activationRate: null,
     unknownActivations: 0,
+    reach: null,
     judgements: { readable, total: 10 },
     ...standing,
   }

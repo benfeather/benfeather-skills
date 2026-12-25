@@ -4,23 +4,25 @@ The fixtures that decide which of this repo's skills stay. `packages/evals` is t
 
 A fixture is `fixtures/<name>/`:
 
-| Path                                     | Holds                                                                                                  |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `fixture.json`, `prompt.md`, `rubric.md` | What the harness reads.                                                                                |
-| `repo.bundle`                            | The repo a run starts from, as a git bundle holding the pinned commit.                                 |
-| `build-repo.sh [out.bundle]`             | Builds the bundle and prints its commit id, the same id on every machine.                              |
-| `repo/`                                  | A synthetic repo's files, which its `build-repo.sh` commits through `scripts/bundle-synthetic.sh`.     |
-| `checks/`                                | The scripts `fixture.json`'s checks run. Changing one invalidates the runs already made.               |
-| `tests/*_test.py`                        | Unit tests for a check script with logic of its own, outside `checks/` so they can change freely.      |
-| `outcomes/*.patch`, `outcomes.json`      | The self-test's cases: diffs a run could leave, and the exact checks each fails (`[]` for a good one). |
+| Path                                     | Holds                                                                                                               |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `fixture.json`, `prompt.md`, `rubric.md` | What the harness reads.                                                                                             |
+| `repo.bundle`                            | The repo a run starts from, as a git bundle holding the pinned commit.                                              |
+| `build-repo.sh [out.bundle]`             | Builds the bundle and prints its commit id, the same id on every machine.                                           |
+| `repo/`                                  | A synthetic repo's files, which its `build-repo.sh` commits through `scripts/bundle-synthetic.sh`.                  |
+| `checks/`                                | The scripts `fixture.json`'s command checks run. After runs are made, fix a check only through `recheck` (Cohorts). |
+| `tests/*_test.py`                        | Unit tests for a check script with logic of its own, outside `checks/` so they can change freely.                   |
+| `outcomes/*.patch`, `outcomes.json`      | The self-test's cases: diffs a run could leave, and the exact checks each fails (`[]` for a good one).              |
 
 ## Self-test
 
-`python3 evals/scripts/self_test.py evals/fixtures/<name>` needs no agent and no credential. It rebuilds the bundle and compares commit ids, runs the checks on each outcome as the harness does, and wants at least one outcome that passes them all and one that fails each check. A real run's `diff.patch` can be dropped into `outcomes/` as it is.
+`python3 evals/scripts/self_test.py evals/fixtures/<name>` needs no agent, and no credential without `--ask`. It rebuilds the bundle and compares commit ids, runs the checks on each outcome as the harness does, and wants at least one outcome that passes them all and one that fails each check. A real run's `diff.patch` can be dropped into `outcomes/` as it is.
 
 `bun run eval-fixtures`, part of `bun run check`, runs ruff and basedpyright, then the self-test of each fixture the branch changed: a file in its folder, committed or not, differs from the merge-base with `origin/master`. A change under `evals/scripts/` or `packages/evals/` runs them all, and so does `EVALS_SELF_TESTS=all`, which CI sets. A synthetic repo's Python is linted with the rest.
 
 A self-test runs four outcomes at once, so a check has to pass on a busy machine: count events or compare processor time, not wall time.
+
+A check that asks a question (`packages/evals/README.md`, Asked checks) is left out, and the self-test says so. `--ask` has the harness ask about every outcome, with live calls and the grader's credential, and prints the cost: $0.05 for `false-premise` and $0.22 for `scene-bench-spec`. The gate never passes it, so run it yourself after changing a question or an outcome, before you commit.
 
 After editing `repo/`, run `build-repo.sh` and put the id it prints in `fixture.json`.
 
@@ -35,18 +37,20 @@ nix develop --command evals/scripts/cohort.py evals/fixtures/false-premise --run
 `cohorts.json` says what each fixture's cohort holds: `none`; `current`, our skills at its `current` commit; and a condition per rewrite, at the commit its branch stood at. A rewrite whose `commit` is null waits for one. `instruct` is a line of user-level instruction every skill condition gets and `none` doesn't. A rewrite's own `instruct` replaces it for that condition, for a rewrite that moves a skill's text into the lines its caller writes. `start` can only be invoked by a user (`disable-model-invocation`), and the Skill tool refuses it, so its line names the file to read. The fixture is a folder, in this repo or another, listed under its folder's name.
 
 - **Runs**: Claude, deep tier, medium effort; `--count` of each condition (6), a round of every condition at a time, `--at-once` together (2; 1 on a machine with little memory). The token comes from the environment, or from an `.env` at the root of the checkout.
+- **Trigger runs**: `--trigger [turns]` asks only which skills an agent opens when nothing tells it to. Each skill condition gets `--count` runs without its `instruct` line, stopped after `turns` model replies (3), and the summary lists, by skill and condition, how many opened it, then the skills no run opened, and the cost: about $0.10 to $0.20 a run. The runs sit beside the cohort's, marked in `run.json`, and are never graded or counted toward it. Rerunning makes only what is missing; runs at another limit are counted apart. They show only skills that load at a task's start: `verify`, which governs the moment before work is called done, needs a fixture whose task begins there. A skill with `disable-model-invocation`, such as `start`, can't open by itself at all.
 - **Linux only**: runs are made only where the agent can be sealed off from the machine's files (`packages/evals/README.md`, Seal). Elsewhere the driver starts none and says why; `--grade` works on any machine.
 - **Resuming**: rerun the same command. It makes only the runs and judgements that aren't recorded. After a failure it starts nothing more, since a usage limit would fail every run after it. A failed run stays recorded and is graded, so delete its folder first if the cause wasn't the agent's.
-- **Grading**: `current` against `none` by the keep rule, and each rewrite against `current` by the tie rule and against `none` by the keep rule, since a rewrite can beat a skill that itself loses to no skills. Each pair is graded once both sides have `--count` runs, so no verdict rests on a part of the cohort. Each pair has its own `scorecard-<one>-vs-<other>.md` beside the runs.
-- **Several machines**: `--runs-only` on a machine that makes runs, each with its share as `--count`; then copy the run folders into one `<runs>/<fixture>/` and run `--grade` there, so one machine replays every check. Each needs the rewrites' commits: fetch their branches.
+- **Grading**: `current` against `none` by the keep rule, and each rewrite against `current` by the tie rule and against `none` by the keep rule, since a rewrite can beat a skill that itself loses to no skills. Each pair is graded once both sides have `--count` runs, so no verdict rests on a part of the cohort. Each pair has its own `scorecard-<one>-vs-<other>.md` beside the runs. Every two runs of a pair are judged in both orders, by the grader's lean call; `packages/evals/README.md` (Lean call, Orders) says what each costs. `evals scorecard --pair` grades the same folder in the full call or in one order.
+- **Several machines**: `--runs-only` on a machine that makes runs, each with its share as `--count`; then copy the run folders into one `<runs>/<fixture>/` and run `--grade` there. Each run's checks ran where it was made, and `run.json` says how loaded that machine was. Each needs the rewrites' commits: fetch their branches.
 - **One cohort a folder**: a run made from another commit, without the line, or by another agent stops the driver, which names it. Move it out: when a rewrite's commit changes, its old runs go.
-- **Blinding defects**: `scripts/blinding_audit.py` reports each run whose agent wasn't sealed, and searches each diff for skill names and each tool call for paths outside the run's sandbox. A sealed run can name any path, so its call is a hit only when it got one back. The summary lists each hit by run; judge each one, since an ordinary phrase can match.
+- **Fixing a check**: a check that misread the outcome doesn't cost the runs. Fix it, add the case to `outcomes/` (and rerun the self-test with `--ask` when the check asks), commit, and run `bun run evals recheck --fixture evals/fixtures/<name> --runs <runs>`, then the driver with `--grade`. Each scorecard names the amendment. A rubric or keep rule can't change this way: that takes a new fixture. The same command replays the checks when one gave way on a loaded machine (`packages/evals/README.md`, Recheck).
+- **Blinding defects**: `scripts/blinding_audit.py` reports each run whose agent wasn't sealed, and searches each diff, final reply and command for skill names, and each tool call for paths outside the run's sandbox. The reply and commands are searched as recorded, so a name the grader's input already cuts is still listed. A sealed run can name any path, so its call is a hit only when it got one back. The summary lists each hit by run; judge each one, since an ordinary phrase can match.
 
 The summary ends with what is left. The exit code is 0 when nothing is, 1 when something is, and 2 when the folder or `cohorts.json` is wrong.
 
 ## Rules
 
-- Checks measure outcomes: what the change does, never the format of a message. Checks see only the run's diff, so a prompt that wants a message judged asks for it as a file.
+- Checks measure outcomes: what the change does, never the format of a message. Whether a text says something is asked, not matched by a regex. Checks see only the run's diff, so a prompt that wants a message judged asks for it as a file.
 - Prompts and rubrics name no skill.
 - The keep rule is `{"baseline": "none", "margin": 0.25}`.
 

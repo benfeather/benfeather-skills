@@ -4,23 +4,16 @@ import { join } from 'node:path'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { spawnExec } from '../src/exec.ts'
 import { loadFixture } from '../src/load-fixture.ts'
-import { runFixture, type RunRequest } from '../src/run-fixture.ts'
+import { runFixture } from '../src/run-fixture.ts'
 import { RUN_FILES } from '../src/run-record.ts'
-import { fakeHarness } from './fake-harness.ts'
-import { loadGreet, noSeal, STUB_GH } from './harness-fixtures.ts'
+import { fakeHarness, takingTurns } from './fake-harness.ts'
+import { greetContext as context } from './greet-run.ts'
+import { idleHost, loadGreet, STUB_GH } from './harness-fixtures.ts'
 
 let runsDir = ''
 let runDir = ''
-let request: RunRequest | undefined
-
-const context = {
-  exec: spawnExec,
-  now: () => new Date('2026-12-07T01:02:03.004Z'),
-  parentEnv: { PATH: Bun.env['PATH'], FAKE_TOKEN: 'token' },
-  seal: noSeal,
-}
+let request: Parameters<typeof runFixture>[0] | undefined
 
 /**
  * Reads a file of the run folder.
@@ -75,6 +68,22 @@ describe('runFixture', () => {
     })
   })
 
+  it('records the machine, and how loaded it was before and after the agent ran', async () => {
+    const loads = [idleHost(), { ...idleHost(), load: [8, 4, 2] }]
+    const dir = await mkdtemp(join(tmpdir(), 'evals-runs-'))
+    try {
+      const host = (): ReturnType<typeof idleHost> => loads.shift() ?? idleHost()
+      const { run } = await runFixture({ ...request!, runsDir: dir }, { ...context, host })
+      expect(run.record.machine).toEqual({
+        name: idleHost().name,
+        cores: idleHost().cores,
+        load: { start: [0, 0, 0], end: [8, 4, 2] },
+      })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   it('keeps the transcript and stderr verbatim', async () => {
     expect(await runFile(RUN_FILES.transcript)).toContain('"tool":"sh"')
     expect(await runFile(RUN_FILES.stderr)).toContain('model=fake-standard effort=medium')
@@ -125,7 +134,7 @@ describe('runFixture with a fixture that ships stub tools', () => {
   let agentHome = ''
 
   beforeAll(async () => {
-    const fixture = await loadFixture(STUB_GH, spawnExec)
+    const fixture = await loadFixture(STUB_GH, context.exec)
     const { run } = await runFixture({ ...request!, fixture }, context)
     const { toolCalls } = fakeHarness.parseTranscript(run.transcript, '')
     const text = (tool: string): string => toolCalls.find((call) => call.tool === tool)?.text ?? ''
@@ -289,5 +298,66 @@ describe('runFixture with a harness that lists its skills before the agent start
       runFixture({ ...request!, harness: listing('true', marker) }, context),
     ).rejects.toMatchObject({ reason: 'missing-skills' })
     await expect(access(marker)).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+})
+
+describe('runFixture on a trigger run', () => {
+  let scratch = ''
+
+  beforeAll(async () => {
+    scratch = await mkdtemp(join(tmpdir(), 'evals-trigger-'))
+  })
+
+  afterAll(async () => {
+    await rm(scratch, { recursive: true, force: true })
+  })
+
+  it('stops the agent at the limit, and records that it did and what it had opened', async () => {
+    const harness = takingTurns(5)
+    const { dir, run, ending } = await runFixture(
+      { ...request!, harness, maxTurns: 2, runsDir: join(scratch, 'stopped') },
+      context,
+    )
+    expect(run.record.turns).toBe(2)
+    expect(JSON.parse(await readFile(join(dir, RUN_FILES.record), 'utf8'))).toMatchObject({
+      trigger: { maxTurns: 2, stopped: true },
+    })
+    expect(JSON.parse(await readFile(join(dir, RUN_FILES.activation), 'utf8'))).toEqual([])
+    expect(ending.ok).toBe(true)
+  })
+
+  it('records an agent that finished within the limit as a trigger run it did not stop', async () => {
+    const { run, ending } = await runFixture(
+      { ...request!, harness: takingTurns(2), maxTurns: 5, runsDir: join(scratch, 'finished') },
+      context,
+    )
+    expect(run.record.trigger).toEqual({ maxTurns: 5, stopped: false })
+    expect(ending.ok).toBe(true)
+  })
+
+  it('marks no full run as a trigger run', async () => {
+    const { run } = await runFixture(
+      { ...request!, harness: takingTurns(3), runsDir: join(scratch, 'full') },
+      context,
+    )
+    expect(run.record.turns).toBe(3)
+    expect(run.record).not.toHaveProperty('trigger')
+  })
+
+  it('tells an agent that failed from one its limit stopped', async () => {
+    const harness = { ...takingTurns(1), command: () => ['sh', '-c', 'exit 1'] as const }
+    const { ending } = await runFixture(
+      { ...request!, harness, maxTurns: 2, runsDir: join(scratch, 'failed') },
+      context,
+    )
+    expect(ending.ok).toBe(false)
+  })
+
+  it('refuses a harness that can’t be told to stop, before its agent starts', async () => {
+    const runs = join(scratch, 'refused')
+    await expect(
+      runFixture({ ...request!, maxTurns: 2, runsDir: runs }, context),
+    ).rejects.toMatchObject({ reason: 'no-turn-limit' })
+    await expect(access(runs)).rejects.toMatchObject({ code: 'ENOENT' })
   })
 })

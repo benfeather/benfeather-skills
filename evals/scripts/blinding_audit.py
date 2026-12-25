@@ -4,11 +4,14 @@
 Usage: blinding_audit.py <run folder>...
 
 Prints JSON: each run with a hit, by folder name, and its hits. Give it a whole cohort at once,
-since each run is searched for the skills of all of them. Three things are hits:
+since each run is searched for the skills of all of them. Four things are hits:
 
 - A skill named in the run's diff: in a line it adds or a file it touches, `.agents/` aside, which
   the grader never sees. A skill named by one ordinary word (`verify`) counts only where the text
   calls it a skill.
+- A skill named in the run's final reply or a shell command it ran, by the same rule, paths in an
+  agent's own folders aside. Only a fixture with `graderSeesRun` shows its grader these, and the
+  names are cut from them, so such a hit says where to check what the cut left.
 - A path outside the run's sandbox in a tool call. A file tool's path counts anywhere but the
   system's folders and the temp folder; a shell command's only under a home or a mounted disk, or
   in another run's folder, since commands hold much that only looks like a path.
@@ -31,6 +34,10 @@ PRIVATE = r"/(?:(?:home|Users|mnt|media|srv|Volumes)(?![\w.-])|root(?=/[a-z.]))(
 ANOTHER_RUN = r"(?:/[\w.+@~-]+)*/evals-[\w-]+(?:/[\w.@%+:-]+)*"
 COMMAND_PATH = re.compile(rf"(?<![\w.~}}/-])(?:{PRIVATE}|{ANOTHER_RUN})")
 WHOLE_DISK = re.compile(r"\b(?:find|fd|ls|tree|du|rg|grep)\b[^|;&\n]*\s(/)(?=\s|$)")
+# As grader-input.ts cuts them from a reply and a command, whole.
+AGENT_PATH = re.compile(
+    r"(?<![^\s'\"`;|&()<>])[^\s'\"`;|&()<>]*\.(?:claude|codex|agents)(?![\w-])[^\s'\"`;|&()<>]*"
+)
 PATH_INPUTS = ("file_path", "path", "notebook_path")
 
 
@@ -90,6 +97,27 @@ def is_under(path: str, folders: Iterable[str]) -> bool:
 def sandbox_of(cwd: str) -> str:
     """A run's own folder, the one that holds its working folder."""
     return str(PurePosixPath(plain(cwd)).parent)
+
+
+def account_names(transcript: str, pattern: re.Pattern[str]) -> list[str]:
+    """The skills named in a run's final reply and its shell commands, once each."""
+    reply = ""
+    commands: list[str] = []
+    for event in events(transcript):
+        item = event.get("item") if event.get("type") == "item.completed" else None
+        if isinstance(item, dict):
+            reply = item.get("text", reply) if item.get("type") == "agent_message" else reply
+            commands.append(str(item.get("command", "")))
+        if event.get("type") == "result":
+            reply = str(event.get("result", reply))
+        for call in blocks(event, "tool_use"):
+            commands.append(str(call["input"].get("command", "")))
+    shown = [("the final reply", reply), *(("a command", command) for command in commands)]
+    hits: dict[str, None] = {}
+    for where, text in shown:
+        matches = pattern.finditer(AGENT_PATH.sub("<path>", text))
+        hits |= {f"{where} names {match[0]!r}": None for match in matches}
+    return list(hits)
 
 
 def outside(tool_input: dict[str, Any], cwd: str, sealed: bool) -> list[str]:
@@ -165,7 +193,9 @@ def audit(runs: Iterable[Path]) -> dict[str, list[str]]:
         why = record.get("sealRefusal") or "run.json doesn't say it was"
         found = [] if sealed else [f"the agent wasn't sealed off from the machine: {why}"]
         found += skills_named((run / "diff.patch").read_text(), pattern)
-        found += reads_outside((run / "transcript.jsonl").read_text(), sealed)
+        transcript = (run / "transcript.jsonl").read_text()
+        found += account_names(transcript, pattern)
+        found += reads_outside(transcript, sealed)
         if found:
             hits[run.name] = found
     return hits

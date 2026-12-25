@@ -2,107 +2,91 @@ import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import type { Effort, Harness, Tier } from './harness.ts'
-import { assertSawCondition, type Condition } from './load-condition.ts'
-import type { Fixture } from './load-fixture.ts'
-import { registrationOf } from './registration.ts'
+import { checkOnce, type Checking } from './check-run.ts'
+import { recordOf, type RunRequest } from './describe-run.ts'
+import type { Harness } from './harness.ts'
+import { assertSawCondition } from './load-condition.ts'
 import { AGENT_TIMEOUT_MS, runAgent, type RunContext } from './run-agent.ts'
-import { type Run, RUN_WORK_PREFIX, type RunRecord, writeRun } from './run-record.ts'
+import {
+  type Ending,
+  endingOf,
+  type HostState,
+  type Run,
+  RUN_WORK_PREFIX,
+  writeRun,
+} from './run-record.ts'
 import { diffSince, prepareRunClone } from './worktree.ts'
 
-/** One replicate: a fixture under a condition, in a harness, on a tier and effort. */
-export interface RunRequest {
-  readonly fixture: Fixture
-  readonly condition: Condition
-  readonly harness: Harness
-  readonly tier: Tier
-  readonly effort: Effort
-  /** Where run folders go, one subfolder per fixture. */
-  readonly runsDir: string
-}
-
-/**
- * What a run records of its condition.
- *
- * @param condition - The condition.
- * @returns Its part of the run's record.
- */
-function conditionFacts(
-  condition: Condition,
-): Pick<RunRecord, 'condition' | 'skills' | 'words' | 'revisions' | 'instructions'> {
-  const { name, skills, words, revisions, instructions } = condition
-  return { condition: name, skills, words, revisions, instructions }
-}
+/** What a recorded run reaches outside itself. */
+export type RecordedContext = RunContext &
+  Checking['context'] & {
+    /** Says which machine this is and how busy it is now. */
+    readonly host: () => HostState
+  }
 
 /**
  * Runs a fixture once: clones its repo at the pinned commit into a temporary folder outside
  * any repo, cut loose from the fixture and stripped of the repo's own skills, runs the harness
  * there, sealed off from the rest of the machine where it can be, in a sandbox HOME built from
- * the condition with the fixture's stub tools, and writes
- * the run folder. The clone and sandbox are deleted afterwards.
+ * the condition with the fixture's stub tools, writes the run folder, and runs the fixture's
+ * checks on a full run's diff, recording what they found there. The clone and sandbox are deleted
+ * afterwards.
  *
  * @param request - What to run.
- * @param context - Commands, clock, parent environment and seal.
- * @returns The run folder (`<runsDir>/<fixture>/<startedAt>-<harness>-<condition>`) and what it holds.
- * @throws EvalsError when there is no credential, git fails, or the harness would load or did load
+ * @param context - Commands, clock, parent environment, seal and the machine's load.
+ * @returns The run folder (`<runsDir>/<fixture>/<startedAt>-<harness>-<condition>`), what it holds and how
+ * the run ended.
+ * @throws EvalsError when there is no credential, git fails, a trigger run's harness has no turn
+ * limit (`no-turn-limit`), or the harness would load or did load
  * skills its condition doesn't hold (`stray-skills`) or lack one it does (`missing-skills`),
  * checked before the agent starts where the harness can list them and again after; an agent that
- * fails is recorded, not thrown.
+ * fails is recorded, not thrown. Checks that can't run throw too, once the run is recorded.
  */
 export async function runFixture(
   request: RunRequest,
-  context: RunContext,
-): Promise<{ readonly dir: string; readonly run: Run }> {
-  const { fixture, condition, harness, tier, effort, runsDir } = request
+  context: RecordedContext,
+): Promise<{ readonly dir: string; readonly run: Run; readonly ending: Ending }> {
+  const { fixture, condition, harness, tier, effort, runsDir, maxTurns } = request
   const startedAt = context.now().toISOString()
-  const model = harness.models[tier]
+  const { load: start, ...host } = context.host()
   const work = await realpath(await mkdtemp(join(tmpdir(), RUN_WORK_PREFIX)))
   try {
     const cwd = join(work, 'repo')
     const strippedSkillDirs = await prepareRunClone(fixture, cwd, context.exec)
-    const { result, durationMs, transcript, activation, sealRefusal } = await runAgent(
+    const outcome = await runAgent(
       {
         harness,
         condition,
-        request: { prompt: fixture.prompt, model, effort },
+        request: { prompt: fixture.prompt, model: harness.models[tier], effort },
         cwd,
         bin: fixture.bin,
         homeDir: join(work, 'home'),
         timeoutMs: AGENT_TIMEOUT_MS,
+        maxTurns,
         listSkillsFirst: true,
         sealing: { seal: context.seal, tmpDir: join(work, 'tmp') },
       },
       context,
     )
-    assertSawCondition(condition, transcript.visibleSkills)
+    assertSawCondition(condition, outcome.transcript.visibleSkills)
+    const machine = { ...host, load: { start, end: context.host().load } }
     const run: Run = {
-      record: {
-        fixture: fixture.name,
-        commit: fixture.commit,
-        ...conditionFacts(condition),
-        harness: harness.name,
-        tier,
-        model,
-        effort,
-        startedAt,
-        durationMs,
-        exitCode: result.exitCode,
-        strippedSkillDirs,
-        ...transcript,
-        sealed: sealRefusal === null,
-        sealRefusal,
-        registration: registrationOf(fixture),
-      },
-      activation,
-      transcript: result.stdout,
-      stderr: result.stderr,
+      record: recordOf(request, { startedAt, machine, strippedSkillDirs, outcome }),
+      activation: outcome.activation,
+      transcript: outcome.result.stdout,
+      stderr: outcome.result.stderr,
       diff: await diffSince(cwd, fixture.commit, context.exec),
     }
     const name = `${startedAt.replaceAll(':', '-')}-${harness.name}-${condition.name}`
     const dir = join(runsDir, fixture.name, name)
     await mkdir(join(runsDir, fixture.name), { recursive: true })
     await writeRun(dir, run)
-    return { dir, run }
+    if (maxTurns === undefined) {
+      const { record, diff } = run
+      const { registration } = record
+      await checkOnce(fixture, { dir, diff, record, checks: [] }, { registration, context })
+    }
+    return { dir, run, ending: endingOf(run.record) }
   } finally {
     await rm(work, { recursive: true, force: true })
   }

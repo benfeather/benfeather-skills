@@ -26,10 +26,10 @@ Each line is a trigger, then the action it demands.
 
 New work runs down this line in one unit, the **claim**: a sentence Ben would recognise, with how it will be observed. Join at the step the work has reached: a change Ben can state in one sentence goes straight to the change, then verify.
 
-1. **grilling**: an idea, plan or decision isn't settled. It ends on a destination and the claims Ben confirmed.
+1. **grilling**: an idea, plan or decision isn't settled. Work it with Ben until the design holds.
 2. **prototype**: a design fork that running something settles. Ben tries the variants, and the answer goes back to grilling.
-3. **to-spec**: the design is agreed. It publishes the destination and claims as a rolling spec: the next milestone in full, the rest as one-liners.
-4. **to-tickets**: the spec's next milestone needs tickets. Each names the claims it delivers, riskiest unknown first.
+3. **to-spec**: the design is agreed. Publish a rolling spec: the destination and its proof predicate, the next milestone in full, the rest as one-liners.
+4. **to-tickets**: the spec's next milestone needs tickets. Riskiest unknown first.
 5. **orchestrator**, or this thread: tickets are ready. The non-negotiable above says which.
 6. **no-comments**, then **code-review**: the spec's work is done.
 7. **verify**: the work is done. It proves each claim and ends on the ready-to-test handoff with its Quality block, the last thing Ben sees.

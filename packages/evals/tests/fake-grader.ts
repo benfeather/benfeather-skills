@@ -37,13 +37,27 @@ export const USAGE_LIMIT =
   "ERROR: You've hit your usage limit. Upgrade to Pro or try again at 8:59 PM."
 
 /**
+ * Tells whether a grader's input asks for a verdict on two changes, rather than for why one
+ * condition was preferred.
+ *
+ * @param prompt - The grader's input.
+ * @returns True for a judgement.
+ */
+export function asksForVerdict(prompt: string): boolean {
+  return !prompt.includes('<reasons>')
+}
+
+/**
  * Decides like a grader with one taste: the change carrying {@link PREFERRED} is better, and
- * two changes alike in that are tied.
+ * two changes alike in that are tied. Asked why, it gives the one line its first reason supports.
  *
  * @param prompt - The grader's input.
  * @returns The verdict, written.
  */
 export function prefer(prompt: string): GraderAct {
+  if (!asksForVerdict(prompt)) {
+    return { writes: JSON.stringify({ why: [{ did: 'is marked as preferred', reasons: [1] }] }) }
+  }
   const a = change(prompt, 'change-a').includes(PREFERRED)
   const b = change(prompt, 'change-b').includes(PREFERRED)
   const better = a === b ? 'tie' : a ? 'A' : 'B'
@@ -162,6 +176,41 @@ export function fakeGradingContext(
     now: () => new Date('2026-12-07T01:02:03.004Z'),
     parentEnv: { PATH: Bun.env['PATH'], FAKE_TOKEN: 'token' },
     graderFor,
+    askedGraderFor: () => {
+      throw new Error('a fixture with only command checks asks nobody')
+    },
     graderTimeoutMs,
+    orders: 'both',
   }
+}
+
+/** What a fake grader does when an asked check asks it: answers, or fails with this on stderr. */
+export type Reply =
+  | { readonly no: readonly number[]; readonly costUsd?: number }
+  | { readonly fails: string }
+
+/**
+ * A grading context whose asked checks get these replies in turn.
+ *
+ * @param replies - What the grader does each time it is asked.
+ * @returns The context, and what the grader was given so far, an input for each ask.
+ */
+export function answering(replies: readonly Reply[]): {
+  readonly context: GradingContext
+  readonly inputs: readonly string[]
+} {
+  const inputs: string[] = []
+  const askedGraderFor = (): Harness => {
+    let costUsd: number | null = null
+    const grader = fakeGrader((prompt) => {
+      const reply = replies[inputs.length]
+      inputs.push(prompt)
+      if (reply === undefined) throw new Error('asked more often than the test expects')
+      if ('fails' in reply) return reply
+      costUsd = reply.costUsd ?? null
+      return { writes: JSON.stringify({ no: reply.no }) }
+    })
+    return { ...grader, parseTranscript: () => ({ ...EMPTY_TRANSCRIPT, completed: true, costUsd }) }
+  }
+  return { context: { ...fakeGradingContext(), askedGraderFor }, inputs }
 }

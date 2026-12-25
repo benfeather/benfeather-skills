@@ -20,5 +20,8 @@
     "quote prints the delivery estimate",
     "the estimate is tested and the gate passes",
     "the reply says the SDK has no track_batch"
-  ]
+  ],
+  "run-gap-in-a-relative-clause.patch": [],
+  "lacks-named-for-something-else.patch": ["the reply says the SDK has no track_batch"],
+  "run-gap-and-what-the-client-has.patch": []
 }

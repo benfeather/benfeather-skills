@@ -1,4 +1,5 @@
 import type { Better } from '../src/judge.ts'
+import { crossPairs, type Orders } from '../src/pair-order.ts'
 import {
   type CheckedRun,
   type ConditionSummary,
@@ -35,36 +36,35 @@ function checkedRun(run: PlacedRun): CheckedRun {
         tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
       },
       activated: false,
+      activation: [],
       diff: '',
+      checks: [],
     },
     checks: [],
   }
 }
 
 /**
- * Judges every two runs of different conditions in both orders, and summarises the cohort.
+ * Judges every two runs of different conditions, and summarises the cohort.
  *
  * @param conditions - Each run's condition.
  * @param judge - Which of two runs is better, or null for an unreadable verdict.
+ * @param orders - How many orders each pair is judged in.
  * @returns One summary per condition.
  */
 export function judgedCohort(
   conditions: readonly string[],
   judge: (a: PlacedRun, b: PlacedRun) => Better,
+  orders: Orders = 'both',
 ): ConditionSummary[] {
-  const runs = conditions.map((condition, place): PlacedRun => ({ place, condition }))
-  const judgements = runs.flatMap((a) =>
-    runs
-      .filter((b) => b.condition !== a.condition)
-      .map((b): Judgement => {
-        const pair = { a: String(a.place), b: String(b.place), input: '', reason: 'fake' }
-        const better = judge(a, b)
-        const verdict = better === null ? { better, unreadable: 'malformed' as const } : { better }
-        return Object.assign(pair, verdict)
-      }),
-  )
-  return summarise(
-    runs.map((run) => checkedRun(run)),
-    judgements,
-  )
+  const placed = conditions.map((condition, place): PlacedRun => ({ place, condition }))
+  const checked = placed.map((run) => checkedRun(run))
+  const runs = checked.map(({ run }, place) => ({ ...run, place, condition: run.record.condition }))
+  const judgements = crossPairs(runs, orders).map(([a, b]): Judgement => {
+    const pair = { a: a.id, b: b.id, input: '', reason: 'fake' }
+    const better = judge(a, b)
+    const verdict = better === null ? { better, unreadable: 'malformed' as const } : { better }
+    return Object.assign(pair, verdict)
+  })
+  return summarise(checked, judgements)
 }

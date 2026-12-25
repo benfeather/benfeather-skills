@@ -2,6 +2,7 @@ import { mkdir } from 'node:fs/promises'
 
 import { type Activation, activationLog, invokedSkills } from './activation-log.ts'
 import { buildSandbox, type Sandbox, settleFiles } from './build-sandbox.ts'
+import { EvalsError } from './evals-error.ts'
 import { EVALS_VARS } from './evals-vars.ts'
 import type { Exec, ExecResult } from './exec.ts'
 import type { AgentRequest, Harness } from './harness.ts'
@@ -28,6 +29,8 @@ export interface AgentSession {
   readonly homeDir: string
   /** How long the agent may run before it is killed and the session ends as it stands. */
   readonly timeoutMs: number
+  /** Stops the agent after this many turns, on a harness with a `turnLimit`; undefined for no limit. */
+  readonly maxTurns?: number | undefined
   /** Whether to ask the harness which skills it will load, and refuse a mismatch, before the agent starts. */
   readonly listSkillsFirst: boolean
   /** Hides the rest of the machine from the agent, with a missing folder to make its `/tmp`; undefined leaves it unsealed. */
@@ -40,6 +43,8 @@ export interface AgentOutcome {
   readonly durationMs: number
   readonly transcript: Omit<Transcript, 'toolCalls'>
   readonly activation: readonly Activation[]
+  /** Whether the session's turn limit ended it. */
+  readonly stoppedAtLimit: boolean
   /** Why the agent could read the rest of the machine, or null when it was sealed. */
   readonly sealRefusal: string | null
 }
@@ -122,6 +127,22 @@ async function sealAgent(
 }
 
 /**
+ * Builds the options that hold a session to its turn limit.
+ *
+ * @param session - The session.
+ * @returns The options, or none when it has no limit.
+ * @throws EvalsError `no-turn-limit` when it has one its harness can't be told.
+ */
+function turnLimitArgs(session: AgentSession): string[] {
+  const { harness, maxTurns } = session
+  if (maxTurns === undefined) return []
+  if (harness.turnLimit === undefined) {
+    throw new EvalsError('no-turn-limit', `${harness.name} can't be told to stop after some turns`)
+  }
+  return [harness.turnLimit.flag, String(maxTurns)]
+}
+
+/**
  * Runs one headless agent session in a sandbox HOME built from the condition, with what the
  * harness switches on by default switched off, then reads its transcript and which skill files
  * it opened, the prompt's invoked skills among them. The agent and its skills listing run sealed
@@ -135,13 +156,15 @@ async function sealAgent(
  * @throws EvalsError `no-credential` when the parent has no credential for the harness,
  * `bad-condition` when its settle probe can't isolate the condition, `command-failed` when its
  * settle probe or skills listing fails, or `stray-skills` or `missing-skills`, before the agent
- * starts, when its skills listing shows skills other than the condition's.
+ * starts, when its skills listing shows skills other than the condition's, or `no-turn-limit` when
+ * the session has a limit its harness can't be told.
  */
 export async function runAgent(
   session: AgentSession,
   context: AgentContext,
 ): Promise<AgentOutcome> {
   const { harness, condition, request, cwd, bin, homeDir, timeoutMs } = session
+  const limitArgs = turnLimitArgs(session)
   const files = await settleFiles(harness, condition.skills, context.parentEnv, context.exec)
   const sandbox = await buildSandbox({
     files,
@@ -157,7 +180,7 @@ export async function runAgent(
   const listed = session.listSkillsFirst ? await listSkills(harness, cwd, sandbox.env, exec) : null
   assertSawCondition(condition, listed)
   const started = context.now().getTime()
-  const result = await exec([program, ...args], {
+  const result = await exec([program, ...args, ...limitArgs], {
     cwd,
     env: sandbox.env,
     input: request.prompt,
@@ -175,6 +198,7 @@ export async function runAgent(
     durationMs,
     transcript: { ...transcript, visibleSkills: transcript.visibleSkills ?? listed },
     activation,
+    stoppedAtLimit: limitArgs.length > 0 && harness.turnLimit?.reached(result.stdout) === true,
     sealRefusal: 'refusal' in sealing ? sealing.refusal : null,
   }
 }

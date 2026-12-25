@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 
 import { z } from 'zod'
 
@@ -17,10 +18,21 @@ const FIXTURE_DIRS = {
 } as const
 
 /** A command run in the worktree after the agent finishes; exit 0 passes. */
-export interface Check {
+export interface CommandCheck {
   readonly name: string
   readonly run: string
 }
+
+/** Yes-or-no questions a grader is asked about a text the agent left; a yes to each passes. */
+export interface AskedCheck {
+  readonly name: string
+  /** The text's file in the worktree, or a glob pattern for several, read as one. */
+  readonly of: string
+  readonly ask: readonly string[]
+}
+
+/** How one thing about a run's outcome is told: by a command, or by asking. */
+export type Check = CommandCheck | AskedCheck
 
 /** A task replayed in a repo: where to start, what to ask, and how to check the result. */
 export interface Fixture {
@@ -41,6 +53,8 @@ export interface Fixture {
   readonly checkFiles: Readonly<Record<string, string>>
   /** What the grader judges by, verbatim; fixed before the first run. */
   readonly rubric: string
+  /** Whether the grader is shown each run's final reply and commands beside its diff; fixed before the first run. */
+  readonly graderSeesRun: boolean
   /** How the scorecard decides keep or cut; fixed before the first run. */
   readonly keep: KeepRule
 }
@@ -48,12 +62,22 @@ export interface Fixture {
 const SCHEMA = z.strictObject({
   repo: z.string().min(1),
   commit: z.string().regex(/^[0-9a-f]{40}$/u, 'a full commit id'),
-  checks: z.array(z.strictObject({ name: z.string().min(1), run: z.string().min(1) })),
+  checks: z.array(
+    z.union([
+      z.strictObject({ name: z.string().min(1), run: z.string().min(1) }),
+      z.strictObject({
+        name: z.string().min(1),
+        of: z.string().min(1),
+        ask: z.array(z.string().min(1)).min(1),
+      }),
+    ]),
+  ),
   keep: KEEP_RULE_SCHEMA,
+  graderSeesRun: z.boolean().default(false),
 })
 
 /**
- * Reads a fixture folder: `fixture.json` (repo, commit, checks, keep rule), `prompt.md`,
+ * Reads a fixture folder: `fixture.json` (repo, commit, checks, keep rule, whether the grader sees the runs), `prompt.md`,
  * `rubric.md`, and the optional `bin/` and `checks/` folders.
  * The repo path is resolved against the folder.
  *
@@ -72,7 +96,7 @@ export async function loadFixture(dir: string, exec: Exec): Promise<Fixture> {
       isDir(join(root, FIXTURE_DIRS.bin)),
       digestFiles(join(root, FIXTURE_DIRS.checks), exec),
     ])
-    const { repo, commit, checks, keep } = SCHEMA.parse(JSON.parse(json))
+    const { repo, commit, checks, keep, graderSeesRun } = SCHEMA.parse(JSON.parse(json))
     return {
       name: basename(root),
       dir: root,
@@ -83,9 +107,28 @@ export async function loadFixture(dir: string, exec: Exec): Promise<Fixture> {
       checks,
       checkFiles,
       rubric,
+      graderSeesRun,
       keep,
     }
   } catch (error) {
     throw new EvalsError('bad-fixture', `${dir} is not a valid fixture`, { cause: error })
+  }
+}
+
+/**
+ * Refuses a fixture whose check scripts were edited since it was read, as during a long run:
+ * what they find would be recorded under a registration they don't have.
+ *
+ * @param fixture - The fixture as it was read.
+ * @param exec - Runs git.
+ * @throws EvalsError `not-registered` when they were.
+ */
+export async function assertScriptsUnchanged(fixture: Fixture, exec: Exec): Promise<void> {
+  const now = await digestFiles(join(fixture.dir, FIXTURE_DIRS.checks), exec)
+  if (!isDeepStrictEqual(now, fixture.checkFiles)) {
+    throw new EvalsError(
+      'not-registered',
+      `${fixture.name}'s check scripts changed since the fixture was read, so its checks did not run`,
+    )
   }
 }

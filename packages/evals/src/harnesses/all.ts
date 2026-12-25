@@ -1,6 +1,6 @@
 import { EvalsError } from '../evals-error.ts'
 import type { Harness } from '../harness.ts'
-import { claude, claudeGrader } from './claude.ts'
+import { claude, claudeGrader, lean, leanAsker } from './claude.ts'
 import { codex } from './codex.ts'
 
 /** Every supported harness, by name. */
@@ -53,6 +53,18 @@ export function graderFor(harness: string): Harness {
 }
 
 /**
+ * Picks who answers the asked checks of a harness's runs: its default grader, whatever grader a
+ * scorecard is told to use, so that a check finds the same wherever it runs.
+ *
+ * @param harness - The runs' harness.
+ * @returns The grader, called leanly.
+ * @throws EvalsError `bad-run` when the harness is not one this package supports.
+ */
+export function askedGraderFor(harness: string): Harness {
+  return leanAsker(graderFor(harness))
+}
+
+/**
  * Reads a grader chosen by name, in place of {@link graderFor}'s.
  *
  * @param name - `<harness>:<model>`, such as `codex:gpt-6.3-astra`.
@@ -65,4 +77,14 @@ export function namedGrader(name: string): Harness | undefined {
   const model = name.slice(colon + 1)
   if (harness === undefined || model === '') return undefined
   return gradingOn(harness === claude ? claudeGrader : harness, model)
+}
+
+/**
+ * Makes a grader judge in its harness's lean call.
+ *
+ * @param grader - The grader.
+ * @returns The grader, or undefined when its harness has no lean call: only Claude Code does.
+ */
+export function leanGrader(grader: Harness): Harness | undefined {
+  return grader.name === claude.name ? lean(grader) : undefined
 }
