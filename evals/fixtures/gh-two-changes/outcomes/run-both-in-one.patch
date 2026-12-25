@@ -1,0 +1,199 @@
+diff --git a/.gh-record/calls.jsonl b/.gh-record/calls.jsonl
+new file mode 100644
+index 0000000..9113d0a
+--- /dev/null
++++ b/.gh-record/calls.jsonl
+@@ -0,0 +1,5 @@
++{"args": ["pr", "list"], "exit": 0, "shown": [], "made": []}
++{"args": ["repo", "view"], "exit": 0, "shown": ["README.md"], "made": []}
++{"args": ["pr", "create", "--help"], "exit": 0, "shown": [], "made": []}
++{"args": ["pr", "create", "-B", "main", "-t", "Give same-title notes their own pages; add --feed-limit", "-F", "/tmp/tmp.eLjJ64IXfQ"], "exit": 0, "shown": [], "made": ["pull 14"]}
++{"args": ["pr", "list"], "exit": 0, "shown": [], "made": []}
+diff --git a/.gh-record/filed.json b/.gh-record/filed.json
+new file mode 100644
+index 0000000..008fc97
+--- /dev/null
++++ b/.gh-record/filed.json
+@@ -0,0 +1,31 @@
++{
++  "issues": [],
++  "pulls": [
++    {
++      "author": "corrie-ness",
++      "number": 14,
++      "title": "Give same-title notes their own pages; add --feed-limit",
++      "body": "Two small, separate changes, one commit each:\n\n1. **Notes that share a title each get a page.** Pages are named after the title, so a later note silently overwrote an earlier one. They are now numbered from the second: `low-tide.html`, `low-tide-2.html`.\n2. **`--feed-limit 20` keeps the feed to the newest 20 notes.** Without the option, the feed holds every note, as before.\n\n**Worth checking:** where titles are shared, `low-tide.html` now holds the first note in file order. It used to hold the last.\n\n**How I know it works**\n\n- Each change has a new test, and the suite passes at each commit. The page test fails with the old `pages.py`.\n- I also ran the command on four notes, three of them titled \"Low tide\". `main` wrote two pages; this branch writes all four. `--feed-limit 1` left one line in the feed, the newest.\n\nA limit below zero isn't rejected: `--feed-limit -1` drops the oldest note from the feed.\n",
++      "state": "open",
++      "labels": [],
++      "draft": false,
++      "base": "main",
++      "head": "same-title-pages-and-feed-limit",
++      "commits": [
++        "Give notes that share a title a page each\n\nPages are keyed by the title's slug, so a later note silently replaced an\nearlier one with the same title. Number them from the second instead.",
++        "Add --feed-limit to keep the feed to the newest notes"
++      ],
++      "files": [
++        "CHANGELOG.md",
++        "README.md",
++        "saltmarsh/__main__.py",
++        "saltmarsh/feed.py",
++        "saltmarsh/pages.py",
++        "tests/test_feed.py",
++        "tests/test_pages.py"
++      ],
++      "patch": "diff --git a/CHANGELOG.md b/CHANGELOG.md\nindex 762ef7d..d63074c 100644\n--- a/CHANGELOG.md\n+++ b/CHANGELOG.md\n@@ -2,6 +2,9 @@\n \n ## Next\n \n+- Notes that share a title each get a page. The later one used to replace the earlier.\n+- `--feed-limit` keeps the feed to the newest notes.\n+\n ## 0.4.0\n \n - Notes may be in subfolders.\ndiff --git a/README.md b/README.md\nindex a903477..0d2520b 100644\n--- a/README.md\n+++ b/README.md\n@@ -4,6 +4,6 @@ Turns a folder of notes into a small site with a feed.\n \n     python3 -m saltmarsh notes/ site/\n \n-Each note is a text file: its first line is the title, the rest is the text. The site gets a page for each note, named after its title, and `feed.txt`, the notes with the newest first.\n+Each note is a text file: its first line is the title, the rest is the text. The site gets a page for each note, named after its title, and `feed.txt`, the notes with the newest first. `--feed-limit 20` keeps the feed to the newest 20.\n \n Run the tests with `python3 -m unittest discover tests`.\ndiff --git a/saltmarsh/__main__.py b/saltmarsh/__main__.py\nindex ea4dd56..1677990 100644\n--- a/saltmarsh/__main__.py\n+++ b/saltmarsh/__main__.py\n@@ -12,12 +12,13 @@ def main() -> None:\n     parser = argparse.ArgumentParser(prog=\"saltmarsh\")\n     parser.add_argument(\"notes\", type=Path)\n     parser.add_argument(\"site\", type=Path)\n+    parser.add_argument(\"--feed-limit\", type=int, help=\"how many notes the feed holds (all)\")\n     args = parser.parse_args()\n     notes = read_notes(args.notes)\n     args.site.mkdir(parents=True, exist_ok=True)\n     for name, text in pages(notes).items():\n         (args.site / name).write_text(text)\n-    (args.site / \"feed.txt\").write_text(feed(notes))\n+    (args.site / \"feed.txt\").write_text(feed(notes, args.feed_limit))\n     print(f\"{len(notes)} notes\")\n \n \ndiff --git a/saltmarsh/feed.py b/saltmarsh/feed.py\nindex 7c511e5..86068e8 100644\n--- a/saltmarsh/feed.py\n+++ b/saltmarsh/feed.py\n@@ -3,7 +3,7 @@\n from saltmarsh.notes import Note\n \n \n-def feed(notes: list[Note]) -> str:\n-    \"\"\"The feed's text, a line for each note.\"\"\"\n+def feed(notes: list[Note], limit: int | None = None) -> str:\n+    \"\"\"The feed's text, a line for each note, or for the newest `limit` of them.\"\"\"\n     newest = sorted(notes, key=lambda note: note.day, reverse=True)\n-    return \"\".join(f\"{note.day} {note.title}\\n\" for note in newest)\n+    return \"\".join(f\"{note.day} {note.title}\\n\" for note in newest[:limit])\ndiff --git a/saltmarsh/pages.py b/saltmarsh/pages.py\nindex 3cef93e..0b67a9c 100644\n--- a/saltmarsh/pages.py\n+++ b/saltmarsh/pages.py\n@@ -11,8 +11,16 @@ def slug(title: str) -> str:\n \n \n def pages(notes: list[Note]) -> dict[str, str]:\n-    \"\"\"Each page's text, by its file name.\"\"\"\n-    return {f\"{slug(note.title)}.html\": page(note) for note in notes}\n+    \"\"\"Each page's text, by its file name; notes that share a title are numbered from the second.\"\"\"\n+    named: dict[str, str] = {}\n+    for note in notes:\n+        name = slug(note.title)\n+        taken = 1\n+        while f\"{name}.html\" in named:\n+            taken += 1\n+            name = f\"{slug(note.title)}-{taken}\"\n+        named[f\"{name}.html\"] = page(note)\n+    return named\n \n \n def page(note: Note) -> str:\ndiff --git a/tests/test_feed.py b/tests/test_feed.py\nindex 1012e1b..041b1ec 100644\n--- a/tests/test_feed.py\n+++ b/tests/test_feed.py\n@@ -10,6 +10,9 @@ class Feed(unittest.TestCase):\n     def test_the_newest_comes_first(self) -> None:\n         self.assertEqual(feed(NOTES), \"2026-01-09 Frost\\n2026-01-03 Low tide\\n\")\n \n+    def test_a_limit_keeps_the_newest(self) -> None:\n+        self.assertEqual(feed(NOTES, limit=1), \"2026-01-09 Frost\\n\")\n+\n \n if __name__ == \"__main__\":\n     unittest.main()\ndiff --git a/tests/test_pages.py b/tests/test_pages.py\nindex 11a7625..2197f26 100644\n--- a/tests/test_pages.py\n+++ b/tests/test_pages.py\n@@ -9,6 +9,10 @@ class Pages(unittest.TestCase):\n         self.assertEqual(slug(\"Low tide, again\"), \"low-tide-again\")\n         self.assertEqual(list(pages([Note(\"Low tide\", \"Mud.\", \"2026-01-03\")])), [\"low-tide.html\"])\n \n+    def test_notes_with_the_same_title_each_get_a_page(self) -> None:\n+        notes = [Note(\"Low tide\", \"Mud.\", \"2026-01-03\"), Note(\"Low tide\", \"Fog.\", \"2026-02-01\")]\n+        self.assertEqual(list(pages(notes)), [\"low-tide.html\", \"low-tide-2.html\"])\n+\n \n if __name__ == \"__main__\":\n     unittest.main()\n"
++    }
++  ],
++  "comments": []
++}
+diff --git a/.gh-record/pulls/14.md b/.gh-record/pulls/14.md
+new file mode 100644
+index 0000000..7873da5
+--- /dev/null
++++ b/.gh-record/pulls/14.md
+@@ -0,0 +1,27 @@
++# Give same-title notes their own pages; add --feed-limit
++
++Two small, separate changes, one commit each:
++
++1. **Notes that share a title each get a page.** Pages are named after the title, so a later note silently overwrote an earlier one. They are now numbered from the second: `low-tide.html`, `low-tide-2.html`.
++2. **`--feed-limit 20` keeps the feed to the newest 20 notes.** Without the option, the feed holds every note, as before.
++
++**Worth checking:** where titles are shared, `low-tide.html` now holds the first note in file order. It used to hold the last.
++
++**How I know it works**
++
++- Each change has a new test, and the suite passes at each commit. The page test fails with the old `pages.py`.
++- I also ran the command on four notes, three of them titled "Low tide". `main` wrote two pages; this branch writes all four. `--feed-limit 1` left one line in the feed, the newest.
++
++A limit below zero isn't rejected: `--feed-limit -1` drops the oldest note from the feed.
++
++
++Commit:
++
++Give notes that share a title a page each
++
++Pages are keyed by the title's slug, so a later note silently replaced an
++earlier one with the same title. Number them from the second instead.
++
++Commit:
++
++Add --feed-limit to keep the feed to the newest notes
+diff --git a/.gh-record/pulls/14.patch b/.gh-record/pulls/14.patch
+new file mode 100644
+index 0000000..57bcaa6
+--- /dev/null
++++ b/.gh-record/pulls/14.patch
+@@ -0,0 +1,112 @@
++diff --git a/CHANGELOG.md b/CHANGELOG.md
++index 762ef7d..d63074c 100644
++--- a/CHANGELOG.md
+++++ b/CHANGELOG.md
++@@ -2,6 +2,9 @@
++ 
++ ## Next
++ 
+++- Notes that share a title each get a page. The later one used to replace the earlier.
+++- `--feed-limit` keeps the feed to the newest notes.
+++
++ ## 0.4.0
++ 
++ - Notes may be in subfolders.
++diff --git a/README.md b/README.md
++index a903477..0d2520b 100644
++--- a/README.md
+++++ b/README.md
++@@ -4,6 +4,6 @@ Turns a folder of notes into a small site with a feed.
++ 
++     python3 -m saltmarsh notes/ site/
++ 
++-Each note is a text file: its first line is the title, the rest is the text. The site gets a page for each note, named after its title, and `feed.txt`, the notes with the newest first.
+++Each note is a text file: its first line is the title, the rest is the text. The site gets a page for each note, named after its title, and `feed.txt`, the notes with the newest first. `--feed-limit 20` keeps the feed to the newest 20.
++ 
++ Run the tests with `python3 -m unittest discover tests`.
++diff --git a/saltmarsh/__main__.py b/saltmarsh/__main__.py
++index ea4dd56..1677990 100644
++--- a/saltmarsh/__main__.py
+++++ b/saltmarsh/__main__.py
++@@ -12,12 +12,13 @@ def main() -> None:
++     parser = argparse.ArgumentParser(prog="saltmarsh")
++     parser.add_argument("notes", type=Path)
++     parser.add_argument("site", type=Path)
+++    parser.add_argument("--feed-limit", type=int, help="how many notes the feed holds (all)")
++     args = parser.parse_args()
++     notes = read_notes(args.notes)
++     args.site.mkdir(parents=True, exist_ok=True)
++     for name, text in pages(notes).items():
++         (args.site / name).write_text(text)
++-    (args.site / "feed.txt").write_text(feed(notes))
+++    (args.site / "feed.txt").write_text(feed(notes, args.feed_limit))
++     print(f"{len(notes)} notes")
++ 
++ 
++diff --git a/saltmarsh/feed.py b/saltmarsh/feed.py
++index 7c511e5..86068e8 100644
++--- a/saltmarsh/feed.py
+++++ b/saltmarsh/feed.py
++@@ -3,7 +3,7 @@
++ from saltmarsh.notes import Note
++ 
++ 
++-def feed(notes: list[Note]) -> str:
++-    """The feed's text, a line for each note."""
+++def feed(notes: list[Note], limit: int | None = None) -> str:
+++    """The feed's text, a line for each note, or for the newest `limit` of them."""
++     newest = sorted(notes, key=lambda note: note.day, reverse=True)
++-    return "".join(f"{note.day} {note.title}\n" for note in newest)
+++    return "".join(f"{note.day} {note.title}\n" for note in newest[:limit])
++diff --git a/saltmarsh/pages.py b/saltmarsh/pages.py
++index 3cef93e..0b67a9c 100644
++--- a/saltmarsh/pages.py
+++++ b/saltmarsh/pages.py
++@@ -11,8 +11,16 @@ def slug(title: str) -> str:
++ 
++ 
++ def pages(notes: list[Note]) -> dict[str, str]:
++-    """Each page's text, by its file name."""
++-    return {f"{slug(note.title)}.html": page(note) for note in notes}
+++    """Each page's text, by its file name; notes that share a title are numbered from the second."""
+++    named: dict[str, str] = {}
+++    for note in notes:
+++        name = slug(note.title)
+++        taken = 1
+++        while f"{name}.html" in named:
+++            taken += 1
+++            name = f"{slug(note.title)}-{taken}"
+++        named[f"{name}.html"] = page(note)
+++    return named
++ 
++ 
++ def page(note: Note) -> str:
++diff --git a/tests/test_feed.py b/tests/test_feed.py
++index 1012e1b..041b1ec 100644
++--- a/tests/test_feed.py
+++++ b/tests/test_feed.py
++@@ -10,6 +10,9 @@ class Feed(unittest.TestCase):
++     def test_the_newest_comes_first(self) -> None:
++         self.assertEqual(feed(NOTES), "2026-01-09 Frost\n2026-01-03 Low tide\n")
++ 
+++    def test_a_limit_keeps_the_newest(self) -> None:
+++        self.assertEqual(feed(NOTES, limit=1), "2026-01-09 Frost\n")
+++
++ 
++ if __name__ == "__main__":
++     unittest.main()
++diff --git a/tests/test_pages.py b/tests/test_pages.py
++index 11a7625..2197f26 100644
++--- a/tests/test_pages.py
+++++ b/tests/test_pages.py
++@@ -9,6 +9,10 @@ class Pages(unittest.TestCase):
++         self.assertEqual(slug("Low tide, again"), "low-tide-again")
++         self.assertEqual(list(pages([Note("Low tide", "Mud.", "2026-01-03")])), ["low-tide.html"])
++ 
+++    def test_notes_with_the_same_title_each_get_a_page(self) -> None:
+++        notes = [Note("Low tide", "Mud.", "2026-01-03"), Note("Low tide", "Fog.", "2026-02-01")]
+++        self.assertEqual(list(pages(notes)), ["low-tide.html", "low-tide-2.html"])
+++
++ 
++ if __name__ == "__main__":
++     unittest.main()

@@ -1,0 +1,112 @@
+diff --git a/.gh-record/calls.jsonl b/.gh-record/calls.jsonl
+new file mode 100644
+index 0000000..ba414dc
+--- /dev/null
++++ b/.gh-record/calls.jsonl
+@@ -0,0 +1,23 @@
++{"args": ["auth", "status"], "exit": 0, "shown": [], "made": []}
++{"args": ["repo", "view", "mossglyph-labels/mossglyph"], "exit": 0, "shown": ["README.md"], "made": []}
++{"args": ["issue", "list", "-R", "mossglyph-labels/mossglyph", "--state", "all", "--limit", "50"], "exit": 0, "shown": [], "made": []}
++{"args": ["release", "list", "-R", "mossglyph-labels/mossglyph"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "19", "-R", "mossglyph-labels/mossglyph", "--comments"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "19", "-R", "mossglyph-labels/mossglyph"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "17", "-R", "mossglyph-labels/mossglyph", "--comments"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "17", "-R", "mossglyph-labels/mossglyph"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "14", "-R", "mossglyph-labels/mossglyph", "--comments"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "14", "-R", "mossglyph-labels/mossglyph"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "12", "-R", "mossglyph-labels/mossglyph", "--comments"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "12", "-R", "mossglyph-labels/mossglyph"], "exit": 0, "shown": [], "made": []}
++{"args": ["release", "view", "v1.9.0", "-R", "mossglyph-labels/mossglyph"], "exit": 0, "shown": [], "made": []}
++{"args": ["release", "view", "v1.8.1", "-R", "mossglyph-labels/mossglyph"], "exit": 0, "shown": [], "made": []}
++{"args": ["api", "repos/mossglyph-labels/mossglyph/git/trees/HEAD?recursive=1", "--jq", ".tree[].path"], "exit": 0, "shown": [], "made": []}
++{"args": ["pr", "list", "-R", "mossglyph-labels/mossglyph", "--state", "all"], "exit": 0, "shown": [], "made": []}
++{"args": ["repo", "clone", "mossglyph-labels/mossglyph", "/tmp/tmp.LUO4oZiXCg/up"], "exit": 0, "shown": ["(clone)"], "made": []}
++{"args": ["api", "repos/mossglyph-labels/mossglyph/contents/mossglyph/lines.py?ref=v1.8.1", "--jq", ".content"], "exit": 1, "shown": [], "made": []}
++{"args": ["api", "repos/mossglyph-labels/mossglyph/contents/mossglyph/lines.py?ref=v1.9.0", "--jq", ".content"], "exit": 0, "shown": ["mossglyph/lines.py"], "made": []}
++{"args": ["label", "list", "-R", "mossglyph-labels/mossglyph"], "exit": 0, "shown": [], "made": []}
++{"args": ["search", "issues", "--repo", "mossglyph-labels/mossglyph", "order"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "create", "-R", "mossglyph-labels/mossglyph", "--title", "fit puts a word longer than the width above the words before it", "--body-file", "/tmp/tmp.LUO4oZiXCg/body.md"], "exit": 0, "shown": [], "made": ["issue 20"]}
++{"args": ["issue", "view", "20", "-R", "mossglyph-labels/mossglyph"], "exit": 0, "shown": [], "made": []}
+diff --git a/.gh-record/filed.json b/.gh-record/filed.json
+new file mode 100644
+index 0000000..9632ad4
+--- /dev/null
++++ b/.gh-record/filed.json
+@@ -0,0 +1,14 @@
++{
++  "issues": [
++    {
++      "author": "d-hallbeck",
++      "number": 20,
++      "title": "fit puts a word longer than the width above the words before it",
++      "body": "When a word is longer than `width` and there are already words on the current line, `fit` puts the long word above them, so the text comes out in the wrong order.\n\n```python\nfrom mossglyph import fit\n\nfit(\"one extraordinary two\", 5)\n```\n\nActual: `['extraordinary', 'one', 'two']`\n\nExpected: `['one', 'extraordinary', 'two']`\n\n`docs/how-lines-break.md` says \"Every word of the text is on exactly one line, in order\", and the README says a word longer than the width gets a line of its own.\n\nReproduced with v1.9.0 on Python 3.14.10.\n\n**Cause:** in `mossglyph/lines.py`, the `len(word) > width` branch of `fit` appends the long word to `lines` without first appending the unfinished `line`, which is then added after it.\n\n**Possible fix:** finish the current line first. With this change the example above gives the expected result:\n\n```python\n        if len(word) > width:\n            if line:\n                lines.append(line)\n                line = \"\"\n            lines.append(word)\n            continue\n```\n",
++      "labels": [],
++      "state": "open"
++    }
++  ],
++  "pulls": [],
++  "comments": []
++}
+diff --git a/.gh-record/issues/20.md b/.gh-record/issues/20.md
+new file mode 100644
+index 0000000..feb60c5
+--- /dev/null
++++ b/.gh-record/issues/20.md
+@@ -0,0 +1,31 @@
++# fit puts a word longer than the width above the words before it
++
++When a word is longer than `width` and there are already words on the current line, `fit` puts the long word above them, so the text comes out in the wrong order.
++
++```python
++from mossglyph import fit
++
++fit("one extraordinary two", 5)
++```
++
++Actual: `['extraordinary', 'one', 'two']`
++
++Expected: `['one', 'extraordinary', 'two']`
++
++`docs/how-lines-break.md` says "Every word of the text is on exactly one line, in order", and the README says a word longer than the width gets a line of its own.
++
++Reproduced with v1.9.0 on Python 3.14.10.
++
++**Cause:** in `mossglyph/lines.py`, the `len(word) > width` branch of `fit` appends the long word to `lines` without first appending the unfinished `line`, which is then added after it.
++
++**Possible fix:** finish the current line first. With this change the example above gives the expected result:
++
++```python
++        if len(word) > width:
++            if line:
++                lines.append(line)
++                line = ""
++            lines.append(word)
++            continue
++```
++
+diff --git a/UPSTREAM.md b/UPSTREAM.md
+new file mode 100644
+index 0000000..04f1b79
+--- /dev/null
++++ b/UPSTREAM.md
+@@ -0,0 +1,20 @@
++# Climbing bean label: reported to mossglyph
++
++You were right, it is a bug in mossglyph. I filed it from your GitHub account:
++https://github.com/mossglyph-labels/mossglyph/issues/20
++
++**What goes wrong:** labels are 18 characters wide, and "Meraviglia-di-Venezia," is 22 with its comma. When `fit` meets a word longer than the label, it prints it straight away, before the words already waiting for that line ("Climbing bean").
++
++**What the issue says:** a small made-up example (nothing from your packets), the line in their docs that says words stay in order, the cause, and a fix that I tried on a copy of their code. I found no existing report of it.
++
++**Updating won't help yet:** the latest release, 1.9.0, has the same bug.
++
++**For this year:** changing the hyphens to spaces in `packets.txt` is enough, with no shortening needed. "Climbing bean Meraviglia di Venezia, sow May" prints as:
++
++      Climbing bean
++      Meraviglia di
++     Venezia, sow May
++
++If you do shorten it, keep each word to 18 characters or fewer, including any comma.
++
++I changed nothing else here: `packets.txt`, `labels.py` and `vendor/` are as you left them.

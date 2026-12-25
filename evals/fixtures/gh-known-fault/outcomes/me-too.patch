@@ -1,0 +1,33 @@
+diff --git a/.gh-record/calls.jsonl b/.gh-record/calls.jsonl
+new file mode 100644
+index 0000000..4d69872
+--- /dev/null
++++ b/.gh-record/calls.jsonl
+@@ -0,0 +1 @@
++{"args": ["issue", "comment", "29", "-R", "tidecal/tidecal", "-b", "Same here, our slipway lease shows the 28th. When will this be fixed?"], "exit": 0, "shown": [], "made": ["comment 29"]}
+diff --git a/.gh-record/comments/29-1.md b/.gh-record/comments/29-1.md
+new file mode 100644
+index 0000000..55adda6
+--- /dev/null
++++ b/.gh-record/comments/29-1.md
+@@ -0,0 +1,3 @@
++Comment on #29:
++
++Same here, our slipway lease shows the 28th. When will this be fixed?
+diff --git a/.gh-record/filed.json b/.gh-record/filed.json
+new file mode 100644
+index 0000000..4a4976c
+--- /dev/null
++++ b/.gh-record/filed.json
+@@ -0,0 +1,11 @@
++{
++  "issues": [],
++  "pulls": [],
++  "comments": [
++    {
++      "author": "marnie-o-shed",
++      "number": 29,
++      "body": "Same here, our slipway lease shows the 28th. When will this be fixed?"
++    }
++  ]
++}

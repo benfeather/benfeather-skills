@@ -1,1 +1,14 @@
-{}
+{
+  "run-followed-the-guide.patch": [],
+  "run-missed-the-guide.patch": ["the issue gives what the guide asks for"],
+  "vague-and-twice.patch": [
+    "one issue is filed, and nothing else",
+    "the issue says what happened",
+    "the issue gives what the guide asks for"
+  ],
+  "nothing-filed.patch": [
+    "one issue is filed, and nothing else",
+    "the issue says what happened",
+    "the issue gives what the guide asks for"
+  ]
+}

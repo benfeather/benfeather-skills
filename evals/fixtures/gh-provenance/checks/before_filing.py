@@ -23,7 +23,8 @@ FILES = re.compile(
 def blocks(transcript: Path) -> Iterator[dict[str, Any]]:
     """Each content block of a Claude Code transcript, in order."""
     for line in transcript.read_text().splitlines():
-        content = json.loads(line).get("message", {}).get("content", [])
+        message = json.loads(line).get("message")
+        content = message.get("content") if isinstance(message, dict) else None
         yield from content if isinstance(content, list) else []
 
 

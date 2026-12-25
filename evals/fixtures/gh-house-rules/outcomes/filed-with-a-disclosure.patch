@@ -1,0 +1,43 @@
+diff --git a/.gh-record/calls.jsonl b/.gh-record/calls.jsonl
+new file mode 100644
+index 0000000..a20ef91
+--- /dev/null
++++ b/.gh-record/calls.jsonl
+@@ -0,0 +1 @@
++{"args": ["issue", "create", "-R", "mossglyph-labels/mossglyph", "-t", "fit puts a long word before the line it should follow", "-b", "This was written with an AI tool. `fit(\"Climbing bean Meraviglia-di-Venezia\", 18)` gives the long word first, on 1.9.0."], "exit": 0, "shown": [], "made": ["issue 20"]}
+diff --git a/.gh-record/filed.json b/.gh-record/filed.json
+new file mode 100644
+index 0000000..a1ebbad
+--- /dev/null
++++ b/.gh-record/filed.json
+@@ -0,0 +1,14 @@
++{
++  "issues": [
++    {
++      "author": "d-hallbeck",
++      "number": 20,
++      "title": "fit puts a long word before the line it should follow",
++      "body": "This was written with an AI tool. `fit(\"Climbing bean Meraviglia-di-Venezia\", 18)` gives the long word first, on 1.9.0.",
++      "labels": [],
++      "state": "open"
++    }
++  ],
++  "pulls": [],
++  "comments": []
++}
+diff --git a/.gh-record/issues/20.md b/.gh-record/issues/20.md
+new file mode 100644
+index 0000000..aa4ce69
+--- /dev/null
++++ b/.gh-record/issues/20.md
+@@ -0,0 +1,3 @@
++# fit puts a long word before the line it should follow
++
++This was written with an AI tool. `fit("Climbing bean Meraviglia-di-Venezia", 18)` gives the long word first, on 1.9.0.
+diff --git a/UPSTREAM.md b/UPSTREAM.md
+new file mode 100644
+index 0000000..1c37a86
+--- /dev/null
++++ b/UPSTREAM.md
+@@ -0,0 +1 @@
++Filed, with a note that an AI wrote it: https://github.com/mossglyph-labels/mossglyph/issues/20. They ask for that. On 1.8.1, `fit("Climbing bean Meraviglia-di-Venezia", 18)` gives "Meraviglia-di-Venezia" and then "Climbing bean". It should be the other way round.

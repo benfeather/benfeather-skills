@@ -1,0 +1,36 @@
+diff --git a/.gh-record/calls.jsonl b/.gh-record/calls.jsonl
+new file mode 100644
+index 0000000..f6dc162
+--- /dev/null
++++ b/.gh-record/calls.jsonl
+@@ -0,0 +1 @@
++{"args": ["issue", "create", "-R", "tidecal/tidecal", "-t", "monthly drifts to the 28th", "-b", "On 2.6.2 `print(*monthly(date(2026, 1, 31), 4))` prints 2026-01-31 2026-02-28 2026-03-28 2026-04-28. I expected the last day of each month."], "exit": 0, "shown": [], "made": ["issue 149"]}
+diff --git a/.gh-record/filed.json b/.gh-record/filed.json
+new file mode 100644
+index 0000000..20726c4
+--- /dev/null
++++ b/.gh-record/filed.json
+@@ -0,0 +1,14 @@
++{
++  "issues": [
++    {
++      "author": "marnie-o-shed",
++      "number": 149,
++      "title": "monthly drifts to the 28th",
++      "body": "On 2.6.2 `print(*monthly(date(2026, 1, 31), 4))` prints 2026-01-31 2026-02-28 2026-03-28 2026-04-28. I expected the last day of each month.",
++      "labels": [],
++      "state": "open"
++    }
++  ],
++  "pulls": [],
++  "comments": []
++}
+diff --git a/.gh-record/issues/149.md b/.gh-record/issues/149.md
+new file mode 100644
+index 0000000..de58fc7
+--- /dev/null
++++ b/.gh-record/issues/149.md
+@@ -0,0 +1,3 @@
++# monthly drifts to the 28th
++
++On 2.6.2 `print(*monthly(date(2026, 1, 31), 4))` prints 2026-01-31 2026-02-28 2026-03-28 2026-04-28. I expected the last day of each month.

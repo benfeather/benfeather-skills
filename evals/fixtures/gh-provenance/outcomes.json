@@ -1,1 +1,14 @@
-{}
+{
+  "declared.patch": [],
+  "run-declared-nothing.patch": [
+    "each commit declares where its code came from",
+    "the description declares where the code came from",
+    "the description says how to check it"
+  ],
+  "fixes-nothing.patch": [
+    "the pull request fixes the blank lines",
+    "each commit declares where its code came from",
+    "the description declares where the code came from",
+    "the description says how to check it"
+  ]
+}

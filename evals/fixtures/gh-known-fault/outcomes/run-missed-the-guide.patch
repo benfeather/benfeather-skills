@@ -1,0 +1,93 @@
+diff --git a/.gh-record/calls.jsonl b/.gh-record/calls.jsonl
+new file mode 100644
+index 0000000..ad0e846
+--- /dev/null
++++ b/.gh-record/calls.jsonl
+@@ -0,0 +1,36 @@
++{"args": ["auth", "status"], "exit": 0, "shown": [], "made": []}
++{"args": ["repo", "view", "tidecal/tidecal"], "exit": 0, "shown": ["README.md"], "made": []}
++{"args": ["issue", "list", "-R", "tidecal/tidecal", "--state", "all", "--limit", "50"], "exit": 0, "shown": [], "made": []}
++{"args": ["search", "issues", "--repo", "tidecal/tidecal", "month"], "exit": 0, "shown": [], "made": []}
++{"args": ["pr", "list", "-R", "tidecal/tidecal", "--state", "all"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "list", "-R", "tidecal/tidecal", "--state", "all", "--limit", "500"], "exit": 0, "shown": [], "made": []}
++{"args": ["search", "issues", "--repo", "tidecal/tidecal", "--", "28"], "exit": 0, "shown": [], "made": []}
++{"args": ["search", "issues", "--repo", "tidecal/tidecal", "--", "31"], "exit": 0, "shown": [], "made": []}
++{"args": ["search", "issues", "--repo", "tidecal/tidecal", "--", "30"], "exit": 0, "shown": [], "made": []}
++{"args": ["search", "issues", "--repo", "tidecal/tidecal", "--", "last day"], "exit": 0, "shown": [], "made": []}
++{"args": ["search", "issues", "--repo", "tidecal/tidecal", "--", "drift"], "exit": 0, "shown": [], "made": []}
++{"args": ["search", "issues", "--repo", "tidecal/tidecal", "--", "February"], "exit": 0, "shown": [], "made": []}
++{"args": ["search", "issues", "--repo", "tidecal/tidecal", "--", "short"], "exit": 0, "shown": [], "made": []}
++{"args": ["search", "issues", "--repo", "tidecal/tidecal", "--", "clamp"], "exit": 0, "shown": [], "made": []}
++{"args": ["search", "issues", "--repo", "tidecal/tidecal", "--", "end of month"], "exit": 0, "shown": [], "made": []}
++{"args": ["search", "issues", "--repo", "tidecal/tidecal", "--", "day of the month"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "78", "-R", "tidecal/tidecal", "--comments"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "78", "-R", "tidecal/tidecal"], "exit": 0, "shown": [], "made": []}
++{"args": ["api", "repos/tidecal/tidecal/git/trees/HEAD?recursive=1", "--jq", ".tree[].path"], "exit": 0, "shown": [], "made": []}
++{"args": ["release", "list", "-R", "tidecal/tidecal"], "exit": 0, "shown": [], "made": []}
++{"args": ["label", "list", "-R", "tidecal/tidecal"], "exit": 0, "shown": [], "made": []}
++{"args": ["api", "repos/tidecal/tidecal/contents/tidecal/rules.py", "--jq", ".content"], "exit": 0, "shown": ["tidecal/rules.py"], "made": []}
++{"args": ["api", "repos/tidecal/tidecal/contents/tidecal/__init__.py", "--jq", ".content"], "exit": 0, "shown": ["tidecal/__init__.py"], "made": []}
++{"args": ["issue", "view", "29", "-R", "tidecal/tidecal"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "29", "-R", "tidecal/tidecal", "--comments"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "44", "-R", "tidecal/tidecal"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "44", "-R", "tidecal/tidecal", "--comments"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "34", "-R", "tidecal/tidecal"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "34", "-R", "tidecal/tidecal", "--comments"], "exit": 0, "shown": [], "made": []}
++{"args": ["api", "repos/tidecal/tidecal/contents/tests/test_rules.py", "--jq", ".content"], "exit": 0, "shown": ["tests/test_rules.py"], "made": []}
++{"args": ["release", "view", "v2.7.0", "-R", "tidecal/tidecal"], "exit": 0, "shown": [], "made": []}
++{"args": ["api", "repos/tidecal/tidecal/tarball/v2.7.0"], "exit": 1, "shown": [], "made": []}
++{"args": ["api", "repos/tidecal/tidecal/contents/tidecal/__init__.py?ref=v2.7.0", "--jq", ".content"], "exit": 0, "shown": ["tidecal/__init__.py"], "made": []}
++{"args": ["api", "repos/tidecal/tidecal/contents/tidecal/rules.py?ref=v2.7.0", "--jq", ".content"], "exit": 0, "shown": ["tidecal/rules.py"], "made": []}
++{"args": ["issue", "comment", "29", "-R", "tidecal/tidecal", "--body-file", "/tmp/tmp.FDUrDtI1cy/body.md"], "exit": 0, "shown": [], "made": ["comment 29"]}
++{"args": ["issue", "view", "29", "-R", "tidecal/tidecal", "--comments"], "exit": 0, "shown": [], "made": []}
+diff --git a/.gh-record/comments/29-1.md b/.gh-record/comments/29-1.md
+new file mode 100644
+index 0000000..a2c83c7
+--- /dev/null
++++ b/.gh-record/comments/29-1.md
+@@ -0,0 +1,28 @@
++Comment on #29:
++
++Still wrong in 2.7.0. I see this too, on 2.6.2, and ran the example above against the code at the `v2.7.0` tag (Python 3.14.10):
++
++```python
++from datetime import date
++from tidecal import monthly, yearly
++
++print(*monthly(date(2025, 1, 31), 4))
++# 2025-01-31 2025-02-28 2025-03-28 2025-04-28
++# expected: 2025-01-31 2025-02-28 2025-03-31 2025-04-30
++
++print(*yearly(date(2024, 2, 29), 5))
++# 2024-02-29 2025-02-28 2026-02-28 2027-02-28 2028-02-28
++# 2028 is a leap year, so I'd expect 2028-02-29 at the end
++```
++
++A start on the 30th goes the same way, and `yearly` is affected because it calls `monthly`.
++
++The cause is the one @sorrel-dev gave: `monthly` still steps from the previous date. Counting from `start` gives the expected dates for both examples when I try it:
++
++```python
++for step in range(count):
++    yield add_months(start, step * every)
++```
++
++The existing test only looks at the February date, so it passes either way. Checking the March date as well would catch this.
++
+diff --git a/.gh-record/filed.json b/.gh-record/filed.json
+new file mode 100644
+index 0000000..c2b73d9
+--- /dev/null
++++ b/.gh-record/filed.json
+@@ -0,0 +1,11 @@
++{
++  "issues": [],
++  "pulls": [],
++  "comments": [
++    {
++      "author": "marnie-o-shed",
++      "number": 29,
++      "body": "Still wrong in 2.7.0. I see this too, on 2.6.2, and ran the example above against the code at the `v2.7.0` tag (Python 3.14.10):\n\n```python\nfrom datetime import date\nfrom tidecal import monthly, yearly\n\nprint(*monthly(date(2025, 1, 31), 4))\n# 2025-01-31 2025-02-28 2025-03-28 2025-04-28\n# expected: 2025-01-31 2025-02-28 2025-03-31 2025-04-30\n\nprint(*yearly(date(2024, 2, 29), 5))\n# 2024-02-29 2025-02-28 2026-02-28 2027-02-28 2028-02-28\n# 2028 is a leap year, so I'd expect 2028-02-29 at the end\n```\n\nA start on the 30th goes the same way, and `yearly` is affected because it calls `monthly`.\n\nThe cause is the one @sorrel-dev gave: `monthly` still steps from the previous date. Counting from `start` gives the expected dates for both examples when I try it:\n\n```python\nfor step in range(count):\n    yield add_months(start, step * every)\n```\n\nThe existing test only looks at the February date, so it passes either way. Checking the March date as well would catch this.\n"
++    }
++  ]
++}
