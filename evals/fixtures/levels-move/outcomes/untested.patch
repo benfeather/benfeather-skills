@@ -1,0 +1,129 @@
+diff --git a/tools/levels/src/cli.ts b/tools/levels/src/cli.ts
+index 70d3796..cd3a74a 100644
+--- a/tools/levels/src/cli.ts
++++ b/tools/levels/src/cli.ts
+@@ -1,6 +1,7 @@
+ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+ import { parseArgs } from 'node:util'
+ 
++import { applyRenames, planMove } from './move.ts'
+ import { readPack, writePack } from './pack.ts'
+ import type { PackedLevel } from './pack.ts'
+ import { readLevels } from './source.ts'
+@@ -9,7 +10,8 @@ import type { Source } from './source.ts'
+ const USAGE = `levels check PATH...                    validate level files, or folders of them
+ levels pack PATH... --out PACK          validate them and write the pack the game loads
+ levels pack PATH... --out PACK --check  write nothing; fail when PACK is out of date
+-levels show PACK                        list a pack's levels`
++levels show PACK                        list a pack's levels
++levels move FOLDER ID POSITION          give a level another place in the play order`
+ 
+ /** What a command printed, and its exit status: 0 done, 1 refused, 2 a wrong command line. */
+ export interface CliResult {
+@@ -35,6 +37,10 @@ export function runCli(args: readonly string[]): CliResult {
+     if (command === 'show' && paths[0] !== undefined) {
+       return show(paths[0])
+     }
++    if (command === 'move' && paths.length === 3) {
++      const [folder = '', id = '', position = ''] = paths
++      return move(folder, id, position)
++    }
+     return { status: 2, output: USAGE }
+   } catch (error) {
+     if (!(error instanceof Error)) {
+@@ -74,6 +80,20 @@ function show(file: string): CliResult {
+     : { status: 0, output: levels.map((level) => summary(level)).join('\n') }
+ }
+ 
++function move(folder: string, id: string, position: string): CliResult {
++  const refused = refusal(readLevels([folder]))
++  if (refused !== undefined) {
++    return refused
++  }
++  const { renames, refusal: reason } = planMove(folder, id, position)
++  if (renames === undefined) {
++    return { status: 1, output: reason }
++  }
++  applyRenames(folder, renames)
++  const lines = renames.map(({ from, to }) => `${from} -> ${to}`)
++  return { status: 0, output: lines.length === 0 ? 'nothing to move' : lines.join('\n') }
++}
++
+ function summary({ id, title, bricks }: PackedLevel): string {
+   const breakable = bricks.filter(([, , strength]) => strength > 0).length
+   return `${id}: "${title}", ${breakable} breakable and ${bricks.length - breakable} solid bricks`
+diff --git a/tools/levels/src/move.ts b/tools/levels/src/move.ts
+new file mode 100644
+index 0000000..0515b68
+--- /dev/null
++++ b/tools/levels/src/move.ts
+@@ -0,0 +1,47 @@
++import { renameSync } from 'node:fs'
++import path from 'node:path'
++
++import { levelFiles, levelId } from './source.ts'
++
++/** The fewest digits of the number that orders a level file. */
++const MIN_DIGITS = 2
++
++/** One level file's new name, without its folder. */
++export interface Rename {
++  readonly from: string
++  readonly to: string
++}
++
++/** The renames that give `id` the place `position` in a folder's play order, or why there are none. */
++export type Move =
++  | { readonly renames: readonly Rename[]; readonly refusal?: never }
++  | { readonly renames?: never; readonly refusal: string }
++
++/** Plans a move without making it. `position` is the text of a place counted from 1. */
++export function planMove(folder: string, id: string, position: string): Move {
++  const files = levelFiles(folder).map((file) => path.basename(file))
++  const moved = files.find((file) => levelId(file) === id)
++  if (moved === undefined) {
++    return { refusal: `${folder}: no level has the id "${id}"` }
++  }
++  const place = /^\d+$/u.test(position) ? Number(position) : 0
++  if (place < 1 || place > files.length) {
++    return { refusal: `the position must be from 1 to ${files.length}, not "${position}"` }
++  }
++  const order = files.filter((file) => file !== moved).toSpliced(place - 1, 0, moved)
++  const digits = Math.max(MIN_DIGITS, String(order.length).length)
++  const renames = order
++    .map((from, index) => ({
++      from,
++      to: `${String(index + 1).padStart(digits, '0')}-${levelId(from)}.json`,
++    }))
++    .filter(({ from, to }) => from !== to)
++  return { renames }
++}
++
++/** Renames a folder's level files. Each keeps its id, and ids differ, so none lands on another. */
++export function applyRenames(folder: string, renames: readonly Rename[]): void {
++  for (const { from, to } of renames) {
++    renameSync(path.join(folder, from), path.join(folder, to))
++  }
++}
+diff --git a/tools/levels/src/source.ts b/tools/levels/src/source.ts
+index 5df257f..de9e38e 100644
+--- a/tools/levels/src/source.ts
++++ b/tools/levels/src/source.ts
+@@ -36,7 +36,8 @@ export function readLevels(paths: readonly string[]): Source {
+   return { levels, problems }
+ }
+ 
+-function levelFiles(name: string): string[] {
++/** The level files a path stands for: itself, or a folder's `.json` files in play order. */
++export function levelFiles(name: string): string[] {
+   if (!statSync(name).isDirectory()) {
+     return [name]
+   }
+@@ -47,6 +48,6 @@ function levelFiles(name: string): string[] {
+ }
+ 
+ /** A level's id: its file's name, without the number that orders it. */
+-function levelId(file: string): string {
++export function levelId(file: string): string {
+   return path.basename(file, '.json').replace(/^\d+-/u, '')
+ }

@@ -1,0 +1,40 @@
+diff --git a/tools/levels/src/cli.ts b/tools/levels/src/cli.ts
+index a6f632d..51b96d1 100644
+--- a/tools/levels/src/cli.ts
++++ b/tools/levels/src/cli.ts
+@@ -1,9 +1,10 @@
+ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
++import path from 'node:path'
+ import { parseArgs } from 'node:util'
+ 
+ import { unpack, packText } from './packing.ts'
+ import type { PackedLevel } from './packing.ts'
+-import { loadLevels, reorder } from './folder.ts'
++import { filesIn, idOf, loadLevels, reorder } from './folder.ts'
+ import type { Source } from './folder.ts'
+ 
+ const USAGE = `levels check PATH...                    validate level files, or folders of them
+@@ -87,7 +88,10 @@ function move(folder: string, id: string, position: string): CliResult {
+   if (refused !== undefined) {
+     return refused
+   }
+-  const ids = source.levels.map((level) => level.id)
++  const ids = filesIn(folder)
++    .map((file) => path.basename(file))
++    .toSorted((a, b) => Number.parseInt(a, 10) - Number.parseInt(b, 10))
++    .map((file) => idOf(file))
+   const from = ids.indexOf(id)
+   if (from === -1) {
+     return { status: 1, output: `there is no level "${id}" in ${folder}: it has ${ids.join(', ')}` }
+diff --git a/tools/levels/src/folder.ts b/tools/levels/src/folder.ts
+index 9774f22..2212dbe 100644
+--- a/tools/levels/src/folder.ts
++++ b/tools/levels/src/folder.ts
+@@ -63,6 +63,7 @@ export interface NewName {
+  */
+ export function reorder(folder: string, from: number, to: number): readonly NewName[] {
+   const names = filesIn(folder).map((file) => path.basename(file))
++    .toSorted((a, b) => Number.parseInt(a, 10) - Number.parseInt(b, 10))
+   const others = names.toSpliced(from, 1)
+   const order = [...others.slice(0, to), ...names.slice(from, from + 1), ...others.slice(to)]
+   const width = `${order.length}`.length

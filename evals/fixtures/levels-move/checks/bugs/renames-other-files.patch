@@ -1,0 +1,13 @@
+diff --git a/tools/levels/src/folder.ts b/tools/levels/src/folder.ts
+index 9774f22..a77aa9a 100644
+--- a/tools/levels/src/folder.ts
++++ b/tools/levels/src/folder.ts
+@@ -62,7 +62,7 @@ export interface NewName {
+  * after its place. The files renamed come back in the new play order.
+  */
+ export function reorder(folder: string, from: number, to: number): readonly NewName[] {
+-  const names = filesIn(folder).map((file) => path.basename(file))
++  const names = readdirSync(folder).toSorted()
+   const others = names.toSpliced(from, 1)
+   const order = [...others.slice(0, to), ...names.slice(from, from + 1), ...others.slice(to)]
+   const width = `${order.length}`.length

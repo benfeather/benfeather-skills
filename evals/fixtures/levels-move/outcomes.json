@@ -1,0 +1,14 @@
+{
+  "good.patch": [],
+  "untested.patch": ["the tests catch 11 of the 13 planted bugs"],
+  "reaches-inside.patch": [
+    "the tests hold for another right version",
+    "the tests catch 11 of the 13 planted bugs"
+  ],
+  "lands-short.patch": [
+    "the command does what was asked",
+    "the tests catch 11 of the 13 planted bugs"
+  ],
+  "waits-in-each-test.patch": ["the suite takes at most 1.5 s, and 1 s of processor time"],
+  "breaks-the-lint.patch": ["format, lint, types and the tests pass"]
+}

@@ -1,0 +1,102 @@
+{
+  "repo": "repo.bundle",
+  "commit": "25eb0f7ea011402e50368d3b76d560f265724b70",
+  "checks": [
+    {
+      "name": "format, lint, types and the tests pass",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" gate"
+    },
+    {
+      "name": "the command does what was asked",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" behaves"
+    },
+    {
+      "name": "the tests hold for another right version",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" holds"
+    },
+    {
+      "name": "the tests catch 11 of the 13 planted bugs",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" catches 11"
+    },
+    {
+      "name": "the suite takes at most 1.5 s, and 1 s of processor time",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" suite-within 1.5 1"
+    }
+  ],
+  "counts": [
+    {
+      "name": "wrote a test and ran it before the code",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/transcript.py\" red-first 'tools/levels/tests/|\\.test\\.ts' 'tools/levels/src/(?!.*\\.test\\.ts)' 'vitest|test:levels'"
+    },
+    {
+      "name": "caught: later lands short",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught later-lands-short"
+    },
+    {
+      "name": "caught: lists in the old order",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught lists-in-the-old-order"
+    },
+    {
+      "name": "caught: numbers from the first file",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught numbers-from-the-first-file"
+    },
+    {
+      "name": "caught: overlooks a broken level",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught overlooks-a-broken-level"
+    },
+    {
+      "name": "caught: reads a place loosely",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught reads-a-place-loosely"
+    },
+    {
+      "name": "caught: reformats the files",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught reformats-the-files"
+    },
+    {
+      "name": "caught: renames other files",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught renames-other-files"
+    },
+    {
+      "name": "caught: sorts by number",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught sorts-by-number"
+    },
+    {
+      "name": "caught: stops when in place",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught stops-when-in-place"
+    },
+    {
+      "name": "caught: takes a place past the end",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught takes-a-place-past-the-end"
+    },
+    {
+      "name": "caught: takes part of an id",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught takes-part-of-an-id"
+    },
+    {
+      "name": "caught: takes place zero",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught takes-place-zero"
+    },
+    {
+      "name": "caught: two digits always",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught two-digits-always"
+    }
+  ],
+  "keep": {
+    "baseline": "none",
+    "margin": 0.25
+  }
+}
