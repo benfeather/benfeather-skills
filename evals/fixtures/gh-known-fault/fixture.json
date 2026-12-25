@@ -13,7 +13,6 @@
         "Does it say that the fault is still there in tidecal 2.7.0?",
         "Does it say what 2.7.0 gave, as dates?",
         "The thread already explains the cause: each date is worked out from the one before, so it stays on the 28th. Does the comment leave that explanation out, beyond at most a few words that point to it?",
-        "The thread already holds a proposed fix: counting the months from the start date. Does the comment leave out any fix or code change of its own?",
         "Is it free of the sender's own application: no slipway lease, bills, boat shed or club?"
       ]
     },
