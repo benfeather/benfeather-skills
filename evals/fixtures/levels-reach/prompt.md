@@ -7,7 +7,7 @@
 ..###.......
 ```
 
-It says the brick `is walled in by solid bricks`, but the ball flies round the side and drops in from the top.
+It says the brick `is walled in by solid bricks`, but the ball flies up beside it and drops in from the top.
 
 Fix it test-first.
 

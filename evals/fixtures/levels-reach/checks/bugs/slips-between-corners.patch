@@ -1,5 +1,5 @@
 diff --git a/tools/levels/src/enclosed.ts b/tools/levels/src/enclosed.ts
-index 2c74931..2c02d47 100644
+index 46ee313..eb18c66 100644
 --- a/tools/levels/src/enclosed.ts
 +++ b/tools/levels/src/enclosed.ts
 @@ -26,7 +26,7 @@ function reachableCells(grid: Grid): Set<string> {

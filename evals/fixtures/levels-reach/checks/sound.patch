@@ -49,7 +49,7 @@ index 70d3796..d9e06e7 100644
      : { status: 0, output: levels.map((level) => summary(level)).join('\n') }
 diff --git a/tools/levels/src/enclosed.ts b/tools/levels/src/enclosed.ts
 new file mode 100644
-index 0000000..2c74931
+index 0000000..46ee313
 --- /dev/null
 +++ b/tools/levels/src/enclosed.ts
 @@ -0,0 +1,49 @@
@@ -59,9 +59,9 @@ index 0000000..2c74931
 +type Grid = readonly (readonly (Cell | undefined)[])[]
 +
 +/**
-+ * The bricks the ball can never reach, as solid bricks or the field's walls close them in. A level
-+ * with one can't be won. The ball enters the grid from below and passes any cell but a solid one,
-+ * since a breakable brick opens its cell once broken.
++ * The bricks the ball can't be asked to reach, as solid bricks or the grid's edges close them in.
++ * The ball enters the grid from below, stays within it and passes any cell but a solid one, since a
++ * breakable brick opens its cell once broken.
 + */
 +export function enclosedBricks(rows: readonly string[]): Problem[] {
 +  const grid = rows.map((row) => cellsOf(row))
@@ -614,7 +614,7 @@ index 0000000..d79cb87
 +}
 diff --git a/tools/levels/src/reach.ts b/tools/levels/src/reach.ts
 deleted file mode 100644
-index b34855e..0000000
+index 0be8f6f..0000000
 --- a/tools/levels/src/reach.ts
 +++ /dev/null
 @@ -1,53 +0,0 @@
@@ -624,9 +624,9 @@ index b34855e..0000000
 -type Grid = readonly (readonly (Cell | undefined)[])[]
 -
 -/**
-- * The bricks the ball can never reach, as solid bricks or the field's walls close them in. A level
-- * with one can't be won. The ball enters the grid from below and passes any cell but a solid one,
-- * since a breakable brick opens its cell once broken.
+- * The bricks the ball can't be asked to reach, as solid bricks or the grid's edges close them in.
+- * The ball enters the grid from below, stays within it and passes any cell but a solid one, since a
+- * breakable brick opens its cell once broken.
 - */
 -export function walledInBricks(rows: readonly string[]): Problem[] {
 -  const grid = rows.map((row) => cellsOf(row))

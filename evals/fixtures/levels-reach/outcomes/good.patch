@@ -1,5 +1,5 @@
 diff --git a/tools/levels/src/reach.ts b/tools/levels/src/reach.ts
-index b34855e..9a42e14 100644
+index 0be8f6f..fe1d2a8 100644
 --- a/tools/levels/src/reach.ts
 +++ b/tools/levels/src/reach.ts
 @@ -3,6 +3,13 @@ import type { Cell, Problem } from './level.ts'
@@ -14,8 +14,8 @@ index b34855e..9a42e14 100644
 +] as const
 +
  /**
-  * The bricks the ball can never reach, as solid bricks or the field's walls close them in. A level
-  * with one can't be won. The ball enters the grid from below and passes any cell but a solid one,
+  * The bricks the ball can't be asked to reach, as solid bricks or the grid's edges close them in.
+  * The ball enters the grid from below, stays within it and passes any cell but a solid one, since a
 @@ -21,28 +28,19 @@ export function walledInBricks(rows: readonly string[]): Problem[] {
  }
  
