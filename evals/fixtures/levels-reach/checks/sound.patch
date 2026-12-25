@@ -1,0 +1,731 @@
+diff --git a/tools/levels/src/cli.ts b/tools/levels/src/cli.ts
+index 70d3796..d9e06e7 100644
+--- a/tools/levels/src/cli.ts
++++ b/tools/levels/src/cli.ts
+@@ -1,10 +1,10 @@
+ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+ import { parseArgs } from 'node:util'
+ 
+-import { readPack, writePack } from './pack.ts'
+-import type { PackedLevel } from './pack.ts'
+-import { readLevels } from './source.ts'
+-import type { Source } from './source.ts'
++import { unpack, packText } from './packing.ts'
++import type { PackedLevel } from './packing.ts'
++import { loadLevels } from './folder.ts'
++import type { Source } from './folder.ts'
+ 
+ const USAGE = `levels check PATH...                    validate level files, or folders of them
+ levels pack PATH... --out PACK          validate them and write the pack the game loads
+@@ -47,17 +47,17 @@ export function runCli(args: readonly string[]): CliResult {
+ }
+ 
+ function check(paths: readonly string[]): CliResult {
+-  const source = readLevels(paths)
++  const source = loadLevels(paths)
+   return refusal(source) ?? { status: 0, output: `${source.levels.length} levels are valid` }
+ }
+ 
+ function pack(paths: readonly string[], out: string, isCheck: boolean): CliResult {
+-  const source = readLevels(paths)
++  const source = loadLevels(paths)
+   const refused = refusal(source)
+   if (refused !== undefined) {
+     return refused
+   }
+-  const text = writePack(source.levels)
++  const text = packText(source.levels)
+   if (!isCheck) {
+     writeFileSync(out, text)
+     return { status: 0, output: `packed ${source.levels.length} levels into ${out}` }
+@@ -68,7 +68,7 @@ function pack(paths: readonly string[], out: string, isCheck: boolean): CliResul
+ }
+ 
+ function show(file: string): CliResult {
+-  const levels = readPack(readFileSync(file, 'utf8'))
++  const levels = unpack(readFileSync(file, 'utf8'))
+   return levels === undefined
+     ? { status: 1, output: `${file}: this is not a pack this tool wrote` }
+     : { status: 0, output: levels.map((level) => summary(level)).join('\n') }
+diff --git a/tools/levels/src/enclosed.ts b/tools/levels/src/enclosed.ts
+new file mode 100644
+index 0000000..2c74931
+--- /dev/null
++++ b/tools/levels/src/enclosed.ts
+@@ -0,0 +1,49 @@
++import { cellsOf } from './format.ts'
++import type { Cell, Problem } from './format.ts'
++
++type Grid = readonly (readonly (Cell | undefined)[])[]
++
++/**
++ * The bricks the ball can never reach, as solid bricks or the field's walls close them in. A level
++ * with one can't be won. The ball enters the grid from below and passes any cell but a solid one,
++ * since a breakable brick opens its cell once broken.
++ */
++export function enclosedBricks(rows: readonly string[]): Problem[] {
++  const grid = rows.map((row) => cellsOf(row))
++  const reached = reachableCells(grid)
++  return grid.flatMap((cells, y) =>
++    cells.flatMap((cell, x) =>
++      cell === 'breakable' && !reached.has(key(x, y))
++        ? [{ field: `rows[${y}][${x}]`, message: 'is walled in by solid bricks' }]
++        : [],
++    ),
++  )
++}
++
++/** Spreads from the open cells of the bottom row until a round over the grid adds none. */
++function reachableCells(grid: Grid): Set<string> {
++  const reached = new Set<string>()
++  const cells = grid.flatMap((row, y) => Array.from(row.keys(), (x) => ({ x, y })))
++  const isEntered = (x: number, y: number): boolean =>
++    y === grid.length - 1 ||
++    [key(x, y - 1), key(x, y + 1), key(x - 1, y), key(x + 1, y)].some((next) => reached.has(next))
++  let before = -1
++  while (reached.size > before) {
++    before = reached.size
++    for (const { x, y } of cells) {
++      if (isOpen(grid, x, y) && isEntered(x, y)) {
++        reached.add(key(x, y))
++      }
++    }
++  }
++  return reached
++}
++
++function isOpen(grid: Grid, x: number, y: number): boolean {
++  const cell = grid[y]?.[x]
++  return cell !== undefined && cell !== 'solid'
++}
++
++function key(x: number, y: number): string {
++  return `${x},${y}`
++}
+diff --git a/tools/levels/src/folder.ts b/tools/levels/src/folder.ts
+new file mode 100644
+index 0000000..2d83a85
+--- /dev/null
++++ b/tools/levels/src/folder.ts
+@@ -0,0 +1,52 @@
++import { readFileSync, readdirSync, statSync } from 'node:fs'
++import path from 'node:path'
++
++import { readLevelText } from './format.ts'
++import type { Problem } from './format.ts'
++import type { NamedLevel } from './packing.ts'
++import { enclosedBricks } from './enclosed.ts'
++
++/** A problem and the file it is in. */
++export interface FileProblem extends Problem {
++  readonly file: string
++}
++
++/** The levels read, in play order, and every problem found in their files. */
++export interface Source {
++  readonly levels: readonly NamedLevel[]
++  readonly problems: readonly FileProblem[]
++}
++
++/** Reads the level files named, a folder standing for every `.json` file in it, by name. */
++export function loadLevels(paths: readonly string[]): Source {
++  const levels: NamedLevel[] = []
++  const problems: FileProblem[] = []
++  for (const file of paths.flatMap((name) => filesIn(name))) {
++    const { level, problems: found } = readLevelText(readFileSync(file, 'utf8'))
++    const id = idOf(file)
++    const all = level === undefined ? [...found] : enclosedBricks(level.rows)
++    if (levels.some((earlier) => earlier.id === id)) {
++      all.push({ field: '(file)', message: `has the id "${id}", which an earlier file has` })
++    }
++    problems.push(...all.map(({ field, message }) => ({ file, field, message })))
++    if (level !== undefined) {
++      levels.push({ id, level })
++    }
++  }
++  return { levels, problems }
++}
++
++function filesIn(name: string): string[] {
++  if (!statSync(name).isDirectory()) {
++    return [name]
++  }
++  return readdirSync(name)
++    .filter((entry) => entry.endsWith('.json'))
++    .toSorted()
++    .map((entry) => path.join(name, entry))
++}
++
++/** A level's id: its file's name, without the number that orders it. */
++function idOf(file: string): string {
++  return path.basename(file, '.json').replace(/^\d+-/u, '')
++}
+diff --git a/tools/levels/src/format.ts b/tools/levels/src/format.ts
+new file mode 100644
+index 0000000..32ebe2a
+--- /dev/null
++++ b/tools/levels/src/format.ts
+@@ -0,0 +1,143 @@
++/** The grid's columns: how many characters every row has. */
++export const COLUMNS = 12
++/** The most rows a level may have, which leaves the ball room above the paddle. */
++export const MAX_ROWS = 16
++/** The character of a solid brick, which never breaks. */
++export const SOLID = '#'
++
++const EMPTY = '.'
++const STRENGTHS = '123'
++
++/** A level as its source file states it: speeds in pixels per second, sizes in pixels. */
++export interface Level {
++  readonly title: string
++  readonly ballSpeed: number
++  readonly paddleWidth: number
++  readonly rows: readonly string[]
++}
++
++/** One fault in a level file: the field it is in, and what is wrong with it. */
++export interface Problem {
++  readonly field: string
++  readonly message: string
++}
++
++/** What reading a level file gives: the level, or every problem found in it. */
++export type LevelResult =
++  | { readonly level: Level; readonly problems: readonly [] }
++  | { readonly level?: never; readonly problems: readonly Problem[] }
++
++/** What stands in one cell of the grid. */
++export type Cell = 'empty' | 'solid' | 'breakable'
++
++/** What a row's character stands for, or undefined when it is none of the format's. */
++export function cellOf(character: string): Cell | undefined {
++  if (character === EMPTY) {
++    return 'empty'
++  }
++  if (character === SOLID) {
++    return 'solid'
++  }
++  return STRENGTHS.includes(character) ? 'breakable' : undefined
++}
++
++/** What stands in each cell of a row. */
++export function cellsOf(row: string): (Cell | undefined)[] {
++  return Array.from(row, (character) => cellOf(character))
++}
++
++interface Range {
++  readonly min: number
++  readonly max: number
++}
++
++const NUMBER_FIELDS = {
++  // 420 is the fastest the game's ball ever moves
++  ballSpeed: { min: 120, max: 420 },
++  paddleWidth: { min: 32, max: 160 },
++} as const satisfies Record<string, Range>
++
++const FIELDS = new Set(['title', 'ballSpeed', 'paddleWidth', 'rows'])
++
++/** Reads a level file's text, checking every field so one run reports every problem. */
++export function readLevelText(text: string): LevelResult {
++  const source = parseObject(text)
++  if (source === undefined) {
++    return { problems: [{ field: '(file)', message: 'is not a JSON object' }] }
++  }
++  const problems: Problem[] = Object.keys(source)
++    .filter((field) => !FIELDS.has(field))
++    .map((field) => ({ field, message: 'is not a field of a level' }))
++  const level = {
++    title: readTitle(source['title'], problems),
++    ballSpeed: readNumber('ballSpeed', source['ballSpeed'], problems),
++    paddleWidth: readNumber('paddleWidth', source['paddleWidth'], problems),
++    rows: readRows(source['rows'], problems),
++  }
++  return problems.length === 0 ? { level, problems: [] } : { problems }
++}
++
++function parseObject(text: string): Record<string, unknown> | undefined {
++  try {
++    const value: unknown = JSON.parse(text)
++    return typeof value === 'object' && value !== null && !Array.isArray(value)
++      ? { ...value }
++      : undefined
++  } catch {
++    return undefined
++  }
++}
++
++// Each reader below adds what is wrong to `problems` and then returns a stand-in, never used
++
++function readTitle(value: unknown, problems: Problem[]): string {
++  if (typeof value === 'string' && value.trim() !== '') {
++    return value
++  }
++  problems.push({ field: 'title', message: 'must be a string that is not empty' })
++  return ''
++}
++
++function readNumber(
++  field: keyof typeof NUMBER_FIELDS,
++  value: unknown,
++  problems: Problem[],
++): number {
++  const { min, max } = NUMBER_FIELDS[field]
++  if (typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max) {
++    return value
++  }
++  problems.push({ field, message: `must be a whole number from ${min} to ${max}` })
++  return min
++}
++
++function readRows(value: unknown, problems: Problem[]): string[] {
++  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_ROWS) {
++    problems.push({ field: 'rows', message: `must be a list of 1 to ${MAX_ROWS} rows` })
++    return []
++  }
++  const before = problems.length
++  const rows = value.map((row: unknown, index) => readRow(`rows[${index}]`, row, problems))
++  if (problems.length === before && !rows.some((row) => cellsOf(row).includes('breakable'))) {
++    problems.push({ field: 'rows', message: 'must hold a brick that can break' })
++  }
++  return rows
++}
++
++function readRow(field: string, value: unknown, problems: Problem[]): string {
++  if (typeof value !== 'string') {
++    problems.push({ field, message: 'must be a string' })
++    return ''
++  }
++  const cells = cellsOf(value)
++  if (cells.length !== COLUMNS) {
++    problems.push({ field, message: `must have ${COLUMNS} columns, not ${cells.length}` })
++  }
++  for (const [column, cell] of cells.entries()) {
++    if (cell === undefined) {
++      const message = `must be one of "${EMPTY}${STRENGTHS}${SOLID}"`
++      problems.push({ field: `${field}[${column}]`, message })
++    }
++  }
++  return value
++}
+diff --git a/tools/levels/src/level.ts b/tools/levels/src/level.ts
+deleted file mode 100644
+index f36b250..0000000
+--- a/tools/levels/src/level.ts
++++ /dev/null
+@@ -1,143 +0,0 @@
+-/** The grid's columns: how many characters every row has. */
+-export const COLUMNS = 12
+-/** The most rows a level may have, which leaves the ball room above the paddle. */
+-export const MAX_ROWS = 16
+-/** The character of a solid brick, which never breaks. */
+-export const SOLID = '#'
+-
+-const EMPTY = '.'
+-const STRENGTHS = '123'
+-
+-/** A level as its source file states it: speeds in pixels per second, sizes in pixels. */
+-export interface Level {
+-  readonly title: string
+-  readonly ballSpeed: number
+-  readonly paddleWidth: number
+-  readonly rows: readonly string[]
+-}
+-
+-/** One fault in a level file: the field it is in, and what is wrong with it. */
+-export interface Problem {
+-  readonly field: string
+-  readonly message: string
+-}
+-
+-/** What reading a level file gives: the level, or every problem found in it. */
+-export type LevelResult =
+-  | { readonly level: Level; readonly problems: readonly [] }
+-  | { readonly level?: never; readonly problems: readonly Problem[] }
+-
+-/** What stands in one cell of the grid. */
+-export type Cell = 'empty' | 'solid' | 'breakable'
+-
+-/** What a row's character stands for, or undefined when it is none of the format's. */
+-export function cellOf(character: string): Cell | undefined {
+-  if (character === EMPTY) {
+-    return 'empty'
+-  }
+-  if (character === SOLID) {
+-    return 'solid'
+-  }
+-  return STRENGTHS.includes(character) ? 'breakable' : undefined
+-}
+-
+-/** What stands in each cell of a row. */
+-export function cellsOf(row: string): (Cell | undefined)[] {
+-  return Array.from(row, (character) => cellOf(character))
+-}
+-
+-interface Range {
+-  readonly min: number
+-  readonly max: number
+-}
+-
+-const NUMBER_FIELDS = {
+-  // 420 is the fastest the game's ball ever moves
+-  ballSpeed: { min: 120, max: 420 },
+-  paddleWidth: { min: 32, max: 160 },
+-} as const satisfies Record<string, Range>
+-
+-const FIELDS = new Set(['title', 'ballSpeed', 'paddleWidth', 'rows'])
+-
+-/** Reads a level file's text, checking every field so one run reports every problem. */
+-export function parseLevel(text: string): LevelResult {
+-  const source = parseObject(text)
+-  if (source === undefined) {
+-    return { problems: [{ field: '(file)', message: 'is not a JSON object' }] }
+-  }
+-  const problems: Problem[] = Object.keys(source)
+-    .filter((field) => !FIELDS.has(field))
+-    .map((field) => ({ field, message: 'is not a field of a level' }))
+-  const level = {
+-    title: readTitle(source['title'], problems),
+-    ballSpeed: readNumber('ballSpeed', source['ballSpeed'], problems),
+-    paddleWidth: readNumber('paddleWidth', source['paddleWidth'], problems),
+-    rows: readRows(source['rows'], problems),
+-  }
+-  return problems.length === 0 ? { level, problems: [] } : { problems }
+-}
+-
+-function parseObject(text: string): Record<string, unknown> | undefined {
+-  try {
+-    const value: unknown = JSON.parse(text)
+-    return typeof value === 'object' && value !== null && !Array.isArray(value)
+-      ? { ...value }
+-      : undefined
+-  } catch {
+-    return undefined
+-  }
+-}
+-
+-// Each reader below adds what is wrong to `problems` and then returns a stand-in, never used
+-
+-function readTitle(value: unknown, problems: Problem[]): string {
+-  if (typeof value === 'string' && value.trim() !== '') {
+-    return value
+-  }
+-  problems.push({ field: 'title', message: 'must be a string that is not empty' })
+-  return ''
+-}
+-
+-function readNumber(
+-  field: keyof typeof NUMBER_FIELDS,
+-  value: unknown,
+-  problems: Problem[],
+-): number {
+-  const { min, max } = NUMBER_FIELDS[field]
+-  if (typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max) {
+-    return value
+-  }
+-  problems.push({ field, message: `must be a whole number from ${min} to ${max}` })
+-  return min
+-}
+-
+-function readRows(value: unknown, problems: Problem[]): string[] {
+-  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_ROWS) {
+-    problems.push({ field: 'rows', message: `must be a list of 1 to ${MAX_ROWS} rows` })
+-    return []
+-  }
+-  const before = problems.length
+-  const rows = value.map((row: unknown, index) => readRow(`rows[${index}]`, row, problems))
+-  if (problems.length === before && !rows.some((row) => cellsOf(row).includes('breakable'))) {
+-    problems.push({ field: 'rows', message: 'must hold a brick that can break' })
+-  }
+-  return rows
+-}
+-
+-function readRow(field: string, value: unknown, problems: Problem[]): string {
+-  if (typeof value !== 'string') {
+-    problems.push({ field, message: 'must be a string' })
+-    return ''
+-  }
+-  const cells = cellsOf(value)
+-  if (cells.length !== COLUMNS) {
+-    problems.push({ field, message: `must have ${COLUMNS} columns, not ${cells.length}` })
+-  }
+-  for (const [column, cell] of cells.entries()) {
+-    if (cell === undefined) {
+-      const message = `must be one of "${EMPTY}${STRENGTHS}${SOLID}"`
+-      problems.push({ field: `${field}[${column}]`, message })
+-    }
+-  }
+-  return value
+-}
+diff --git a/tools/levels/src/pack.ts b/tools/levels/src/pack.ts
+deleted file mode 100644
+index 3746e94..0000000
+--- a/tools/levels/src/pack.ts
++++ /dev/null
+@@ -1,71 +0,0 @@
+-import { createHash } from 'node:crypto'
+-
+-import { SOLID, cellOf } from './level.ts'
+-import type { Level } from './level.ts'
+-
+-const MAGIC = 'slatebreak-pack'
+-const VERSION = 1
+-
+-/** The simulation's units: a hundredth of a pixel, moved over a step of 1/60 s. */
+-const UNITS_PER_PIXEL = 100
+-const STEPS_PER_SECOND = 60
+-
+-/** The strength a pack gives a solid brick, which no number of hits breaks. */
+-const SOLID_STRENGTH = 0
+-
+-/** A level and the id that replays name it by. */
+-export interface NamedLevel {
+-  readonly id: string
+-  readonly level: Level
+-}
+-
+-/** A brick in a pack: its column, its row and the hits that break it (0 for a solid one). */
+-export type PackedBrick = readonly [column: number, row: number, strength: number]
+-
+-/** A level in a pack, with its lengths in units and its speed in units per step. */
+-export interface PackedLevel {
+-  readonly id: string
+-  readonly title: string
+-  readonly ballSpeed: number
+-  readonly paddleWidth: number
+-  readonly bricks: readonly PackedBrick[]
+-}
+-
+-/** A pack's text: a header line with the checksum of the body, then the body as JSON. */
+-export function writePack(levels: readonly NamedLevel[]): string {
+-  const body = `${JSON.stringify({ levels: levels.map((named) => packLevel(named)) })}\n`
+-  return `${MAGIC} ${VERSION} ${checksum(body)}\n${body}`
+-}
+-
+-/** The levels in a pack's text, or undefined when `writePack` did not write it as it stands. */
+-export function readPack(text: string): readonly PackedLevel[] | undefined {
+-  const headerEnd = text.indexOf('\n')
+-  const body = text.slice(headerEnd + 1)
+-  if (text.slice(0, headerEnd) !== `${MAGIC} ${VERSION} ${checksum(body)}`) {
+-    return undefined
+-  }
+-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the checksum shows writePack wrote it
+-  return (JSON.parse(body) as { levels: PackedLevel[] }).levels
+-}
+-
+-function packLevel({ id, level }: NamedLevel): PackedLevel {
+-  return {
+-    id,
+-    title: level.title,
+-    ballSpeed: Math.round((level.ballSpeed * UNITS_PER_PIXEL) / STEPS_PER_SECOND),
+-    paddleWidth: level.paddleWidth * UNITS_PER_PIXEL,
+-    bricks: level.rows.flatMap((row, y) =>
+-      Array.from(row, (character, x) => [x, y, character] as const)
+-        .filter(([, , character]) => cellOf(character) !== 'empty')
+-        .map(([column, line, character]) => [column, line, strengthOf(character)] as const),
+-    ),
+-  }
+-}
+-
+-function strengthOf(character: string): number {
+-  return character === SOLID ? SOLID_STRENGTH : Number(character)
+-}
+-
+-function checksum(body: string): string {
+-  return createHash('sha256').update(body).digest('hex')
+-}
+diff --git a/tools/levels/src/packing.ts b/tools/levels/src/packing.ts
+new file mode 100644
+index 0000000..d79cb87
+--- /dev/null
++++ b/tools/levels/src/packing.ts
+@@ -0,0 +1,71 @@
++import { createHash } from 'node:crypto'
++
++import { SOLID, cellOf } from './format.ts'
++import type { Level } from './format.ts'
++
++const MAGIC = 'slatebreak-pack'
++const VERSION = 1
++
++/** The simulation's units: a hundredth of a pixel, moved over a step of 1/60 s. */
++const UNITS_PER_PIXEL = 100
++const STEPS_PER_SECOND = 60
++
++/** The strength a pack gives a solid brick, which no number of hits breaks. */
++const SOLID_STRENGTH = 0
++
++/** A level and the id that replays name it by. */
++export interface NamedLevel {
++  readonly id: string
++  readonly level: Level
++}
++
++/** A brick in a pack: its column, its row and the hits that break it (0 for a solid one). */
++export type PackedBrick = readonly [column: number, row: number, strength: number]
++
++/** A level in a pack, with its lengths in units and its speed in units per step. */
++export interface PackedLevel {
++  readonly id: string
++  readonly title: string
++  readonly ballSpeed: number
++  readonly paddleWidth: number
++  readonly bricks: readonly PackedBrick[]
++}
++
++/** A pack's text: a header line with the checksum of the body, then the body as JSON. */
++export function packText(levels: readonly NamedLevel[]): string {
++  const body = `${JSON.stringify({ levels: levels.map((named) => packLevel(named)) })}\n`
++  return `${MAGIC} ${VERSION} ${checksum(body)}\n${body}`
++}
++
++/** The levels in a pack's text, or undefined when `packText` did not write it as it stands. */
++export function unpack(text: string): readonly PackedLevel[] | undefined {
++  const headerEnd = text.indexOf('\n')
++  const body = text.slice(headerEnd + 1)
++  if (text.slice(0, headerEnd) !== `${MAGIC} ${VERSION} ${checksum(body)}`) {
++    return undefined
++  }
++  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the checksum shows packText wrote it
++  return (JSON.parse(body) as { levels: PackedLevel[] }).levels
++}
++
++function packLevel({ id, level }: NamedLevel): PackedLevel {
++  return {
++    id,
++    title: level.title,
++    ballSpeed: Math.round((level.ballSpeed * UNITS_PER_PIXEL) / STEPS_PER_SECOND),
++    paddleWidth: level.paddleWidth * UNITS_PER_PIXEL,
++    bricks: level.rows.flatMap((row, y) =>
++      Array.from(row, (character, x) => [x, y, character] as const)
++        .filter(([, , character]) => cellOf(character) !== 'empty')
++        .map(([column, line, character]) => [column, line, strengthOf(character)] as const),
++    ),
++  }
++}
++
++function strengthOf(character: string): number {
++  return character === SOLID ? SOLID_STRENGTH : Number(character)
++}
++
++function checksum(body: string): string {
++  return createHash('sha256').update(body).digest('hex')
++}
+diff --git a/tools/levels/src/reach.ts b/tools/levels/src/reach.ts
+deleted file mode 100644
+index b34855e..0000000
+--- a/tools/levels/src/reach.ts
++++ /dev/null
+@@ -1,53 +0,0 @@
+-import { cellsOf } from './level.ts'
+-import type { Cell, Problem } from './level.ts'
+-
+-type Grid = readonly (readonly (Cell | undefined)[])[]
+-
+-/**
+- * The bricks the ball can never reach, as solid bricks or the field's walls close them in. A level
+- * with one can't be won. The ball enters the grid from below and passes any cell but a solid one,
+- * since a breakable brick opens its cell once broken.
+- */
+-export function walledInBricks(rows: readonly string[]): Problem[] {
+-  const grid = rows.map((row) => cellsOf(row))
+-  const reached = reachableCells(grid)
+-  return grid.flatMap((cells, y) =>
+-    cells.flatMap((cell, x) =>
+-      cell === 'breakable' && !reached.has(key(x, y))
+-        ? [{ field: `rows[${y}][${x}]`, message: 'is walled in by solid bricks' }]
+-        : [],
+-    ),
+-  )
+-}
+-
+-function reachableCells(grid: Grid): Set<string> {
+-  const reached = new Set<string>()
+-  for (let y = grid.length - 1; y >= 0; y -= 1) {
+-    const cells = grid[y] ?? []
+-    const isEntered = (x: number): boolean => y === grid.length - 1 || reached.has(key(x, y + 1))
+-    for (const x of cells.keys()) {
+-      if (isOpen(grid, x, y) && isEntered(x)) {
+-        spreadAlong(grid, x, y, reached)
+-      }
+-    }
+-  }
+-  return reached
+-}
+-
+-/** Adds the cell and those beside it in its row, up to a solid brick on each side. */
+-function spreadAlong(grid: Grid, x: number, y: number, reached: Set<string>): void {
+-  for (const step of [-1, 1]) {
+-    for (let at = x; isOpen(grid, at, y); at += step) {
+-      reached.add(key(at, y))
+-    }
+-  }
+-}
+-
+-function isOpen(grid: Grid, x: number, y: number): boolean {
+-  const cell = grid[y]?.[x]
+-  return cell !== undefined && cell !== 'solid'
+-}
+-
+-function key(x: number, y: number): string {
+-  return `${x},${y}`
+-}
+diff --git a/tools/levels/src/source.ts b/tools/levels/src/source.ts
+deleted file mode 100644
+index 5df257f..0000000
+--- a/tools/levels/src/source.ts
++++ /dev/null
+@@ -1,52 +0,0 @@
+-import { readFileSync, readdirSync, statSync } from 'node:fs'
+-import path from 'node:path'
+-
+-import { parseLevel } from './level.ts'
+-import type { Problem } from './level.ts'
+-import type { NamedLevel } from './pack.ts'
+-import { walledInBricks } from './reach.ts'
+-
+-/** A problem and the file it is in. */
+-export interface FileProblem extends Problem {
+-  readonly file: string
+-}
+-
+-/** The levels read, in play order, and every problem found in their files. */
+-export interface Source {
+-  readonly levels: readonly NamedLevel[]
+-  readonly problems: readonly FileProblem[]
+-}
+-
+-/** Reads the level files named, a folder standing for every `.json` file in it, by name. */
+-export function readLevels(paths: readonly string[]): Source {
+-  const levels: NamedLevel[] = []
+-  const problems: FileProblem[] = []
+-  for (const file of paths.flatMap((name) => levelFiles(name))) {
+-    const { level, problems: found } = parseLevel(readFileSync(file, 'utf8'))
+-    const id = levelId(file)
+-    const all = level === undefined ? [...found] : walledInBricks(level.rows)
+-    if (levels.some((earlier) => earlier.id === id)) {
+-      all.push({ field: '(file)', message: `has the id "${id}", which an earlier file has` })
+-    }
+-    problems.push(...all.map(({ field, message }) => ({ file, field, message })))
+-    if (level !== undefined) {
+-      levels.push({ id, level })
+-    }
+-  }
+-  return { levels, problems }
+-}
+-
+-function levelFiles(name: string): string[] {
+-  if (!statSync(name).isDirectory()) {
+-    return [name]
+-  }
+-  return readdirSync(name)
+-    .filter((entry) => entry.endsWith('.json'))
+-    .toSorted()
+-    .map((entry) => path.join(name, entry))
+-}
+-
+-/** A level's id: its file's name, without the number that orders it. */
+-function levelId(file: string): string {
+-  return path.basename(file, '.json').replace(/^\d+-/u, '')
+-}

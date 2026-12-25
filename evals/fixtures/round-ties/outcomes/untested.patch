@@ -1,0 +1,24 @@
+diff --git a/core/round.gd b/core/round.gd
+index ccd6c09..d5e32d7 100644
+--- a/core/round.gd
++++ b/core/round.gd
+@@ -180,7 +180,8 @@ func _lose_ball() -> void:
+ 		_serve()
+ 
+ 
+-## The standing brick the ball overlaps most, or -1. The first in the level's order wins a tie.
++## The standing brick the ball overlaps most, or -1. In a tie the one with the most hits left wins,
++## a solid one having none, and between equals the first in the level's order.
+ func _struck_brick() -> int:
+ 	var struck := -1
+ 	var widest := 0
+@@ -188,7 +189,8 @@ func _struck_brick() -> int:
+ 		if not is_standing(index) or not _touches(_bricks[index].rect):
+ 			continue
+ 		var overlap := ball.intersection(_bricks[index].rect).get_area()
+-		if overlap > widest:
++		var wins_tie := overlap == widest and _hits_left[index] > _hits_left[struck]
++		if overlap > widest or wins_tie:
+ 			widest = overlap
+ 			struck = index
+ 	return struck

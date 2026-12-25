@@ -1,0 +1,15 @@
+diff --git a/core/round.gd b/core/round.gd
+index 5d420c3..9bbd1db 100644
+--- a/core/round.gd
++++ b/core/round.gd
+@@ -197,8 +197,8 @@ func _is_struck_before(one: int, other: int) -> bool:
+ 	var other_share := _overlap(other)
+ 	if share != other_share:
+ 		return share > other_share
+-	if _remaining[one] != _remaining[other]:
+-		return _remaining[one] > _remaining[other]
++	if _bricks[one].strength != _bricks[other].strength:
++		return _bricks[one].strength > _bricks[other].strength
+ 	return one < other
+ 
+ 

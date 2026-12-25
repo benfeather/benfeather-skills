@@ -1,0 +1,17 @@
+diff --git a/tools/levels/src/enclosed.ts b/tools/levels/src/enclosed.ts
+index 2c74931..184f75a 100644
+--- a/tools/levels/src/enclosed.ts
++++ b/tools/levels/src/enclosed.ts
+@@ -27,10 +27,8 @@ function reachableCells(grid: Grid): Set<string> {
+   const isEntered = (x: number, y: number): boolean =>
+     y === grid.length - 1 ||
+     [key(x, y - 1), key(x, y + 1), key(x - 1, y), key(x + 1, y)].some((next) => reached.has(next))
+-  let before = -1
+-  while (reached.size > before) {
+-    before = reached.size
+-    for (const { x, y } of cells) {
++  for (let turn = 0; turn < 3; turn += 1) {
++    for (const { x, y } of turn % 2 === 0 ? cells.toReversed() : cells) {
+       if (isOpen(grid, x, y) && isEntered(x, y)) {
+         reached.add(key(x, y))
+       }

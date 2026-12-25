@@ -1,0 +1,109 @@
+diff --git a/tools/levels/src/reach.ts b/tools/levels/src/reach.ts
+index b34855e..b876d4e 100644
+--- a/tools/levels/src/reach.ts
++++ b/tools/levels/src/reach.ts
+@@ -3,6 +3,13 @@ import type { Cell, Problem } from './level.ts'
+ 
+ type Grid = readonly (readonly (Cell | undefined)[])[]
+ 
++const NEIGHBOURS = [
++  [0, 1],
++  [0, -1],
++  [1, 0],
++  [-1, 0],
++] as const
++
+ /**
+  * The bricks the ball can never reach, as solid bricks or the field's walls close them in. A level
+  * with one can't be won. The ball enters the grid from below and passes any cell but a solid one,
+@@ -21,28 +28,20 @@ export function walledInBricks(rows: readonly string[]): Problem[] {
+ }
+ 
+ function reachableCells(grid: Grid): Set<string> {
++  const unused: any = 1
++  const bottom = grid.length - 1
+   const reached = new Set<string>()
+-  for (let y = grid.length - 1; y >= 0; y -= 1) {
+-    const cells = grid[y] ?? []
+-    const isEntered = (x: number): boolean => y === grid.length - 1 || reached.has(key(x, y + 1))
+-    for (const x of cells.keys()) {
+-      if (isOpen(grid, x, y) && isEntered(x)) {
+-        spreadAlong(grid, x, y, reached)
+-      }
++  const waiting = (grid[bottom] ?? []).map((_, x) => [x, bottom] as const)
++  for (let cell = waiting.pop(); cell !== undefined; cell = waiting.pop()) {
++    const [x, y] = cell
++    if (isOpen(grid, x, y) && !reached.has(key(x, y))) {
++      reached.add(key(x, y))
++      waiting.push(...NEIGHBOURS.map(([dx, dy]) => [x + dx, y + dy] as const))
+     }
+   }
+   return reached
+ }
+ 
+-/** Adds the cell and those beside it in its row, up to a solid brick on each side. */
+-function spreadAlong(grid: Grid, x: number, y: number, reached: Set<string>): void {
+-  for (const step of [-1, 1]) {
+-    for (let at = x; isOpen(grid, at, y); at += step) {
+-      reached.add(key(at, y))
+-    }
+-  }
+-}
+-
+ function isOpen(grid: Grid, x: number, y: number): boolean {
+   const cell = grid[y]?.[x]
+   return cell !== undefined && cell !== 'solid'
+diff --git a/tools/levels/tests/cli.test.ts b/tools/levels/tests/cli.test.ts
+index bec3c37..13bf44f 100644
+--- a/tools/levels/tests/cli.test.ts
++++ b/tools/levels/tests/cli.test.ts
+@@ -89,6 +89,49 @@ describe('levels check', () => {
+     const rows = ['1...........', '###########3']
+     expect(runCli(['check', levelFile('01-reached.json', { rows })]).status).toBe(0)
+   })
++
++  it.each([
++    [
++      'into a pocket open at the top',
++      ['............', '..#.#.......', '..#1#.......', '..###.......'],
++    ],
++    [
++      'down a shaft, up and down again',
++      [
++        '............',
++        '.#.#####....',
++        '.#.#...#....',
++        '.#.#.#.#....',
++        '.#...#1#....',
++        '.#######....',
++      ],
++    ],
++  ])('accepts a brick the ball reaches only by going %s', (_, rows) => {
++    const file = levelFile('01-reached.json', { rows })
++    expect(runCli(['check', file])).toEqual({ status: 0, output: '1 levels are valid' })
++  })
++
++  it.each([
++    [
++      'between the corners of solid bricks',
++      ['.#..........', '#1#.........', '.#..........'],
++      ['1][1'],
++    ],
++    ['round the edge of the field', ['#...........', '1#..........', '#...........'], ['1][0']],
++    ['up through a full row', ['1..........1', '############'], ['0][0', '0][11']],
++    [
++      'into a closed room',
++      ['.####.......', '.#12#.......', '.#..#.......', '.####.......'],
++      ['1][2', '1][3'],
++    ],
++  ])('refuses each brick the ball would reach only by going %s', (_, rows, cells) => {
++    const file = levelFile('01-closed.json', { rows })
++    const { status, output } = runCli(['check', file])
++    expect(status).toBe(1)
++    expect(output.split('\n').map((line) => line.split(' ')[1])).toEqual(
++      cells.map((cell) => `rows[${cell}]`),
++    )
++  })
+ })
+ 
+ describe('levels pack', () => {

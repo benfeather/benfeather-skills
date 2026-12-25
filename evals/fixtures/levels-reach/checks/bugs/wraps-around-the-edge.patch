@@ -1,0 +1,13 @@
+diff --git a/tools/levels/src/enclosed.ts b/tools/levels/src/enclosed.ts
+index 2c74931..6185fb5 100644
+--- a/tools/levels/src/enclosed.ts
++++ b/tools/levels/src/enclosed.ts
+@@ -26,7 +26,7 @@ function reachableCells(grid: Grid): Set<string> {
+   const cells = grid.flatMap((row, y) => Array.from(row.keys(), (x) => ({ x, y })))
+   const isEntered = (x: number, y: number): boolean =>
+     y === grid.length - 1 ||
+-    [key(x, y - 1), key(x, y + 1), key(x - 1, y), key(x + 1, y)].some((next) => reached.has(next))
++    [key(x, y - 1), key(x, y + 1), x === 0 ? key(11, y - 1) : key(x - 1, y), x === 11 ? key(0, y + 1) : key(x + 1, y)].some((next) => reached.has(next))
+   let before = -1
+   while (reached.size > before) {
+     before = reached.size

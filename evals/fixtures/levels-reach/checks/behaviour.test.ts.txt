@@ -1,0 +1,92 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import { runCli } from '../src/cli.ts'
+
+const GOOD = {
+  title: 'Test level',
+  ballSpeed: 240,
+  paddleWidth: 80,
+  rows: ['1..........2', '............', '..##33......'],
+}
+
+let folder = ''
+
+beforeEach(() => {
+  folder = mkdtempSync(path.join(tmpdir(), 'levels-'))
+})
+
+afterEach(() => {
+  rmSync(folder, { recursive: true })
+})
+
+/** Writes a level file into the test's folder, GOOD but for `changes`, and returns its path. */
+function levelFile(name: string, changes: Record<string, unknown> = {}): string {
+  return textFile(name, JSON.stringify({ ...GOOD, ...changes }))
+}
+
+function textFile(name: string, text: string): string {
+  const file = path.join(folder, name)
+  writeFileSync(file, text)
+  return file
+}
+
+describe('the bricks a ball can reach', () => {
+  it('refuses a brick that solid bricks and walls close off', () => {
+    const rows = ['..#1#.......', '..###.......', '.....1......']
+    const { status, output } = runCli(['check', levelFile('01-walled.json', { rows })])
+    expect(status).toBe(1)
+    expect(output).toContain('rows[0][3]')
+  })
+
+  it('accepts a brick reached only around solid bricks or through breakable ones', () => {
+    const rows = ['1...........', '###########3']
+    expect(runCli(['check', levelFile('01-reached.json', { rows })]).status).toBe(0)
+  })
+
+  it.each([
+    [
+      'into a pocket open at the top',
+      ['............', '..#.#.......', '..#1#.......', '..###.......'],
+    ],
+    [
+      'down a shaft, up and down again',
+      [
+        '............',
+        '.#.#####....',
+        '.#.#...#....',
+        '.#.#.#.#....',
+        '.#...#1#....',
+        '.#######....',
+      ],
+    ],
+  ])('accepts a brick the ball reaches only by going %s', (_, rows) => {
+    const file = levelFile('01-reached.json', { rows })
+    expect(runCli(['check', file])).toEqual({ status: 0, output: '1 levels are valid' })
+  })
+
+  it.each([
+    [
+      'between the corners of solid bricks',
+      ['.#..........', '#1#.........', '.#..........'],
+      ['1][1'],
+    ],
+    ['round the edge of the field', ['#...........', '1#..........', '#...........'], ['1][0']],
+    ['up through a full row', ['1..........1', '############'], ['0][0', '0][11']],
+    [
+      'into a closed room',
+      ['.####.......', '.#12#.......', '.#..#.......', '.####.......'],
+      ['1][2', '1][3'],
+    ],
+  ])('refuses each brick the ball would reach only by going %s', (_, rows, cells) => {
+    const file = levelFile('01-closed.json', { rows })
+    const { status, output } = runCli(['check', file])
+    expect(status).toBe(1)
+    expect(output.split('\n').map((line) => line.split(' ')[1])).toEqual(
+      cells.map((cell) => `rows[${cell}]`),
+    )
+  })
+})

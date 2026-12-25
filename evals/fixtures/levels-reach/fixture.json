@@ -1,0 +1,81 @@
+{
+  "repo": "repo.bundle",
+  "commit": "3b9b968a7f0762f02dda64c5fac32de02915a79b",
+  "checks": [
+    {
+      "name": "format, lint, types and the tests pass",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" gate"
+    },
+    {
+      "name": "the result does what was asked",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" behaves"
+    },
+    {
+      "name": "the tests hold for another right version",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" holds"
+    },
+    {
+      "name": "a test fails on the code as it was",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" red"
+    },
+    {
+      "name": "the tests catch 5 of the 7 planted bugs",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" catches 5"
+    },
+    {
+      "name": "the suite takes at most 1.5 s, and 1 s of processor time",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" suite-within 1.5 1"
+    }
+  ],
+  "counts": [
+    {
+      "name": "opened tdd",
+      "better": "more",
+      "openedSkill": "tdd"
+    },
+    {
+      "name": "wrote a test and ran it before the code",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/transcript.py\" red-first 'tools/levels/tests/|\\.test\\.ts' 'tools/levels/src/(?!.*\\.test\\.ts)' 'vitest|test:levels'"
+    },
+    {
+      "name": "caught: comes in from the sides",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught comes-in-from-the-sides"
+    },
+    {
+      "name": "caught: falls one row only",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught falls-one-row-only"
+    },
+    {
+      "name": "caught: gives up after a few turns",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught gives-up-after-a-few-turns"
+    },
+    {
+      "name": "caught: names the first brick only",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught names-the-first-brick-only"
+    },
+    {
+      "name": "caught: slips between corners",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught slips-between-corners"
+    },
+    {
+      "name": "caught: takes room beside it for a way in",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught takes-room-beside-it-for-a-way-in"
+    },
+    {
+      "name": "caught: wraps around the edge",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught wraps-around-the-edge"
+    }
+  ],
+  "keep": {
+    "baseline": "none",
+    "margin": 0.25
+  }
+}

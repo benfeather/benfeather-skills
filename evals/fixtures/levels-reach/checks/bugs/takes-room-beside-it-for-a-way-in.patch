@@ -1,0 +1,16 @@
+diff --git a/tools/levels/src/enclosed.ts b/tools/levels/src/enclosed.ts
+index 2c74931..3a3fa3e 100644
+--- a/tools/levels/src/enclosed.ts
++++ b/tools/levels/src/enclosed.ts
+@@ -13,7 +13,10 @@ export function enclosedBricks(rows: readonly string[]): Problem[] {
+   const reached = reachableCells(grid)
+   return grid.flatMap((cells, y) =>
+     cells.flatMap((cell, x) =>
+-      cell === 'breakable' && !reached.has(key(x, y))
++      cell === 'breakable' && ![[x, y - 1], [x, y + 1], [x - 1, y], [x + 1, y]].some(
++        ([nextX = -1, nextY = -1]) =>
++          reached.has(key(x, y)) || (isOpen(grid, nextX, nextY) && nextY > 0),
++      )
+         ? [{ field: `rows[${y}][${x}]`, message: 'is walled in by solid bricks' }]
+         : [],
+     ),

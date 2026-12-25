@@ -1,0 +1,20 @@
+diff --git a/tools/levels/src/enclosed.ts b/tools/levels/src/enclosed.ts
+index 2c74931..1470f27 100644
+--- a/tools/levels/src/enclosed.ts
++++ b/tools/levels/src/enclosed.ts
+@@ -11,13 +11,14 @@ type Grid = readonly (readonly (Cell | undefined)[])[]
+ export function enclosedBricks(rows: readonly string[]): Problem[] {
+   const grid = rows.map((row) => cellsOf(row))
+   const reached = reachableCells(grid)
+-  return grid.flatMap((cells, y) =>
++  const found = grid.flatMap((cells, y) =>
+     cells.flatMap((cell, x) =>
+       cell === 'breakable' && !reached.has(key(x, y))
+         ? [{ field: `rows[${y}][${x}]`, message: 'is walled in by solid bricks' }]
+         : [],
+     ),
+   )
++  return found.slice(0, 1)
+ }
+ 
+ /** Spreads from the open cells of the bottom row until a round over the grid adds none. */
