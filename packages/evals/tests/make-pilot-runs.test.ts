@@ -75,7 +75,8 @@ function making(name: string, harness: typeof fakeHarness, sealed = false): Maki
       lines.push(line)
     },
   })
-  return { makeRuns, lines, runs: () => readdir(join(runsDir, greet!.name)) }
+  const runs = async (): Promise<string[]> => (await readdir(join(runsDir, greet!.name))).toSorted()
+  return { makeRuns, lines, runs }
 }
 
 describe('recordedName', () => {
