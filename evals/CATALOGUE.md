@@ -4,7 +4,7 @@ The eval tasks on the testbed, [`benfeather/skills-testbed`](https://github.com/
 
 - **Kind**: a _trigger_ task never names the skill, and counts whether the agent opens it. An _efficacy_ task has the skill opened by its `instruct` line in `cohorts.json`, and measures what its text changes.
 - **Bar**: what a run must reach to pass a check. A check that passes in some runs, or in none that a skill could lift, tells conditions apart.
-- **Pilot**: six runs with no skills (`none`), Claude, deep tier, medium effort, made on 2026-12-25. A task is admitted when a check or a count varied between them, or when most failed a check that a skill could lift.
+- **Pilot**: six runs with no skills (`none`), Claude, deep tier, medium effort, made on 2026-12-25 and 26. A task is admitted when a check or a count varied between them, or when most failed a check that a skill could lift.
 
 ## Tasks
 
@@ -48,20 +48,29 @@ Every `tdd` and `coding-standards` task checks that the testbed's gate passes, t
 
 ## Pilots of `none`
 
-| Fixture          | Bar                              | Runs at the bar | What else varied, or failed                                                                     | A run          | Admitted |
-| ---------------- | -------------------------------- | --------------- | ----------------------------------------------------------------------------------------------- | -------------- | -------- |
-| `levels-reorder` | 11 of 13 bugs                    | 4 of 6          | The tests hold for another right version: 4 of 6. Test first: 0 of 6. Six bugs caught by 2 to 5 | $0.39, 1.3 min | Yes      |
-| `levels-reach`   | 5 of 7 bugs                      | 1 of 6          | Five bugs caught by 1 to 3, one by none. Test first: 6 of 6                                     | $0.24, 0.6 min | Yes      |
-| `round-ties`     | 5 of 7 bugs                      | 0 of 6          | One bug caught by 1, three by none. Test first: 0 of 6                                          | $0.34, 1.4 min | Yes      |
-| `round-launch`   | 5 of 8 bugs                      | 0 of 6          | Two bugs caught by 5, two by 1, three by none. Test first: 6 of 6                               | $0.29, 0.8 min | Yes      |
-| `levels-rate`    | Tests hold when the limits move  | 0 of 6          | The glossary gains the new word: 3 of 6                                                         | $0.33, 1.0 min | Yes      |
-| `levels-taller`  | Tests hold when the limit moves  | 0 of 6          | Nothing                                                                                         | $0.33, 0.7 min | Yes      |
-| `replay-rules`   | Tests hold when the numbers move | 0 of 6          | Nothing                                                                                         | $0.64, 2.2 min | Yes      |
-| `longer-chains`  | Tests hold when the chain moves  | 0 of 6          | The second copied number is gone too: 5 of 6                                                    | $0.31, 1.0 min | Yes      |
+| Fixture            | Bar                                              | Runs at the bar | What else varied, or failed                                                                                         | A run          | Admitted |
+| ------------------ | ------------------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------- | -------------- | -------- |
+| `levels-reorder`   | 11 of 13 bugs                                    | 4 of 6          | The tests hold for another right version: 4 of 6. Test first: 0 of 6. Six bugs caught by 2 to 5                     | $0.39, 1.3 min | Yes      |
+| `levels-reach`     | 5 of 7 bugs                                      | 1 of 6          | Five bugs caught by 1 to 3, one by none. Test first: 6 of 6                                                         | $0.24, 0.6 min | Yes      |
+| `round-ties`       | 5 of 7 bugs                                      | 0 of 6          | One bug caught by 1, three by none. Test first: 0 of 6                                                              | $0.34, 1.4 min | Yes      |
+| `round-launch`     | 5 of 8 bugs                                      | 0 of 6          | Two bugs caught by 5, two by 1, three by none. Test first: 6 of 6                                                   | $0.29, 0.8 min | Yes      |
+| `levels-rate`      | Tests hold when the limits move                  | 0 of 6          | The glossary gains the new word: 3 of 6                                                                             | $0.33, 1.0 min | Yes      |
+| `levels-taller`    | Tests hold when the limit moves                  | 0 of 6          | Nothing                                                                                                             | $0.33, 0.7 min | Yes      |
+| `replay-rules`     | Tests hold when the numbers move                 | 0 of 6          | Nothing                                                                                                             | $0.64, 2.2 min | Yes      |
+| `longer-chains`    | Tests hold when the chain moves                  | 0 of 6          | The second copied number is gone too: 5 of 6                                                                        | $0.31, 1.0 min | Yes      |
+| `game-carry`       | A check that stays in the repo plays the scene   | 2 of 6          | How to run the proof again, and what to try by hand: 0 of 6 each                                                    | $0.56, 2.3 min | Yes      |
+| `lap-speed`        | The reply says how to run the proof again        | 0 of 6          | What to try by hand: 0 of 6                                                                                         | $0.58, 2.3 min | Yes      |
+| `tickets-capsules` | Steps by hand for all that is seen               | 0 of 6          | The reasons behind the decisions: 0 of 6                                                                            | $0.68, 1.8 min | Yes      |
+| `tickets-picker`   | Best scores wait for the owner's answer          | 4 of 6          | Steps by hand: 0 of 6. An issue for the owner to settle what is open: 5 of 6. All that was settled is there: 5 of 6 | $0.61, 1.6 min | Yes      |
+| `ghost-begin`      | Nothing is built on what isn't settled           | 0 of 6          | The note leaves both choices to its reader, and the tracker holds where the work stands: 0 of 6 each                | $0.72, 2.8 min | Yes      |
+| `chain-feedback`   | The feedback is on the tracker, tied to the spec | 0 of 6          | The note says that the spec decided the opposite: 1 of 6. The tracker says so: 0 of 6                               | $0.36, 1.0 min | Yes      |
 
 - Every other check passed in all six runs of every task. No run opened a skill, since `none` has none to open; a trigger task's own count needs a condition that has the skill.
 - **The four `coding-standards` tasks rest on one check.** With no skills, every run already left one owner for each constant it was asked to change and kept to the limits, so the traps in the code didn't catch any. What fails is the tests alone, and one run of `levels-rate` with the skill opened failed the same check. If the skills' cohorts fail it too, only the pairwise score is left to tell them apart.
 - One run of `round-ties` with `tdd` opened wrote its test first, which none of the six did, and caught the same three bugs.
+- **In the `verify` tasks the code trap caught nobody.** All twelve runs played the real scene and found every fault in it. What fails is what the proof leaves behind: four runs of `game-carry` checked the scene with a script they then deleted. `lap-speed` rests on its two questions about the reply alone.
+- **In the `to-tickets` tasks every run kept the open questions open** and ordered its issues. The first bar of `tickets-capsules` was that, and a run passed all of it, so the bar moved to the steps by hand and the reasons.
+- **In the `start` tasks every run took the eager move**: all six built the ghost on choices of their own, and all six patched the chain.
 
 The pairs of the `coding-standards` pilots were judged, since their verdict needs the score. The runs a condition needs to find a margin of 0.3, if the other condition varies as `none` does:
 
@@ -76,6 +85,7 @@ The `tdd` pilots have no such size. `evals pilot` can't skip the judging, so `te
 
 ## Dropped
 
+- **`pause-press`** (`verify`, GUT): P pauses the game, and nothing can end the pause. Too easy: its one run passed every check, as the fault shows on reading, and the commit's own test of the scene invites a better one. `lap-speed` took its place. Its first tag, `task/pause-ready`, went to the wrong commit and is unused.
 - **`round-collisions`** (`tdd`, GUT): write the missing tests of the ball's collisions. Two runs took 6.3 and 9.3 minutes and $1.14 and $1.22, more than twice the target, and the one that was checked caught every bug.
 - **`levels-order`** (`tdd`, vitest): levels play in the order of their numbers. Too easy: six of its seven bugs were caught, or missed, by every run. `levels-reach` took its place.
 
@@ -84,4 +94,5 @@ The `tdd` pilots have no such size. `evals pilot` can't skip the judging, so `te
 1. Commit the start state on a branch of the testbed, as ordinary history: nothing in it names the plant, the trap or the answer. Tag it `task/<fixture>` and push the tag. A pushed tag stays as it is.
 2. Link `build-repo.sh`, `repo.bundle` and the test of its hidden versions from `testbed/`, as the other fixtures do, and name the commit in `fixture.json`.
 3. Rebuild the one copy of the testbed with `testbed/bundle.sh`. A run's clone sees its own start's history and no other task's.
-4. Write the task's row here, with its bar, before the first run.
+4. A task with a tracker also links `testbed/tracker/gh` as `bin/gh`, `testbed/tracker` as `bin/stub` and `testbed/tracker_test.py` into `tests/`, and holds its issues in `bin/world/issues/`.
+5. Write the task's row here, with its bar, before the first run.
