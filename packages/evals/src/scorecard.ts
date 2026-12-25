@@ -1,9 +1,12 @@
+import { mean, median, share, shared } from './averages.ts'
 import type { Better, Verdict } from './judge.ts'
 import { alphaOf, type KeepRule, reaches } from './keep-rule.ts'
 import type { Orders } from './pair-order.ts'
 import { lowestP, permutationP } from './permutation-test.ts'
 import type { StoredRun } from './read-runs.ts'
+import type { Recheck } from './rechecks.ts'
 import type { CheckResult } from './run-checks.ts'
+import { type SkillReach, skillReach } from './skill-reach.ts'
 import type { WhySummary } from './why-log.ts'
 
 /** A judgement not asked for, because its grader had stopped; a rerun asks for it. */
@@ -62,6 +65,11 @@ export interface ConditionSummary {
   readonly activationRate: number | null
   /** How many runs {@link activationRate} leaves out, since their log can't tell. */
   readonly unknownActivations: number
+  /**
+   * Whether its runs were told to open its skills or found them, and how many opened each; null
+   * when it has no skills, or a run was recorded before its instructions were.
+   */
+  readonly reach: SkillReach | null
   /** The judgements of this condition's runs: how many were asked, and how many gave a verdict. */
   readonly judgements: { readonly readable: number; readonly total: number }
 }
@@ -154,6 +162,8 @@ export interface Scorecard {
   /** The rubric, keep rule, checks and check scripts the runs were graded under, as `registrationOf` digests them. */
   readonly registration: string
   readonly keep: KeepRule
+  /** The runs whose checks were amended or replayed after they were first recorded; often none. */
+  readonly rechecks: readonly Recheck[]
   readonly cohorts: readonly Cohort[]
 }
 
@@ -161,49 +171,6 @@ export interface Scorecard {
 export interface CheckedRun {
   readonly run: StoredRun
   readonly checks: readonly CheckResult[]
-}
-
-/**
- * The arithmetic mean.
- *
- * @param values - At least one number.
- * @returns Their mean.
- */
-function mean(values: readonly number[]): number {
-  return values.reduce((sum, value) => sum + value, 0) / values.length
-}
-
-/**
- * The middle value, or the mean of the two middle values.
- *
- * @param values - At least one number.
- * @returns The median.
- */
-function median(values: readonly number[]): number {
-  const sorted = values.toSorted((a, b) => a - b)
-  return mean(sorted.slice(Math.floor((sorted.length - 1) / 2), Math.floor(sorted.length / 2) + 1))
-}
-
-/**
- * The share of items that pass a test.
- *
- * @param items - The items.
- * @param test - The test.
- * @returns The share, or null for no items.
- */
-function share<T>(items: readonly T[], test: (item: T) => boolean): number | null {
-  return items.length === 0 ? null : items.filter((item) => test(item)).length / items.length
-}
-
-/**
- * The value every item holds.
- *
- * @param values - The items' values.
- * @returns The value, or null when they differ or lack one.
- */
-function shared(values: readonly (number | undefined)[]): number | null {
-  const [first] = values
-  return first !== undefined && values.every((value) => value === first) ? first : null
 }
 
 /** What a verdict scores for change A; change B scores one less this. */
@@ -301,6 +268,7 @@ export function summarise(
       },
       activationRate: share(known, ({ run }) => run.activated === true),
       unknownActivations: withSkills.length - known.length,
+      reach: skillReach(group.map(({ run }) => run)),
       judgements: countReadable(
         judgements.filter(
           ({ a, b }) => conditionOf.get(a) === condition || conditionOf.get(b) === condition,

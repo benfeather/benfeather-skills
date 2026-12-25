@@ -3,10 +3,10 @@ import { join } from 'node:path'
 import { type CohortRuns, gradeCohort, type GradingContext } from './grade-cohort.ts'
 import { narrowToPair } from './grade-pair.ts'
 import { inSequence } from './in-sequence.ts'
-import { JUDGEMENT_LOG_FILE, openJudgementLog } from './judgement-log.ts'
 import type { Fixture } from './load-fixture.ts'
-import { readRuns, type StoredRun } from './read-runs.ts'
-import { assertRegistered, registrationOf } from './registration.ts'
+import type { StoredRun } from './read-runs.ts'
+import { rechecksOf } from './rechecks.ts'
+import { readRegistered } from './registered-runs.ts'
 import type { Scorecard } from './scorecard.ts'
 import { writeScorecard } from './write-scorecard.ts'
 
@@ -55,10 +55,11 @@ function labelsOf(runs: readonly StoredRun[]): string[] {
 /**
  * Grades a fixture's runs into a scorecard, written beside them as `scorecard.json` and
  * `scorecard.md`.
- * Runs are graded in cohorts of one harness, model and effort; within each, every run's checks
- * are replayed on its diff, and the grader picked for its harness judges each cross-condition
- * pair of runs, blinded, in both orders. Each judgement goes to the fixture's judgement log as it
- * is made, and a rerun reuses those that didn't fail. A grader that fails too many judgements
+ * Runs are graded in cohorts of one harness, model and effort; within each, every run's
+ * recorded check results are read, or its checks run once and recorded when it has none, and the
+ * grader picked for its harness judges each cross-condition pair of runs, blinded, in the
+ * context's orders. Each judgement goes to the fixture's judgement log as it is made, and a rerun
+ * reuses those that didn't fail. A grader that fails too many judgements
  * in a row, as on a usage limit, is stopped: its cohorts' remaining judgements are skipped, and
  * the other grader's cohorts are graded. Given a pair of conditions, only their runs are graded
  * and settled, into a scorecard of their own, from the same judgement log.
@@ -80,22 +81,17 @@ export async function gradeFixture(
   pair?: readonly string[],
 ): Promise<GradedFixture> {
   const dir = join(runsDir, fixture.name)
-  const runs = await readRuns(dir)
-  assertRegistered(
-    fixture,
-    runs.map(({ dir: runDir, record }) => ({ dir: runDir, registration: record.registration })),
-  )
+  const { runs, registration, log } = await readRegistered(fixture, dir)
   const labels = labelsOf(runs)
-  const registration = registrationOf(fixture)
-  const log = await openJudgementLog(join(dir, JUDGEMENT_LOG_FILE), registration)
   const stops = new Map<string, string>()
   const graded = pair === undefined ? { fixture, runs } : narrowToPair(fixture, runs, pair)
   const scorecard: Scorecard = {
     fixture: fixture.name,
     registration,
     keep: graded.fixture.keep,
+    rechecks: rechecksOf(graded.runs),
     cohorts: await inSequence(cohortsOf(graded.runs), (cohort) =>
-      gradeCohort(cohort, { fixture: graded.fixture, labels, log, stops, context }),
+      gradeCohort(cohort, { fixture: graded.fixture, labels, registration, log, stops, context }),
     ),
   }
   return { scorecard, report: await writeScorecard(dir, scorecard, pair) }

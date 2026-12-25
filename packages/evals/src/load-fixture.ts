@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 
 import { z } from 'zod'
 
@@ -91,5 +92,23 @@ export async function loadFixture(dir: string, exec: Exec): Promise<Fixture> {
     }
   } catch (error) {
     throw new EvalsError('bad-fixture', `${dir} is not a valid fixture`, { cause: error })
+  }
+}
+
+/**
+ * Refuses a fixture whose check scripts were edited since it was read, as during a long run:
+ * what they find would be recorded under a registration they don't have.
+ *
+ * @param fixture - The fixture as it was read.
+ * @param exec - Runs git.
+ * @throws EvalsError `not-registered` when they were.
+ */
+export async function assertScriptsUnchanged(fixture: Fixture, exec: Exec): Promise<void> {
+  const now = await digestFiles(join(fixture.dir, FIXTURE_DIRS.checks), exec)
+  if (!isDeepStrictEqual(now, fixture.checkFiles)) {
+    throw new EvalsError(
+      'not-registered',
+      `${fixture.name}'s check scripts changed since the fixture was read, so its checks did not run`,
+    )
   }
 }

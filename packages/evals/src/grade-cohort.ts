@@ -1,10 +1,10 @@
+import { checkOnce } from './check-run.ts'
 import { crossPairInputs, type PairShowing } from './cohort-pairs.ts'
 import type { Harness } from './harness.ts'
 import { inSequence } from './in-sequence.ts'
 import type { JudgeContext } from './judge.ts'
 import { graderLabel, judgePairs, type PairJudging } from './judge-pairs.ts'
 import type { StoredRun } from './read-runs.ts'
-import { runChecks } from './run-checks.ts'
 import { type Cohort, keepVerdicts, summarise, tieVerdict } from './scorecard.ts'
 import { whysOf } from './why.ts'
 
@@ -26,11 +26,13 @@ export type CohortRuns = readonly [StoredRun, ...StoredRun[]]
  */
 export interface CohortGrading
   extends Pick<PairJudging, 'log' | 'stops'>, Pick<PairShowing, 'fixture' | 'labels'> {
+  /** The registration of the fixture as it stands, which `fixture` may narrow to a pair. */
+  readonly registration: string
   readonly context: GradingContext
 }
 
 /**
- * Grades one cohort: replays the fixture's checks on each run's diff, then has the grader for
+ * Grades one cohort: reads what the fixture's checks found on each run, then has the grader for
  * the cohort's harness judge every cross-condition pair of runs, blinded, in the context's
  * orders. A stopped grader's pairs are skipped. The same grader then sums up why each settled pair's
  * preferred side was preferred.
@@ -38,15 +40,15 @@ export interface CohortGrading
  * @param runs - The cohort's runs.
  * @param grading - The fixture, labels and context.
  * @returns The cohort's part of the scorecard.
- * @throws EvalsError `command-failed` when a run's diff does not apply.
+ * @throws EvalsError when a run's checks haven't run and can't.
  */
 export async function gradeCohort(runs: CohortRuns, grading: CohortGrading): Promise<Cohort> {
-  const { fixture, labels, log, stops, context } = grading
+  const { fixture, labels, registration, log, stops, context } = grading
   const { harness, model, effort } = runs[0].record
   const grader = context.graderFor(harness)
   const checked = await inSequence(runs, async (run) => ({
     run,
-    checks: await runChecks(fixture, run, context),
+    checks: await checkOnce(fixture, run, { registration, context }),
   }))
   const pairs = await crossPairInputs(runs, { fixture, labels, orders: context.orders })
   const judging = { grader, log, stops, context }

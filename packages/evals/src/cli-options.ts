@@ -49,6 +49,19 @@ export function chosenHarness(name: string | undefined): Harness {
 }
 
 /**
+ * Reads the turn limit `--trigger` sets.
+ *
+ * @param text - The flag's value.
+ * @returns The limit, or undefined for a full run.
+ * @throws UsageError when it is not a whole number above zero.
+ */
+export function chosenTurns(text: string | undefined): number | undefined {
+  if (text === undefined) return undefined
+  if (!/^[1-9]\d*$/u.test(text)) throw new UsageError('--trigger must be a whole number of turns')
+  return Number(text)
+}
+
+/**
  * Finds the grader `--grader` names, for every run.
  *
  * @param name - The flag's value.

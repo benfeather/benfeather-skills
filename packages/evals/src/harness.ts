@@ -58,6 +58,18 @@ export interface SkillsListing {
   parse(result: ExecResult): readonly string[]
 }
 
+/** How a CLI is told to stop after a number of turns, and how its transcript says it did. */
+export interface TurnLimit {
+  /** The option that takes the number, such as `--max-turns`. */
+  readonly flag: string
+  /**
+   * Tells whether the limit ended the run, rather than the agent finishing or failing.
+   *
+   * @param text - The command's stdout.
+   */
+  reached(text: string): boolean
+}
+
 /** A headless agent CLI, as the runner drives it. One adapter per harness. */
 export interface Harness {
   readonly name: string
@@ -97,6 +109,8 @@ export interface Harness {
    * argument over 128 KB.
    */
   command(request: AgentRequest): readonly [program: string, ...args: string[]]
+  /** Absent when the CLI can't be told to stop after a number of turns. */
+  readonly turnLimit?: TurnLimit
   /**
    * Reads the transcript the command printed.
    *

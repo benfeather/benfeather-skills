@@ -22,7 +22,37 @@ export const RUN_FILES = {
   stderr: 'stderr.log',
   /** The worktree's change against the pinned commit, committed or not. */
   diff: 'diff.patch',
+  /**
+   * What the fixture's checks found, as `check-record.ts` reads it; absent for a trigger run, and
+   * for a run recorded before checks were, until a scorecard replays them.
+   */
+  checks: 'checks.json',
 } as const
+
+/** The machine's load averages over the last 1, 5 and 15 minutes. */
+export type LoadAverage = readonly number[]
+
+/** The machine a run is on, and how busy it is now. */
+export interface HostState {
+  readonly name: string
+  /** The processors its programs can use. */
+  readonly cores: number
+  readonly load: LoadAverage
+}
+
+/** The machine a run was made on, and how busy it was. */
+export interface RunMachine extends Omit<HostState, 'load'> {
+  /** Its load before the run's clone was made, and once its agent had exited. */
+  readonly load: { readonly start: LoadAverage; readonly end: LoadAverage }
+}
+
+/** How a trigger run was cut short. */
+export interface Trigger {
+  /** The turns it was given. */
+  readonly maxTurns: number
+  /** Whether the limit ended it, rather than its agent finishing or failing within it. */
+  readonly stopped: boolean
+}
 
 /** What one run was and what it cost. */
 export interface RunRecord {
@@ -44,6 +74,8 @@ export interface RunRecord {
   /** ISO 8601. */
   readonly startedAt: string
   readonly durationMs: number
+  /** Where it ran, and how loaded that machine was, so a run cut short by other work shows it. */
+  readonly machine: RunMachine
   readonly exitCode: number
   /** Whether the transcript reached the harness's end-of-run event. */
   readonly completed: boolean
@@ -65,6 +97,30 @@ export interface RunRecord {
   readonly sealRefusal: string | null
   /** The fixture's rubric, keep rule, checks and check scripts when it ran, as `registrationOf` digests them. */
   readonly registration: string
+  /**
+   * Present on a trigger run alone: one stopped after a few turns to see which skills its agent
+   * opens. Its work is unfinished, so it is never graded or counted toward a cohort.
+   */
+  readonly trigger?: Trigger
+}
+
+/** How a run ended, in a few words, and whether that is how it was meant to. */
+export interface Ending {
+  readonly ok: boolean
+  readonly text: string
+}
+
+/**
+ * Says how a run ended. A trigger run stopped at its turn limit ended as it was meant to, though
+ * its CLI reports a failure.
+ *
+ * @param record - The run's record.
+ * @returns Its ending, which isn't ok when the agent failed or was cut off.
+ */
+export function endingOf(record: RunRecord): Ending {
+  if (record.trigger?.stopped === true) return { ok: true, text: 'stopped at its turn limit' }
+  const text = record.completed ? 'completed' : 'incomplete'
+  return { ok: record.exitCode === 0 && record.completed, text }
 }
 
 /** Everything a run folder holds. */
@@ -82,7 +138,7 @@ export interface Run {
  * @param value - The value.
  * @returns Indented JSON with a trailing newline.
  */
-function toJson(value: unknown): string {
+export function toJson(value: unknown): string {
   return `${JSON.stringify(value, undefined, 2)}\n`
 }
 

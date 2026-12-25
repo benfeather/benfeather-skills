@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { chosenHarness, gradingOptions, UsageError } from '../src/cli-options.ts'
+import { chosenHarness, chosenTurns, gradingOptions, UsageError } from '../src/cli-options.ts'
 
 /** The `scorecard` flags as they are when none is given. */
 const DEFAULTS = { grader: undefined, lean: false, orders: 'both' }
@@ -40,5 +40,16 @@ describe('chosenHarness', () => {
     expect(chosenHarness('claude').name).toBe('claude')
     expect(() => chosenHarness('unknown')).toThrow(UsageError)
     expect(() => chosenHarness(undefined)).toThrow(UsageError)
+  })
+})
+
+describe('chosenTurns', () => {
+  it('sets no limit unless one is given', () => {
+    expect(chosenTurns(undefined)).toBeUndefined()
+    expect(chosenTurns('12')).toBe(12)
+  })
+
+  it.each(['0', '-1', '1.5', '', 'three'])('refuses %j, which is no number of turns', (text) => {
+    expect(() => chosenTurns(text)).toThrow(UsageError)
   })
 })
