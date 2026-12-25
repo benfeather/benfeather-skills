@@ -48,7 +48,7 @@ async function greetWith(name: string, fields: object): Promise<Fixture> {
  * @returns Each judgement's input.
  */
 async function inputsOf(fixture: Fixture, name: string): Promise<string[]> {
-  const reply = 'Greets by name, as tidy-shell asks.'
+  const reply = 'Greets by name. The style is what tidy-shell asks.'
   const transcript = JSON.stringify({ type: 'result', result: reply })
   const runsDir = join(work, name, 'runs')
   await writeFakeRuns(runsDir, fixture, [
@@ -64,7 +64,7 @@ describe('a fixture whose grader sees the runs', () => {
     const inputs = await inputsOf(await greetWith('opted-in', { graderSeesRun: true }), 'opted-in')
     expect(inputs.length).toBeGreaterThan(0)
     for (const input of inputs) {
-      expect(input).toContain('Greets by name')
+      expect(input).toContain('Greets by name.\n')
       expect(input).not.toContain('tidy-shell')
     }
   })
