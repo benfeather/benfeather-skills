@@ -7,7 +7,7 @@ import { pValue } from './p-value.ts'
  * @param count - The condition's totals.
  * @returns The text, such as `6 of 24`, with the runs left out as unknown, if any.
  */
-function occurrences(count: ConditionCount): string {
+export function occurrences(count: Omit<ConditionCount, 'condition'>): string {
   const { happened, runs, unknown } = count
   const text = `${happened} of ${runs}`
   return unknown === 0 ? text : `${text} (${unknown} unknown)`

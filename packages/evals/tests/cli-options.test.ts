@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { chosenHarness, chosenTurns, gradingOptions, UsageError } from '../src/cli-options.ts'
+import {
+  chosenCount,
+  chosenHarness,
+  chosenMargin,
+  chosenTurns,
+  gradingOptions,
+  leanestGrader,
+  UsageError,
+} from '../src/cli-options.ts'
 
 /** The `scorecard` flags as they are when none is given. */
 const DEFAULTS = { grader: undefined, lean: false }
@@ -56,5 +64,39 @@ describe('chosenTurns', () => {
 
   it.each(['0', '-1', '1.5', '', 'three'])('refuses %j, which is no number of turns', (text) => {
     expect(() => chosenTurns(text)).toThrow(UsageError)
+  })
+})
+
+describe('leanestGrader', () => {
+  it('judges in the lean call where the grader has one, and else in its only call', () => {
+    expect(leanestGrader(undefined)('claude').command(REQUEST)).toContain('--tools')
+    const codex = leanestGrader('codex:some-model')('claude')
+    expect([codex.name, codex.models.standard]).toEqual(['codex', 'some-model'])
+  })
+
+  it('refuses a grader it can’t read', () => {
+    expect(() => leanestGrader('codex')).toThrow(UsageError)
+  })
+})
+
+describe('chosenCount', () => {
+  it('is the number given, and otherwise one a pilot can read', () => {
+    expect(chosenCount('12')).toBe(12)
+    expect(chosenCount(String(chosenCount(undefined)))).toBe(chosenCount(undefined))
+  })
+
+  it.each(['2', '0', '-6', '4.5', '', 'six'])('refuses %j runs', (text) => {
+    expect(() => chosenCount(text)).toThrow(UsageError)
+  })
+})
+
+describe('chosenMargin', () => {
+  it('is the margin given, and otherwise one a cohort can find', () => {
+    expect(chosenMargin('0.25')).toBe(0.25)
+    expect(chosenMargin(String(chosenMargin(undefined)))).toBe(chosenMargin(undefined))
+  })
+
+  it.each(['0', '-0.1', '1.1', '', 'wide'])('refuses a margin of %j', (text) => {
+    expect(() => chosenMargin(text)).toThrow(UsageError)
   })
 })

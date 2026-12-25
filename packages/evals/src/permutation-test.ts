@@ -57,3 +57,16 @@ export function permutationP(wins: number, runs: readonly [number, number]): num
 export function lowestP(runs: readonly [number, number]): number {
   return permutationP(runs[0] * runs[1], runs)
 }
+
+/**
+ * The fewest runs per condition whose perfect separation reaches alpha: with fewer, no result can
+ * settle two conditions.
+ *
+ * @param alpha - The highest p-value that counts as more than chance, over 0.
+ * @returns Runs per condition.
+ */
+export function fewestRuns(alpha: number): number {
+  let runs = 1
+  while (lowestP([runs, runs]) > alpha) runs += 1
+  return runs
+}

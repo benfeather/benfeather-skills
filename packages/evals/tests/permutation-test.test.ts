@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { lowestP, permutationP } from '../src/permutation-test.ts'
+import { fewestRuns, lowestP, permutationP } from '../src/permutation-test.ts'
 
 describe('permutationP', () => {
   it.each([
@@ -31,5 +31,14 @@ describe('lowestP', () => {
   it('is what perfect separation gives', () => {
     expect(lowestP([3, 3])).toBe(permutationP(9, [3, 3]))
     expect(lowestP([2, 2])).toBe(permutationP(4, [2, 2]))
+  })
+})
+
+describe('fewestRuns', () => {
+  it('is the smallest size whose perfect separation reaches alpha', () => {
+    // Perfect separation is 1 in 20 at 3 runs each and 1 in 70 at 4.
+    expect(fewestRuns(1 / 20)).toBe(3)
+    expect(fewestRuns(1 / 21)).toBe(4)
+    expect(fewestRuns(1)).toBe(1)
   })
 })

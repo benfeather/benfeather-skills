@@ -5,6 +5,7 @@ export type EvalsReason =
   | 'no-credential'
   | 'command-failed'
   | 'no-runs'
+  | 'many-cohorts'
   | 'bad-run'
   | 'failed-run'
   | 'not-registered'

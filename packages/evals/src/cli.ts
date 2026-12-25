@@ -89,6 +89,29 @@ A grader that fails 3 judgements in a row, as on a usage limit, is stopped and i
 remaining judgements skipped; the other grader's cohorts are still graded, and the
 command exits 1. Rerun it later to ask only for the skipped and failed judgements.
 
+       skill-evals pilot --fixture <dir> --runs <dir> [--condition <name|dir>]
+                         [--count <runs>] [--margin <margin>]
+                         [--harness <harness>] [--tier <tier>] [--effort <effort>]
+                         [--grader <harness>:<model>]
+
+Admits a task before a cohort is paid for, from --count runs (default 6) of one
+condition (default none). Reads the condition's recorded runs, and makes only those
+missing, as run does. Prints how often each check passed and each counted behaviour
+happened, flagging a task whose checks all pass and whose counts never vary; judges
+each pair of the runs once, leanly for a Claude grader; and from how the verdicts vary
+prints what a cohort of each size can tell, and the fewest runs per condition that find
+--margin (default 0.3) four times in five at a two-sided 5%, or no size when the grader
+tied every pair. Then its cost, and a forecast for that cohort. Writes
+pilot-<condition>.json beside the runs, with that size as "recommended".
+Pilot no skills to admit the task, then the candidate condition: a cohort needs the
+larger size, which the second pilot prints with the condition that set it, from the
+pilots there of the same fixture, model, effort and margin.
+--harness, --tier and --effort choose among recorded runs of several, and set what
+new runs are made with (default claude, standard, medium) when none is recorded;
+otherwise new runs are like the recorded ones. --skills, --commit, --as, --plant and
+--instruct build the condition as for run. Exits 1 when the grader was stopped or too
+few verdicts could be read; rerun it to ask only for the judgements still missing.
+
        skill-evals recheck --fixture <dir> --runs <dir>
 
 Replays the fixture's checks and behaviour counts on its recorded runs, for one
@@ -118,8 +141,10 @@ const { values, positionals } = parseArgs({
     orders: { type: 'string' },
     instruct: { type: 'string' },
     trigger: { type: 'string' },
-    tier: { type: 'string', default: 'standard' },
-    effort: { type: 'string', default: 'medium' },
+    tier: { type: 'string' },
+    effort: { type: 'string' },
+    count: { type: 'string' },
+    margin: { type: 'string' },
     help: { type: 'boolean', default: false },
   },
 })
@@ -139,6 +164,18 @@ try {
     )
     console.log(report)
     process.exitCode = scorecard.cohorts.some(({ stopped }) => stopped !== null) ? 1 : 0
+  } else if (positionals[0] === 'pilot') {
+    const { fixture, runs } = values
+    if (fixture === undefined || runs === undefined) {
+      throw new UsageError('--fixture and --runs are required')
+    }
+    const { pilotCommand } = await import('./pilot-command.ts')
+    const { report, ok } = await pilotCommand(
+      { ...values, fixture, runs },
+      { context: machine, harnessNamed: chosenHarness, notify: console.error },
+    )
+    console.log(report)
+    process.exitCode = ok ? 0 : 1
   } else if (positionals[0] === 'recheck') {
     if (values.fixture === undefined || values.runs === undefined) {
       throw new UsageError('--fixture and --runs are required')
@@ -151,7 +188,7 @@ try {
     process.exitCode = refusal === null ? 0 : 1
   } else {
     if (positionals[0] !== 'run')
-      throw new UsageError('the commands are run, seal, scorecard and recheck')
+      throw new UsageError('the commands are run, seal, scorecard, pilot and recheck')
     if (
       values.fixture === undefined ||
       values.condition === undefined ||
@@ -161,8 +198,8 @@ try {
     }
     const harness = chosenHarness(values.harness)
     const fixture = await loadFixture(values.fixture, machine.exec)
-    const tier = oneOf('tier', values.tier, TIERS)
-    const effort = oneOf('effort', values.effort, EFFORTS)
+    const tier = oneOf('tier', values.tier ?? 'standard', TIERS)
+    const effort = oneOf('effort', values.effort ?? 'medium', EFFORTS)
     const maxTurns = chosenTurns(values.trigger)
     const { condition: chosen, plant, runs, skills, commit, as, instruct } = values
     const { dir, run, ending } = await withCondition(

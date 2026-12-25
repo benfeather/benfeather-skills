@@ -143,7 +143,7 @@ export interface CheckedRun {
 }
 
 /** What a verdict scores for change A; change B scores one less this. */
-const A_POINTS: Readonly<Record<Exclude<Better, null>, number>> = { A: 1, B: 0, tie: 0.5 }
+export const A_POINTS: Readonly<Record<Exclude<Better, null>, number>> = { A: 1, B: 0, tie: 0.5 }
 
 /**
  * Scores each run by its share of pairwise wins, ties counting half; unreadable verdicts don't count.
