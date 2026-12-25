@@ -17,7 +17,7 @@
         "Do they say that `a`, `b` and `c` in a level file's row are bricks of strength 1, 2 and 3 that hold a capsule?",
         "Do they say that the pack's format becomes version 2, and that the game refuses a pack of version 1?",
         "Do they say that a caught capsule is worth 50 points that the chain doesn't multiply?",
-        "Do they say that both shipped replays must end as they do now for as long as the levels hold no capsules?"
+        "Do they say that both shipped replays must end as they do now for as long as the levels hold no capsules, or that the replay files stay as they are and the gate still passes?"
       ]
     },
     {

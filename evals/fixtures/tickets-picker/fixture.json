@@ -17,7 +17,7 @@
         "Do they say that the best scores are kept in `user://best.json`, by the level's id, and that a file that can't be read is taken as empty?",
         "Do they say that Escape in a round goes back to the list, and that the round leaves no best score and no saved replay?",
         "Do they say that a lost round counts for the best score as a won one does?",
-        "Do they say that no level is locked?"
+        "Do they say that no level is locked, or that locking levels is no part of the work?"
       ]
     },
     {
