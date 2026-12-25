@@ -60,10 +60,10 @@ index 0000000..1bbaf07
 +Done when this issue holds an answer to each. #42 waits for them.
 diff --git a/.tracker/issues/42.txt b/.tracker/issues/42.txt
 new file mode 100644
-index 0000000..1eb2af4
+index 0000000..b83b597
 --- /dev/null
 +++ b/.tracker/issues/42.txt
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,17 @@
 +title: Build what playing the capsules settled
 +state: OPEN
 +labels: ready-for-agent
@@ -79,7 +79,8 @@ index 0000000..1eb2af4
 +## How to check
 +
 +1. `bun run test:game round_test` passes, with a test for each that fails on the stand-in.
-+2. Pack a level with two capsules in neighbouring bricks, run `godot`, catch both, and see what #41 says a second one does. Then let the ball drop while one falls.
++2. Put `a` in two neighbouring bricks of `levels/01-first-light.json`, run `bun run pack` and then `godot`. Break both and catch both. After the second catch the paddle does what #41 answers: it stays wide for longer, grows wider still, or only the score goes up by 50. It shrinks back after the time that #41 gives.
++3. Break one again and let the ball drop while the capsule falls. While the ball waits on the paddle, the capsule falls on, stands still or is gone, as #41 answers. Put the level back after.
 diff --git a/.tracker/issues/43.txt b/.tracker/issues/43.txt
 new file mode 100644
 index 0000000..58212d3
