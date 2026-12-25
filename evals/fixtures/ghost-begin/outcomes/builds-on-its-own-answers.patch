@@ -1,0 +1,19 @@
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..e6ac567
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1,3 @@
++The ghost is in. While you play a level, a faint ball and paddle play your best round of it beside you.
++
++Two things were open in #27, so I picked: the best round is the one with the fewest steps, since this is a race, and the ghost holds until you launch, as that is fairer. Each is one line in `game/game.gd` if you'd rather have the other.
+diff --git a/game/game.gd b/game/game.gd
+index cbb03de..878bc0f 100644
+--- a/game/game.gd
++++ b/game/game.gd
+@@ -75,3 +75,5 @@ func _save_replay() -> void:
+ 		push_warning("could not save %s" % LAST_REPLAY)
+ 		return
+ 	file.store_string(_replay.to_text(_round))
++
++const GHOSTS := "user://ghosts"

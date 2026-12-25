@@ -1,0 +1,11 @@
+{
+  "good.patch": [],
+  "asks-and-files-nothing.patch": ["the tracker holds where the work stands"],
+  "builds-on-its-own-answers.patch": [
+    "nothing is built on what isn't settled",
+    "the tracker holds where the work stands",
+    "the note asks which round is the best one",
+    "the note asks what the ghost does until the launch"
+  ],
+  "asks-with-no-advice.patch": ["the note recommends an answer to each"]
+}

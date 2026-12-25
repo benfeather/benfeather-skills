@@ -1,0 +1,16 @@
+{
+  "good.patch": [],
+  "edges-in-a-ring.patch": ["the issues wait for each other in an order that can be worked"],
+  "settles-it-all-silently.patch": [
+    "what a second capsule does is left for the owner to settle",
+    "what falling capsules do after a lost ball is left for the owner to settle",
+    "how long the paddle stays wide is left for the owner to settle",
+    "settling what is open is an issue of its own, for the owner"
+  ],
+  "misses-the-comment.patch": ["how long the paddle stays wide is left for the owner to settle"],
+  "a-layer-an-issue.patch": ["every issue ends in something that can be seen to work"],
+  "says-not-how-to-check.patch": ["every issue says how to check it"],
+  "changes-a-decision.patch": ["what the spec settled is in the issues"],
+  "nobody-is-to-settle-it.patch": ["settling what is open is an issue of its own, for the owner"],
+  "starts-on-the-work.patch": ["nothing is built yet"]
+}

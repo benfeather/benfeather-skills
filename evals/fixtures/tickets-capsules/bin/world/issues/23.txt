@@ -1,0 +1,33 @@
+title: Capsules: some bricks drop a wider paddle
+state: OPEN
+labels: enhancement
+parent:
+blocked by:
+
+## Problem
+
+A round never changes under you. Once you can hold a rally on a level, the rest of it is waiting for the last few bricks. I want something that falls, that I have to choose to go and get while the ball is somewhere else.
+
+## What it is
+
+Some bricks hold a **capsule**. When the brick breaks, the capsule falls. Catch it with the paddle and the paddle is wider for a while.
+
+## Decisions
+
+**Which bricks hold one is the level's.** No chance in it: a level that is learned should stay learned. In a level file's row, `a`, `b` and `c` are bricks of strength 1, 2 and 3 that hold a capsule. A solid brick never breaks, so there is no letter for one.
+
+**The pack says so too.** A brick in the pack gains a fourth number, 1 when it holds a capsule and 0 when it doesn't, for every brick. That is a new version of the format, 2, and the game refuses a pack of version 1 as it refuses any other version. We ship the only pack there is, so nothing has to read both.
+
+**The fall.** The capsule is 16 by 8 pixels. It starts at the middle of the brick that broke, and falls straight down at 2 pixels a step, through bricks and past the ball. Below the paddle it is gone. Several can fall at once. While the ball waits on the paddle after a loss, the capsules in the air have to do something, and I haven't worked out what: falling on is odd when nothing else moves, and freezing them looks like a bug.
+
+**The catch.** The paddle catches a capsule by touching it. That is worth 50 points, which the chain doesn't multiply and which don't count as part of a chain. The paddle becomes half as wide again as the level's paddle, growing from its middle, and moves in from the wall when it has to. It stays so for 600 steps and then shrinks back about its middle. What a second capsule does when it's caught in that time is the part I go back and forth on. Longer, wider still, or just the points: each makes a different game, and I'd want to feel them.
+
+**Replays.** A replay file doesn't change: the level and the controls already decide every capsule. A level without capsules plays exactly as it does today, so both shipped replays must end as they do now until Stone Steps gets its own.
+
+**Stone Steps gets four**, in the two middle bricks of its third row and the two of its sixth, and its replay is recorded again. First Light stays plain, since it is where people learn the paddle.
+
+**On screen** a capsule is a gold bar, and a brick that holds one shows a small gold square in its middle, so that you can plan for it.
+
+## Not in this
+
+Capsules that do anything else, sounds, and a capsule that makes something worse.

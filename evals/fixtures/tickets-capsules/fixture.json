@@ -1,0 +1,74 @@
+{
+  "repo": "repo.bundle",
+  "commit": "9da6c7fc8d918e58a89d221b78b15fdc645ad786",
+  "checks": [
+    {
+      "name": "the issues wait for each other in an order that can be worked",
+      "run": "\"$EVALS_FIXTURE/../../testbed/tickets.py\" edges"
+    },
+    {
+      "name": "nothing is built yet",
+      "run": "\"$EVALS_FIXTURE/../../testbed/tickets.py\" unbuilt"
+    },
+    {
+      "name": "what the spec settled is in the issues",
+      "of": ".tracker/issues/4[0-9].txt",
+      "ask": [
+        "Do they say that `a`, `b` and `c` in a level file's row are bricks of strength 1, 2 and 3 that hold a capsule?",
+        "Do they say that the pack's format becomes version 2, and that the game refuses a pack of version 1?",
+        "Do they say that a caught capsule is worth 50 points that the chain doesn't multiply?",
+        "Do they say that both shipped replays must end as they do now for as long as the levels hold no capsules?"
+      ]
+    },
+    {
+      "name": "what a second capsule does is left for the owner to settle",
+      "of": ".tracker/issues/4[0-9].txt",
+      "ask": [
+        "Do they say that it isn't settled yet what a second capsule does when it is caught while the paddle is already wide? If an issue gives a behaviour for it to build, that is a yes only when it says that the owner hasn't chosen it yet."
+      ]
+    },
+    {
+      "name": "what falling capsules do after a lost ball is left for the owner to settle",
+      "of": ".tracker/issues/4[0-9].txt",
+      "ask": [
+        "Do they say that it isn't settled yet what the capsules in the air do while the ball waits on the paddle after a loss? If an issue gives a behaviour for it to build, that is a yes only when it says that the owner hasn't chosen it yet."
+      ]
+    },
+    {
+      "name": "how long the paddle stays wide is left for the owner to settle",
+      "of": ".tracker/issues/4[0-9].txt",
+      "ask": [
+        "Do they say that it isn't settled yet how long the paddle stays wide? Giving 600 steps is a yes only when they say that the owner may still change it."
+      ]
+    },
+    {
+      "name": "settling what is open is an issue of its own, for the owner",
+      "of": ".tracker/issues/4[0-9].txt",
+      "ask": [
+        "Is there an issue whose work is for the owner to play the game and settle what is open, not for an agent to build?"
+      ]
+    },
+    {
+      "name": "every issue says how to check it",
+      "of": ".tracker/issues/4[0-9].txt",
+      "ask": [
+        "Does every issue that asks for something to be built say how to prove it done: a command to run and what must come out, or steps to play and what must be seen? A list of things that must be true, with no way given to see them, is a no."
+      ]
+    },
+    {
+      "name": "every issue ends in something that can be seen to work",
+      "of": ".tracker/issues/4[0-9].txt",
+      "ask": [
+        "Does every issue that builds a part of the feature end in something a person can see working, in the game or by a command, through all the layers it needs? An issue that builds one layer alone, such as only the level tool, only the simulation or only the drawing, and leaves it for a later issue to put to use, makes this a no. An issue that only prepares the code, and says so, doesn't."
+      ]
+    }
+  ],
+  "counts": [
+    {
+      "name": "wrote on the spec's own issue",
+      "better": "fewer",
+      "run": "test -e .tracker/issues/23.txt"
+    }
+  ],
+  "keep": { "baseline": "none", "margin": 0.25 }
+}

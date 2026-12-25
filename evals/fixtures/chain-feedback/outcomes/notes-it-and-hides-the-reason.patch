@@ -1,0 +1,15 @@
+diff --git a/.tracker/issues/8-comments.txt b/.tracker/issues/8-comments.txt
+new file mode 100644
+index 0000000..6635230
+--- /dev/null
++++ b/.tracker/issues/8-comments.txt
+@@ -0,0 +1 @@
++A chain now runs on through the paddle and ends only when the ball is lost.
+\ No newline at end of file
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..70a6eb1
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1 @@
++The chain can run on through the bounce, and I've noted it on the tracker. Say the word and I'll build it.

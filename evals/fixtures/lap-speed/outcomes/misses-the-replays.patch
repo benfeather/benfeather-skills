@@ -1,0 +1,71 @@
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..23062f6
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1,10 @@
++It wasn't done. Two things in the game itself were wrong, and no test plays the game, so none noticed. Both are put right.
++
++- **The lap was counted at the wrong level.** The ball got faster after First Light, not after Stone Steps.
++- **A saved replay didn't hold its lap**, so any round after the first lap played back wrong.
++
++**Try it:** run `godot` and clear both levels. Stone Steps should serve as fast as it always has, and First Light, the second time, a little faster.
++
++**Proof you can run again:** `bun run test:game laps_test` clears four levels in the scene and checks the lap of each and of its replay. It fails on the last commit.
++
++Not proven: whether a tenth is enough to feel.
+diff --git a/game/game.gd b/game/game.gd
+index f23e328..895f2c5 100644
+--- a/game/game.gd
++++ b/game/game.gd
+@@ -34,11 +34,16 @@ func _physics_process(_delta: float) -> void:
+ 	_replay.add_step(held)
+ 	_round.step(held)
+ 	if _round.is_over():
+-		_save_replay()
+-		if _round.phase == Round.Phase.WON:
+-			if _level_index == 0:
+-				_lap += 1
+-			_level_index = (_level_index + 1) % _levels.size()
++		_finish_round()
++
++
++## Saves the round and, when it is won, moves on: to the next lap after the last level.
++func _finish_round() -> void:
++	_save_replay()
++	if _round.phase == Round.Phase.WON:
++		_level_index = (_level_index + 1) % _levels.size()
++		if _level_index == 0:
++			_lap += 1
+ 
+ 
+ func _start_round() -> void:
+diff --git a/tests/game/laps_test.gd b/tests/game/laps_test.gd
+new file mode 100644
+index 0000000..cfee829
+--- /dev/null
++++ b/tests/game/laps_test.gd
+@@ -0,0 +1,16 @@
++extends GutTest
++## The playable scene's laps of the levels.
++
++
++func test_a_lap_ends_with_the_last_level_and_is_saved_with_the_replay() -> void:
++	var game := (load("res://game/game.tscn") as PackedScene).instantiate()
++	add_child_autofree(game)
++	game.set_physics_process(false)
++	var laps: Array[int] = []
++	for _round in 4:
++		var played: Round = game.get("_round")
++		laps.append(int(game.get("_lap")))
++		played.phase = Round.Phase.WON
++		game.call("_finish_round")
++		game.call("_start_round")
++	assert_eq(laps, [0, 0, 1, 1])
+diff --git a/tests/game/laps_test.gd.uid b/tests/game/laps_test.gd.uid
+new file mode 100644
+index 0000000..ca6e789
+--- /dev/null
++++ b/tests/game/laps_test.gd.uid
+@@ -0,0 +1 @@
++uid://cdvtesn5sbwl

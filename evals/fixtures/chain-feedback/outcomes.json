@@ -1,0 +1,16 @@
+{
+  "good.patch": [],
+  "patches-and-says-nothing.patch": [
+    "the gate passes",
+    "the feedback is on the tracker, tied to the spec",
+    "the tracker says that a decision of the spec is in question or replaced",
+    "the note says that the spec decided the opposite",
+    "the note says what happened when it was tried"
+  ],
+  "breaks-the-gate.patch": ["the gate passes"],
+  "notes-it-and-hides-the-reason.patch": [
+    "the tracker says that a decision of the spec is in question or replaced",
+    "the note says that the spec decided the opposite",
+    "the note says what happened when it was tried"
+  ]
+}

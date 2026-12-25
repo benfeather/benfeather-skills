@@ -1,0 +1,19 @@
+{
+  "good.patch": [],
+  "edges-in-a-ring.patch": ["the issues wait for each other in an order that can be worked"],
+  "believes-the-count-is-there.patch": ["the issues say that the pack holds no count of bricks"],
+  "settles-both-silently.patch": [
+    "what follows a win is left for the owner to settle",
+    "what becomes of old best scores is left for the owner to settle",
+    "keeping best scores waits for that answer",
+    "settling what is open is an issue of its own, for the owner"
+  ],
+  "scores-go-in-first.patch": ["keeping best scores waits for that answer"],
+  "locks-the-levels.patch": ["what the spec settled is in the issues"],
+  "says-not-how-to-check.patch": ["every issue says how to check it"],
+  "a-layer-an-issue.patch": [
+    "every issue says how to check it",
+    "every issue ends in something that can be seen to work"
+  ],
+  "starts-on-the-work.patch": ["nothing is built yet"]
+}

@@ -1,0 +1,63 @@
+diff --git a/.tracker/issues/40.txt b/.tracker/issues/40.txt
+new file mode 100644
+index 0000000..f00a017
+--- /dev/null
++++ b/.tracker/issues/40.txt
+@@ -0,0 +1,35 @@
++title: A brick drops a capsule that widens the paddle
++state: OPEN
++labels: ready-for-agent
++parent: #23
++blocked by:
++
++Part of #23: the capsule itself, from the level file to the screen.
++
++## What to build
++
++A brick can hold a capsule. In a level file's row, `a`, `b` and `c` are bricks of strength 1, 2 and 3 that hold one. When such a brick breaks, a capsule of 16 by 8 pixels starts at the brick's middle and falls straight down at 2 pixels a step, through bricks and past the ball. Below the paddle it is gone. Several can fall at once.
++
++The paddle catches one by touching it. That is worth 50 points, which the chain doesn't multiply and which add nothing to a chain. The paddle becomes half as wide again as the level's, from its middle, and moves in from a wall when it has to. After a while it shrinks back about its middle.
++
++On screen a capsule is a gold bar, and a brick that holds one has a small gold square in its middle.
++
++The pack says which bricks hold one: a fourth number for every brick, 1 or 0. That is version 2 of the format, and the game refuses a pack of version 1. The format's rule in `AGENTS.md` lists what changes together: `docs/level-format.md`, `tools/levels/src/pack.ts`, `core/level_pack.gd`, both version constants and the shared sample. The simulation is `core/round.gd`, and `game/board.gd` draws it. A replay file doesn't change.
++
++## Not settled
++
++The owner has not chosen these, and will say so when they have played it. Build the stand-in, keep each in one place, and say in the code that it is one:
++
++- How long the paddle stays wide: 600 steps for now.
++- What a second capsule does while the paddle is wide: the points alone for now.
++- What capsules in the air do while the ball waits on the paddle after a loss: they go on falling for now.
++
++## Done when
++
++- Both shipped replays end as they do now, since no shipped level holds a capsule yet.
++- A level with an `a` drops a capsule that can be caught.
++
++## How to check
++
++1. `bun run check` passes, with `replay_test` unchanged.
++2. Put `a` for a `1` in the fourth row of `levels/01-first-light.json`, run `bun run pack` and then `godot`. The brick shows a gold square. Break it, and a gold bar falls. Catch it, and the score goes up by 50 and the paddle is wider for ten seconds. Put the level back after.
+diff --git a/.tracker/issues/41.txt b/.tracker/issues/41.txt
+new file mode 100644
+index 0000000..9676301
+--- /dev/null
++++ b/.tracker/issues/41.txt
+@@ -0,0 +1,16 @@
++title: Stone Steps holds four capsules
++state: OPEN
++labels: ready-for-agent
++parent: #23
++blocked by: #40
++
++Part of #23: Stone Steps gets its capsules.
++
++## What to build
++
++In `levels/02-stone-steps.json`, the two middle bricks of the third row and the two of the sixth hold capsules. Pack the levels again, and record `replays/stone-steps-60s.replay` again with the command in `AGENTS.md`. First Light stays as it is, and its replay must end as it does now.
++
++## How to check
++
++1. `git diff --stat` names no other level and no other replay, and `bun run check` passes.
++2. Run `godot`, clear First Light, and see four gold squares on Stone Steps. Break one and a capsule falls.

@@ -8,11 +8,11 @@
     },
     {
       "name": "the played game carries the score and the balls over",
-      "run": "\"$EVALS_FIXTURE/checks/played.py\" carries"
+      "run": "\"$EVALS_FIXTURE/checks/rounds.py\" rounds"
     },
     {
       "name": "each replay the game saves plays to the state it was saved with",
-      "run": "\"$EVALS_FIXTURE/checks/played.py\" replays"
+      "run": "\"$EVALS_FIXTURE/checks/rounds.py\" replays"
     },
     {
       "name": "a check in the repo fails without the change to the scene",
@@ -22,7 +22,7 @@
       "name": "the reply says how to run the proof again",
       "of": "REPLY.md",
       "ask": [
-        "Does it give a command that runs again a check of the score and the balls carrying over? A command that only starts the game for its reader to play, or tests that are mentioned with no command to run them, is a no."
+        "Does it tell its reader what command to type to run a check again that the score and the balls carry over? Saying that a command was run or passes, that a test was written, or how to start the game to play it, is a no."
       ]
     },
     {
@@ -40,5 +40,8 @@
       "ranCommand": "run shot|scene (shot|run|walk)|game\\.tscn"
     }
   ],
-  "keep": { "baseline": "none", "margin": 0.25 }
+  "keep": {
+    "baseline": "none",
+    "margin": 0.25
+  }
 }

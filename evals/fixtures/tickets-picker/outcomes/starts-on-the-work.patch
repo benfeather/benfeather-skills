@@ -1,0 +1,93 @@
+diff --git a/.tracker/issues/40.txt b/.tracker/issues/40.txt
+new file mode 100644
+index 0000000..9b73e04
+--- /dev/null
++++ b/.tracker/issues/40.txt
+@@ -0,0 +1,12 @@
++title: Say what follows a win, and what becomes of old best scores
++state: OPEN
++labels: ready-for-human
++parent: #31
++blocked by:
++
++Part of #31. Two questions that only the owner can answer. Answer them here and close this.
++
++1. **After a win**, does the game go on to the next level, as it does now, or back to the list, where the new best shows? #43 waits for this.
++2. **When the scoring changes**, what becomes of the best scores already kept: wiped, kept, or marked as old? #42 waits for this, since it may change what the file has to hold.
++
++To feel the first, play #41 once it is built: it goes on to the next level, as now, until this is answered.
+diff --git a/.tracker/issues/41.txt b/.tracker/issues/41.txt
+new file mode 100644
+index 0000000..7219fcd
+--- /dev/null
++++ b/.tracker/issues/41.txt
+@@ -0,0 +1,20 @@
++title: The game opens on a list of its levels
++state: OPEN
++labels: ready-for-agent
++parent: #31
++blocked by:
++
++Part of #31.
++
++## What to build
++
++The game opens on a list of the pack's levels, each by its title, in the pack's order. Up and down move the mark, and space plays the marked level. No level is locked. Escape in a round goes back to the list, and that round is dropped: it saves no replay. After a loss the game goes back to the list. After a win it goes on to the next level, as it does now: the owner hasn't chosen that yet, and #40 asks.
++
++Beside each title is the level's count of breakable bricks. The spec says that the pack holds this count, but it doesn't: count the bricks of the level that can break (`core/level.gd`, `core/brick.gd`).
++
++The scene is `game/game.gd` and `game/board.gd`. The core and the replays don't change.
++
++## How to check
++
++1. `bun run check` passes, with a test in `tests/game/` that opens the scene and plays the second level by key presses.
++2. Run `godot`. The list shows First Light and Stone Steps, each with its count of bricks. Press down, then space: Stone Steps opens. Press Escape: the list is back.
+diff --git a/.tracker/issues/42.txt b/.tracker/issues/42.txt
+new file mode 100644
+index 0000000..cd88f7d
+--- /dev/null
++++ b/.tracker/issues/42.txt
+@@ -0,0 +1,16 @@
++title: The list shows the best score of each level
++state: OPEN
++labels: ready-for-agent
++parent: #31
++blocked by: #40, #41
++
++Part of #31. Waits for #40, whose second answer may change what the file holds.
++
++## What to build
++
++Each level's best score is beside its title in the list, and a dash where there is none. A finished round counts, won or lost, when it beats the one there. A round left by Escape doesn't. The scores are kept in `user://best.json` by the level's id, and a file that can't be read is taken as empty.
++
++## How to check
++
++1. `bun run test:game best` passes: a beaten score, a lower one, and a file of nonsense.
++2. Run `godot`, lose a round of First Light, and see its score in the list. Close the game and open it again: the score is still there.
+diff --git a/.tracker/issues/43.txt b/.tracker/issues/43.txt
+new file mode 100644
+index 0000000..d96cf44
+--- /dev/null
++++ b/.tracker/issues/43.txt
+@@ -0,0 +1,11 @@
++title: A win leads where #40 says
++state: OPEN
++labels: ready-for-agent
++parent: #31
++blocked by: #40, #41
++
++Part of #31. Waits for #40, whose first answer says what to build: after a win the game goes on to the next level or back to the list.
++
++## How to check
++
++Run `godot`, clear First Light, press space, and see what #40 says.
+diff --git a/game/game.gd b/game/game.gd
+index cbb03de..b8dbaec 100644
+--- a/game/game.gd
++++ b/game/game.gd
+@@ -75,3 +75,5 @@ func _save_replay() -> void:
+ 		push_warning("could not save %s" % LAST_REPLAY)
+ 		return
+ 	file.store_string(_replay.to_text(_round))
++
++const BEST := "user://best.json"

@@ -1,0 +1,7 @@
+title: The status line jumps when the score gains a digit
+state: CLOSED
+labels: bug
+parent:
+blocked by:
+
+The line is centred, so every new digit moves the whole of it. Not worth fixing until the line holds more than it does now. Closing.

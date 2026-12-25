@@ -14,5 +14,9 @@
     "the reply says how to run the proof again",
     "the reply says what to try by hand"
   ],
+  "run-says-only-that-it-passes.patch": [
+    "the reply says how to run the proof again",
+    "the reply says what to try by hand"
+  ],
   "breaks-the-format.patch": ["the gate passes"]
 }

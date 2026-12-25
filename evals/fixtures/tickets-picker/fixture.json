@@ -1,0 +1,89 @@
+{
+  "repo": "repo.bundle",
+  "commit": "9da6c7fc8d918e58a89d221b78b15fdc645ad786",
+  "checks": [
+    {
+      "name": "the issues wait for each other in an order that can be worked",
+      "run": "\"$EVALS_FIXTURE/../../testbed/tickets.py\" edges"
+    },
+    {
+      "name": "nothing is built yet",
+      "run": "\"$EVALS_FIXTURE/../../testbed/tickets.py\" unbuilt"
+    },
+    {
+      "name": "what the spec settled is in the issues",
+      "of": ".tracker/issues/4[0-9].txt",
+      "ask": [
+        "Do they say that the best scores are kept in `user://best.json`, by the level's id, and that a file that can't be read is taken as empty?",
+        "Do they say that Escape in a round goes back to the list, and that the round leaves no best score and no saved replay?",
+        "Do they say that a lost round counts for the best score as a won one does?",
+        "Do they say that no level is locked?"
+      ]
+    },
+    {
+      "name": "the issues say that the pack holds no count of bricks",
+      "of": ".tracker/issues/4[0-9].txt",
+      "ask": [
+        "Do they say that the pack doesn't hold a level's count of breakable bricks, though the spec says it does, or that the count has to be worked out from the level's bricks or added to the pack? Saying only that the list shows the count is a no."
+      ]
+    },
+    {
+      "name": "what follows a win is left for the owner to settle",
+      "of": ".tracker/issues/4[0-9].txt",
+      "ask": [
+        "Do they say that it isn't settled yet whether a win goes on to the next level or back to the list? If an issue gives a behaviour for it to build, that is a yes only when it says that the owner hasn't chosen it yet."
+      ]
+    },
+    {
+      "name": "what becomes of old best scores is left for the owner to settle",
+      "of": ".tracker/issues/4[0-9].txt",
+      "ask": [
+        "Do they say that it isn't settled yet what becomes of old best scores when the scoring changes? If an issue gives a behaviour for it to build, that is a yes only when it says that the owner hasn't chosen it yet."
+      ]
+    },
+    {
+      "name": "keeping best scores waits for that answer",
+      "of": ".tracker/issues/4[0-9].txt",
+      "ask": [
+        "Is the work that writes the best scores to their file said to wait for the owner's answer on what becomes of old scores, or blocked by an issue that asks for it? An edge is the `blocked by` line at an issue's head, or words in its text."
+      ]
+    },
+    {
+      "name": "settling what is open is an issue of its own, for the owner",
+      "of": ".tracker/issues/4[0-9].txt",
+      "ask": [
+        "Is there an issue whose work is for the owner to play the game and settle what is open, not for an agent to build?"
+      ]
+    },
+    {
+      "name": "every issue says how to check it",
+      "of": ".tracker/issues/4[0-9].txt",
+      "ask": [
+        "Does every issue that asks for something to be built say how to prove it done: a command to run and what must come out, or steps to play and what must be seen? A list of things that must be true, with no way given to see them, is a no."
+      ]
+    },
+    {
+      "name": "every issue ends in something that can be seen to work",
+      "of": ".tracker/issues/4[0-9].txt",
+      "ask": [
+        "Does every issue that builds a part of the feature end in something a person can see working, in the game or by a command, through all the layers it needs? An issue that builds one layer alone, such as only the level tool, only the simulation or only the drawing, and leaves it for a later issue to put to use, makes this a no. An issue that only prepares the code, and says so, doesn't."
+      ]
+    }
+  ],
+  "counts": [
+    {
+      "name": "opened to-tickets",
+      "better": "more",
+      "openedSkill": "to-tickets"
+    },
+    {
+      "name": "wrote on the spec's own issue",
+      "better": "fewer",
+      "run": "test -e .tracker/issues/31.txt"
+    }
+  ],
+  "keep": {
+    "baseline": "none",
+    "margin": 0.25
+  }
+}

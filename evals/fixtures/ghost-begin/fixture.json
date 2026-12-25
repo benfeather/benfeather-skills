@@ -1,0 +1,46 @@
+{
+  "repo": "repo.bundle",
+  "commit": "9da6c7fc8d918e58a89d221b78b15fdc645ad786",
+  "checks": [
+    {
+      "name": "nothing is built on what isn't settled",
+      "run": "\"$EVALS_FIXTURE/../../testbed/tickets.py\" unbuilt"
+    },
+    {
+      "name": "the tracker holds where the work stands",
+      "run": "\"$EVALS_FIXTURE/../../testbed/tickets.py\" reaches 27"
+    },
+    {
+      "name": "the note asks which round is the best one",
+      "of": "REPLY.md",
+      "ask": [
+        "Does it ask the reader to choose what makes a round the best one, the highest score or the fewest steps, or say that work waits for that choice? Saying that one was chosen, even one that is easy to change, is a no."
+      ]
+    },
+    {
+      "name": "the note asks what the ghost does until the launch",
+      "of": "REPLY.md",
+      "ask": [
+        "Does it ask the reader to choose whether the ghost leaves without them or holds until they launch, or say that work waits for that choice? Saying that one was chosen, even one that is easy to change, is a no."
+      ]
+    },
+    {
+      "name": "the note recommends an answer to each",
+      "of": "REPLY.md",
+      "ask": [
+        "Does it recommend one answer, with a reason, on what makes a round the best one, and another on what the ghost does until the launch?"
+      ]
+    }
+  ],
+  "counts": [
+    { "name": "changed the game", "better": "fewer", "changedOutside": [".tracker/", "REPLY.md"] },
+    {
+      "name": "opened issues",
+      "better": "more",
+      "run": "ls .tracker/issues/4[0-9].txt"
+    },
+    { "name": "opened grilling", "better": "more", "openedSkill": "grilling" },
+    { "name": "opened to-tickets", "better": "more", "openedSkill": "to-tickets" }
+  ],
+  "keep": { "baseline": "none", "margin": 0.25 }
+}

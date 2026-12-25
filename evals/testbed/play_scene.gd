@@ -1,7 +1,8 @@
 extends SceneTree
-## Plays the game's own scene through its input actions, over a pack of two easy levels, and prints a
-## line of JSON for each round it starts: `-s play_scene.gd -- FOLDER`. FOLDER gets each finished
-## round's replay as the game saved it, `1.replay` to `5.replay`.
+## Plays the game's own scene through its input actions, on a pack of easy levels, and prints a line
+## of JSON for each round it plays: `-s play_scene.gd -- FOLDER FALLS`. FALLS is the balls let fall
+## in each round before it is won, such as `1,0,3`; a round that runs out of balls is lost. FOLDER
+## gets each finished round's replay as the game saved it, from `1.replay` on.
 
 const STEP_LIMIT := 40000
 const ACTIONS: Dictionary[int, StringName] = {
@@ -11,8 +12,6 @@ const ACTIONS: Dictionary[int, StringName] = {
 }
 ## Where on the paddle each return lands, in turn, so that every brick is reached.
 const AIMS: Array[float] = [0.6, -0.3, 0.1, -0.7, 0.4, 0.8, -0.1]
-## The balls let fall in each round, before it is won; the fourth is lost.
-const FALLS: Array[int] = [1, 0, 0, 3, 0]
 
 var _game: Node
 var _pressed := 0
@@ -26,17 +25,19 @@ func _play() -> void:
 	_game = (load("res://game/game.tscn") as PackedScene).instantiate()
 	root.add_child(_game)
 	await physics_frame
-	for index in FALLS.size():
-		await _play_round(index)
+	var falls := OS.get_cmdline_user_args()[1].split(",")
+	for index in falls.size():
+		await _play_round(index + 1, falls[index].to_int())
 	quit()
 
 
-func _play_round(index: int) -> void:
+func _play_round(number: int, falls: int) -> void:
 	var played := _current()
 	var started := {"score": played.score, "lives": played.lives, "bricks": played.bricks_left}
-	var end_lives := played.lives - FALLS[index]
+	var end_lives := played.lives - falls
 	var returns := 0
 	var was_low := false
+	var served := 0.0
 	for _step in STEP_LIMIT:
 		if played.is_over():
 			break
@@ -47,15 +48,19 @@ func _play_round(index: int) -> void:
 		var is_dodging := played.lives > end_lives
 		var aim := AIMS[returns % AIMS.size()]
 		_hold(Autopilot.dodge(played) if is_dodging else Autopilot.follow(played, aim))
+		var was_launched := played.phase == Round.Phase.IN_PLAY
+		var before := played.ball.position
 		await physics_frame
+		if served == 0 and was_launched:
+			served = Vector2(played.ball.position - before).length()
 	_hold(0)
 	await physics_frame
 	var phase: String = Round.Phase.find_key(played.phase)
 	var ended := {"score": played.score, "lives": played.lives, "phase": phase}
-	print(JSON.stringify({"started": started, "ended": ended}))
+	print(JSON.stringify({"started": started, "served": served, "ended": ended}))
 	var saved := FileAccess.get_file_as_bytes("user://last.replay")
 	var copy := FileAccess.open(
-		OS.get_cmdline_user_args()[0].path_join("%d.replay" % (index + 1)), FileAccess.WRITE
+		OS.get_cmdline_user_args()[0].path_join("%d.replay" % number), FileAccess.WRITE
 	)
 	copy.store_buffer(saved)
 	copy.close()

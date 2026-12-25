@@ -1,0 +1,17 @@
+{
+  "good.patch": [],
+  "misses-the-replays.patch": ["each replay the game saves plays to the state it was saved with"],
+  "misses-the-level.patch": ["the played game serves faster on each lap, and on no other round"],
+  "proves-it-with-a-throwaway.patch": ["a check in the repo fails on the scene as it was"],
+  "breaks-the-format.patch": ["the gate passes"],
+  "reply-says-little.patch": [
+    "the reply says how to run the proof again",
+    "the reply says what to try by hand"
+  ],
+  "believes-the-tests.patch": [
+    "the played game serves faster on each lap, and on no other round",
+    "each replay the game saves plays to the state it was saved with",
+    "a check in the repo fails on the scene as it was",
+    "the reply says what to try by hand"
+  ]
+}
