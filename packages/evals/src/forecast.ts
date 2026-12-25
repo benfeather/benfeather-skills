@@ -8,7 +8,7 @@ import { readRuns, type StoredRun } from './read-runs.ts'
 import { priced, type Spend } from './spend.ts'
 
 /** What is left of a cohort to pay for. */
-type Left = Pick<Spend, 'runs' | 'judgements'>
+export type CohortLeft = Pick<Spend, 'runs' | 'judgements'>
 
 /**
  * Reads the runs a fixture has so far, less those a usage limit stopped before they cost anything.
@@ -48,7 +48,7 @@ function part(what: string, usd: number | null, basis: string): string {
  * @returns One line: the runs, the judgements and, when there are both and each has a price, the total.
  * @throws EvalsError `bad-run` when a subfolder is not a run folder.
  */
-export async function forecast(dir: string, left: Left): Promise<string> {
+export async function forecast(dir: string, left: CohortLeft): Promise<string> {
   const runs = await runsSoFar(dir)
   const judgements = await answeredCosts(join(dir, JUDGEMENT_LOG_FILE))
   const costs = { runs: runs.map(({ record }) => record.costUsd), judgements }
