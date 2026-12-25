@@ -101,8 +101,8 @@ async function readRun(dir: string, id: string): Promise<StoredRun> {
 }
 
 /**
- * Reads every run folder of a fixture, in the order they started, less its trigger runs, whose
- * agents were stopped before their work was done.
+ * Reads every run folder of a fixture, in the order they started and then by name, less its trigger
+ * runs, whose agents were stopped before their work was done.
  *
  * @param dir - The fixture's folder of runs, `<runs>/<fixture>`.
  * @returns Its full runs, at least one.
@@ -118,5 +118,7 @@ export async function readRuns(dir: string): Promise<StoredRun[]> {
   )
   const full = runs.filter(({ record }) => record.trigger === undefined)
   if (full.length === 0) throw new EvalsError('no-runs', `${dir} holds no full runs`)
-  return full.toSorted((a, b) => a.record.startedAt.localeCompare(b.record.startedAt))
+  return full.toSorted(
+    (a, b) => a.record.startedAt.localeCompare(b.record.startedAt) || a.id.localeCompare(b.id),
+  )
 }

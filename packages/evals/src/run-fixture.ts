@@ -77,10 +77,7 @@ export async function runFixture(
       stderr: outcome.result.stderr,
       diff: await diffSince(cwd, fixture.commit, context.exec),
     }
-    const name = `${startedAt.replaceAll(':', '-')}-${harness.name}-${condition.name}`
-    const dir = join(runsDir, fixture.name, name)
-    await mkdir(join(runsDir, fixture.name), { recursive: true })
-    await writeRun(dir, run)
+    const dir = await writeRun(runsDir, run)
     if (maxTurns === undefined) {
       const { record, diff, activation } = run
       const { registration } = record
