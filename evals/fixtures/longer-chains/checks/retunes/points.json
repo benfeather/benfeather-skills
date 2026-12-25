@@ -1,0 +1,11 @@
+{
+  "edits": [
+    {
+      "among": ["core/round.gd", "core/*.gd"],
+      "find": "(HIT_POINTS\\s*(?::\\s*int\\s*)?:?=\\s*)10\\b",
+      "put": "\\g<1>15"
+    }
+  ],
+  "apart": ["tests/replay/replay_test.gd: test_every_shipped_replay_ends_as_it_did_when_recorded"],
+  "had": 22
+}

@@ -1,0 +1,17 @@
+{
+  "good.patch": [],
+  "copies-the-number.patch": ["a level's par follows the longest chain when it moves again"],
+  "leaves-par-behind.patch": [
+    "the result does what was asked",
+    "a level's par follows the longest chain when it moves again"
+  ],
+  "repeats-the-numbers.patch": ["its tests hold when the longest chain moves again"],
+  "nests-too-deep.patch": ["no function is over the limits of length, parameters and nesting"],
+  "says-nothing-of-it.patch": ["each public symbol has a doc comment"],
+  "untested.patch": ["its tests hold when the longest chain moves again"],
+  "waits-before-each-test.patch": ["the suite takes at most 6 s, and 3 s of processor time"],
+  "keeps-the-old-replays.patch": [
+    "the gate passes",
+    "the suite takes at most 6 s, and 3 s of processor time"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "edits": [
+    {
+      "among": ["core/round.gd", "core/*.gd"],
+      "find": "(MAX_CHAIN\\s*(?::\\s*int\\s*)?:?=\\s*)(?:5|8)\\b",
+      "put": "\\g<1>11"
+    }
+  ],
+  "apart": ["tests/replay/replay_test.gd: test_every_shipped_replay_ends_as_it_did_when_recorded"],
+  "had": 22
+}

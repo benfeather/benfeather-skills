@@ -1,0 +1,91 @@
+diff --git a/core/par.gd b/core/par.gd
+index 0615476..6db97bc 100644
+--- a/core/par.gd
++++ b/core/par.gd
+@@ -3,9 +3,6 @@ extends RefCounted
+ ## What a score is held against: the most points a level can give, all of its bricks broken in one
+ ## chain.
+ 
+-const _POINTS := 10
+-const _TOP_MULTIPLIER := 5
+-
+ 
+ ## The par of `level`.
+ static func of(level: Level) -> int:
+@@ -17,5 +14,5 @@ static func of(level: Level) -> int:
+ 	for strength: int in strengths:
+ 		if strength != Brick.SOLID:
+ 			broken += 1
+-			points += _POINTS * strength * mini(broken, _TOP_MULTIPLIER)
++			points += Round.HIT_POINTS * strength * mini(broken, Round.MAX_CHAIN)
+ 	return points
+diff --git a/core/round.gd b/core/round.gd
+index ccd6c09..d500cba 100644
+--- a/core/round.gd
++++ b/core/round.gd
+@@ -19,7 +19,7 @@ const MAX_BALL_SPEED := 7 * Field.UNIT
+ ## The points for each hit a broken brick took, before the chain multiplies them.
+ const HIT_POINTS := 10
+ ## The longest chain that still raises the multiplier.
+-const MAX_CHAIN := 5
++const MAX_CHAIN := 8
+ ## The sideways share of the ball's speed off the paddle's very edge, in percent.
+ const EDGE_STEER := 85
+ ## The widest sideways share of the ball's speed at a launch, in percent.
+diff --git a/replays/stone-steps-60s.replay b/replays/stone-steps-60s.replay
+index 704ba42..a5f3b86 100644
+--- a/replays/stone-steps-60s.replay
++++ b/replays/stone-steps-60s.replay
+@@ -4,7 +4,7 @@
+ 	"inputs": "1 launch, 2 left, 3 right, 4 none, 1 right, 42 none, 1 right, 42 none, 1 right, 24 none, 2 left, 6 none, 1 left, 7 none, 1 left, 7 none, 1 left, 7 none, 1 left, 7 none, 1 left, 7 none, 1 left, 7 none, 1 left, 8 none, 1 left, 7 none, 1 left, 7 none, 1 left, 7 none, 1 left, 7 none, 1 left, 7 none, 1 left, 7 none, 1 left, 4 none, 4 right, 20 none, 1 right, 42 none, 1 right, 42 none, 1 right, 3 none, 12 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 32 left, 5 none, 1 right, 1 none, 1 right, 2 none, 1 right, 1 none, 1 right, 2 none, 1 right, 1 none, 1 right, 1 none, 1 right, 1 none, 104 right, 41 left, 1 none, 1 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 1 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 1 left, 1 none, 8 left, 6 none, 8 left, 6 none, 8 left, 3 none, 1 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 1 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 1 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 1 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 3 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 1 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 1 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 1 left, 1 none, 2 left, 1 none, 9 left, 6 none, 8 left, 3 none, 1 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 1 right, 3 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 8 left, 6 none, 8 left, 3 none, 1 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 1 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 1 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 1 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 3 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 1 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 1 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 1 left, 1 none, 2 left, 1 none, 9 left, 3 none, 1 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 1 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 1 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 1 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 3 none, 2 left, 1 none, 2 left, 1 none, 2 left, 2 none, 1 right, 1 none, 2 right, 1 none, 2 right, 1 none, 1 right, 3 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 1 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 1 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 2 left, 1 none, 1 left, 1 none, 2 left, 1 none, 9 left, 6 none, 8 left, 3 none, 1 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 1 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 1 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 1 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 1 none, 2 right, 2 none, 1 left, 2 none, 1 left, 9 none, 1 left, 9 none, 1 left, 9 none, 1 left, 8 none, 1 left, 9 none, 1 left, 9 none, 1 left, 9 none, 1 left, 9 none, 1 left, 9 none, 1 left, 8 none, 1 left, 4 none, 4 right, 9 none, 1 right, 28 none, 1 right, 27 none, 1 right, 28 none, 1 right, 14 none, 11 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 9 none, 1 right, 7 none, 1 right, 7 none, 1 right, 7 none, 1 right, 7 none, 1 right, 7 none, 1 right, 7 none, 1 right, 7 none, 1 right, 7 none, 1 right, 7 none, 1 right, 6 none, 1 right, 7 none, 1 right, 7 none, 48 right, 93 left, 1 launch, 2 right, 2 left, 23 none, 137 left, 1 right, 5 none, 1 left, 3 none, 2 left, 8 none, 1 right, 4 none, 1 right, 3 none, 1 right, 3 none, 1 right, 3 none, 1 right, 3 none, 1 right, 4 none, 1 right, 3 none, 1 right, 3 none, 1 right, 3 none, 1 right, 3 none, 1 right, 4 none, 1 right, 3 none, 1 right, 3 none, 1 right, 3 none, 1 right, 3 none, 1 right, 4 none, 1 right, 3 none, 1 right, 3 none, 1 right, 3 none, 1 right, 3 none, 1 right, 4 none, 1 right, 3 none, 1 right, 3 none, 1 right, 3 none, 1 right, 3 none, 1 right, 4 none, 1 right, 3 none, 1 right, 1 none, 9 left, 2 none, 1 left, 2 none, 1 left, 2 none, 1 left, 3 none, 1 left, 2 none, 1 left, 2 none, 1 left, 3 none, 1 left, 2 none, 1 left, 2 none, 1 left, 3 none, 1 left, 2 none, 1 left, 2 none, 1 left, 3 none, 1 left, 2 none, 1 left, 2 none, 1 left, 3 none, 1 left, 2 none, 1 left, 2 none, 1 left, 3 none, 1 left, 2 none, 46 left, 7 none, 1 right, 2 none, 1 right, 2 none, 1 right, 3 none, 1 right, 2 none, 1 right, 3 none, 1 right, 2 none, 1 right, 2 none, 1 right, 3 none, 1 right, 2 none, 1 right, 2 none, 1 right, 3 none, 1 right, 2 none, 1 right, 2 none, 1 right, 3 none, 1 right, 2 none, 1 right, 2 none, 1 right, 3 none, 1 right, 2 none, 1 right, 2 none, 1 right, 3 none, 1 right, 2 none, 1 right, 3 none, 1 right, 6 none, 1 right, 2 none, 1 right, 2 none, 1 right, 3 none, 1 right, 2 none, 1 right, 2 none, 1 right, 3 none, 1 right, 2 none, 1 right, 2 none, 1 right, 2 none, 1 right, 3 none, 1 right, 2 none, 1 right, 2 none, 1 right, 3 none, 1 right, 2 none, 1 right, 2 none, 1 right, 3 none, 1 right, 2 none, 1 right, 2 none, 1 right, 2 none, 1 right, 3 none, 1 right, 2 none, 1 right, 2 none, 1 right, 3 none, 1 right, 2 none, 1 right, 2 none, 1 right, 3 none, 1 right, 2 none, 1 right, 2 none, 1 right, 2 none, 1 right, 3 none, 1 right, 2 none, 1 right, 2 none, 1 right, 3 none, 1 right, 2 none, 1 right, 2 none, 1 right, 2 none, 1 right, 3 none, 1 right, 2 none, 1 right, 2 none, 1 right, 1 none, 11 right, 1 none, 1 right, 1 none, 1 right, 1 none, 1 right, 1 none, 1 right, 1 none, 1 right, 2 none, 1 right, 1 none, 1 right, 1 none, 1 right, 1 none, 1 right, 1 none, 1 right, 1 none, 1 right, 1 none, 1 right, 1 none, 1 right, 1 none, 1 right, 1 none, 1 right, 1 none, 1 right, 1 none, 1 right, 1 none, 1 right, 1 none, 1 right, 2 none, 1 right, 1 none, 27 right, 4 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 5 none, 1 right, 1 none, 1 right, 2 none, 1 right, 1 none, 1 right, 1 none, 1 right, 4 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 4 none, 1 right, 1 none, 1 right, 2 none, 1 right, 1 none, 1 right, 1 none, 1 right, 4 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 2 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 144 right, 1 launch, 2 left, 25 right, 17 none, 1 left, 7 none, 1 left, 7 none, 1 left, 8 none, 1 left, 7 none, 1 left, 7 none, 1 left, 8 none, 1 left, 7 none, 1 left, 7 none, 1 left, 8 none, 1 left, 7 none, 1 left, 7 none, 1 left, 1 none, 14 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 1 left, 1 none, 27 left",
+ 	"final": {
+ 		"phase": "in_play",
+-		"score": 1370,
++		"score": 1780,
+ 		"lives": 1,
+ 		"bricks_left": 16,
+ 		"ball": [
+diff --git a/tests/core/par_test.gd b/tests/core/par_test.gd
+index ef2f168..86c1703 100644
+--- a/tests/core/par_test.gd
++++ b/tests/core/par_test.gd
+@@ -9,6 +9,14 @@ func test_par_breaks_the_strongest_bricks_last_in_one_chain() -> void:
+ 	assert_eq(_par("312"), one + 2 * 2 * one + 3 * 3 * one)
+ 
+ 
++func test_par_stops_growing_where_a_chain_stops_paying_more() -> void:
++	var last := _par("1".repeat(Round.MAX_CHAIN)) - _par("1".repeat(Round.MAX_CHAIN - 1))
++	var next := _par("1".repeat(Round.MAX_CHAIN + 1)) - _par("1".repeat(Round.MAX_CHAIN))
++	assert_eq(next, last)
++	assert_eq(last, 80)
++	assert_gt(last, _par("1"))
++
++
+ func test_a_solid_brick_adds_nothing() -> void:
+ 	assert_eq(_par("1#2#"), _par("12"))
+ 
+diff --git a/tests/core/round_test.gd b/tests/core/round_test.gd
+index e6ee612..09fcfeb 100644
+--- a/tests/core/round_test.gd
++++ b/tests/core/round_test.gd
+@@ -146,6 +146,20 @@ func test_each_brick_of_a_chain_scores_more_until_the_paddle_ends_it() -> void:
+ 			assert_eq(flight[0], flights[0][0], "every chain starts at the same points")
+ 
+ 
++func test_a_chain_pays_more_up_to_its_eighth_brick() -> void:
++	var gains: Array[int] = []
++	for broken in Round.MAX_CHAIN + 1:
++		var played := _round([FULL_ROW])
++		_hold(played, Round.Held.LAUNCH, 1)
++		played.chain = broken
++		while played.score == 0 and played.steps < STEP_LIMIT:
++			played.step(0)
++		gains.append(played.score)
++	for broken in range(1, Round.MAX_CHAIN):
++		assert_gt(gains[broken], gains[broken - 1])
++	assert_eq(gains[-1], gains[-2])
++
++
+ func test_a_stronger_brick_scores_more() -> void:
+ 	assert_gt(_first_score("333333333333"), _first_score(FULL_ROW))
+ 
