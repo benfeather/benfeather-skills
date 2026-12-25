@@ -1,8 +1,8 @@
 import { readdir, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import type { Scorecard } from './cohort.ts'
 import { formatScorecard } from './format-scorecard.ts'
-import type { Scorecard } from './scorecard.ts'
 
 /**
  * Writes a scorecard beside its run folders, as JSON and as Markdown for a reader:

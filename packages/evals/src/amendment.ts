@@ -23,24 +23,24 @@ function changedKeys(
 }
 
 /**
- * Lists a fixture's checks.
+ * Lists a fixture's checks or counts by name.
  *
- * @param fixture - The fixture.
- * @returns What each check runs or asks, by its name.
+ * @param named - The checks or counts.
+ * @returns What each runs, asks or looks for, by its name.
  */
-function testsOf(fixture: Fixture): Record<string, string> {
-  return Object.fromEntries(fixture.checks.map(({ name, ...test }) => [name, JSON.stringify(test)]))
+function definitionsOf(named: readonly { readonly name: string }[]): Record<string, string> {
+  return Object.fromEntries(named.map(({ name, ...rest }) => [name, JSON.stringify(rest)]))
 }
 
 /**
- * Finds how a fixture's checks differ from those a run was registered under, by looking for the
+ * Finds how a fixture's checks and counts differ from those a run was registered under, by looking for the
  * version that has the run's own registration. Everything else registered must be as it was.
  *
  * @param fixture - The fixture as it stands.
  * @param run - The run.
  * @param versions - The fixture's earlier versions.
  * @returns The amendment, or null when the run was registered under the fixture as it stands.
- * @throws EvalsError `not-registered` when no version is the run's, or more than checks changed.
+ * @throws EvalsError `not-registered` when no version is the run's, or more than checks and counts changed.
  */
 function amendmentOf(
   fixture: Fixture,
@@ -56,28 +56,30 @@ function amendmentOf(
       `no committed version of ${fixture.name} is the one ${run.dir} was made under, so what changed can't be told`,
     )
   }
-  const { checks, checkFiles } = fixture
-  if (registrationOf({ ...was, checks, checkFiles }) !== registrationOf(fixture)) {
+  const { checks, checkFiles, counts } = fixture
+  if (registrationOf({ ...was, checks, checkFiles, counts }) !== registrationOf(fixture)) {
     throw new EvalsError(
       'not-registered',
-      `${fixture.name}'s rubric, keep rule or graderSeesRun changed after ${run.dir} ran, not its checks alone; restore them, or start a new fixture`,
+      `${fixture.name}'s rubric, keep rule or graderSeesRun changed after ${run.dir} ran, not its checks and counts alone; restore them, or start a new fixture`,
     )
   }
+  const recounted = changedKeys(definitionsOf(was.counts), definitionsOf(counts))
   return {
     from: registrationOf(was),
-    checks: changedKeys(testsOf(was), testsOf(fixture)),
+    checks: changedKeys(definitionsOf(was.checks), definitionsOf(checks)),
     files: changedKeys(was.checkFiles, checkFiles),
+    ...(recounted.length > 0 ? { counts: recounted } : {}),
   }
 }
 
 /**
- * Finds how the fixture's checks differ from those each run was registered under.
+ * Finds how the fixture's checks and counts differ from those each run was registered under.
  *
  * @param fixture - The fixture as it stands.
  * @param runs - The runs.
  * @param exec - Runs git.
  * @returns Each run with its amendment, null for one registered under the fixture as it stands.
- * @throws EvalsError `not-registered` when more than the checks changed for one of them, or no
+ * @throws EvalsError `not-registered` when more than checks and counts changed for one of them, or no
  *   committed version tells.
  */
 export async function amendmentsFor(

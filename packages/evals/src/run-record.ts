@@ -23,7 +23,7 @@ export const RUN_FILES = {
   /** The worktree's change against the pinned commit, committed or not. */
   diff: 'diff.patch',
   /**
-   * What the fixture's checks found, as `check-record.ts` reads it; absent for a trigger run, and
+   * What the fixture's checks and counts found, as `check-record.ts` reads it; absent for a trigger run, and
    * for a run recorded before checks were, until a scorecard replays them.
    */
   checks: 'checks.json',

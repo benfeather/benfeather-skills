@@ -70,3 +70,19 @@ export async function misreadingFixture(work: string, name: string): Promise<Kep
   await rerun(await read())
   return { runsDir, read, rerun, edit }
 }
+
+/**
+ * Declares counts in a kept fixture, over whatever it declared.
+ *
+ * @param kept - The fixture.
+ * @param counts - The counts.
+ * @returns The fixture, read again.
+ */
+export async function declareCounts(
+  kept: KeptFixture,
+  counts: readonly object[],
+): Promise<Fixture> {
+  const { repo, commit, checks, keep } = await kept.read()
+  await kept.edit('fixture.json', JSON.stringify({ repo, commit, checks, keep, counts }))
+  return kept.read()
+}

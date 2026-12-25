@@ -2,11 +2,13 @@ import {
   type Amendment,
   readCheckRecord,
   recordChecksAgain,
+  type RecordedChecks,
   recordFirstChecks,
 } from './check-record.ts'
+import { countBehaviours, type CountedRun } from './count-behaviours.ts'
 import type { Fixture } from './load-fixture.ts'
 import type { StoredRun } from './read-runs.ts'
-import { type CheckContext, type CheckedChange, type CheckResult, runChecks } from './run-checks.ts'
+import { type CheckContext, runChecks } from './run-checks.ts'
 
 /** Whose checks a run gets, and what running them reaches. */
 export interface Checking {
@@ -16,33 +18,52 @@ export interface Checking {
 }
 
 /**
- * Finds what a fixture's checks found on a run, running and recording them only when they never
- * ran, so every scorecard reports the same results.
+ * Runs a fixture's checks on a run and counts its behaviours in it.
+ *
+ * @param fixture - The fixture.
+ * @param run - The run.
+ * @param checking - The fixture's registration and the context.
+ * @param amendment - How its checks and counts differ from those the run was registered under.
+ * @returns The pass, to be recorded; without counts when the fixture declares none.
+ */
+async function makePass(
+  fixture: Fixture,
+  run: CountedRun,
+  checking: Checking,
+  amendment: Amendment | null,
+): Promise<RecordedChecks> {
+  const { registration, context } = checking
+  const results = await runChecks(fixture, run, context)
+  const counts = await countBehaviours(fixture, run, context)
+  const at = context.now().toISOString()
+  return { at, registration, amendment, results, ...(counts.length > 0 ? { counts } : {}) }
+}
+
+/**
+ * Finds what a fixture's checks and counts found on a run, making and recording that pass only
+ * when none was made, so every scorecard reports the same results.
  *
  * @param fixture - The fixture, under whose registration the run stands.
  * @param run - The run.
  * @param checking - The fixture's registration and the context.
- * @returns Each check's outcome.
+ * @returns The pass that stands.
  * @throws EvalsError when the checks haven't run and can't, as {@link runChecks} says.
  */
 export async function checkOnce(
   fixture: Fixture,
-  run: CheckedChange & Pick<StoredRun, 'checks'>,
+  run: CountedRun & Pick<StoredRun, 'checks'>,
   checking: Checking,
-): Promise<readonly CheckResult[]> {
-  const { registration, context } = checking
+): Promise<RecordedChecks> {
   const standing = run.checks.at(-1)
-  if (standing !== undefined) return standing.results
-  const results = await runChecks(fixture, run, context)
-  const first = { at: context.now().toISOString(), registration, amendment: null, results }
-  await recordFirstChecks(run.dir, first)
+  if (standing !== undefined) return standing
+  await recordFirstChecks(run.dir, await makePass(fixture, run, checking, null))
   // Another scorecard may have recorded its own first, and then those results stand.
   return checkOnce(fixture, { ...run, checks: await readCheckRecord(run.dir) }, checking)
 }
 
 /**
- * Runs a fixture's checks on a run again, and records what they find now after what they found
- * before.
+ * Runs a fixture's checks and counts on a run again, and records what they find now after what
+ * they found before.
  *
  * @param fixture - The fixture as it stands.
  * @param run - The run.
@@ -56,8 +77,6 @@ export async function checkAgain(
   run: StoredRun,
   checking: Checking & { readonly amendment: Amendment | null },
 ): Promise<StoredRun> {
-  const { registration, amendment, context } = checking
-  const results = await runChecks(fixture, run, context)
-  const next = { at: context.now().toISOString(), registration, amendment, results }
+  const next = await makePass(fixture, run, checking, checking.amendment)
   return { ...run, checks: await recordChecksAgain(run.dir, run.checks, next) }
 }

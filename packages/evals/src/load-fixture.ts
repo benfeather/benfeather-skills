@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from 'node:util'
 
 import { z } from 'zod'
 
+import { BEHAVIOUR_COUNTS_SCHEMA, type BehaviourCount } from './behaviour-count.ts'
 import { digestFiles, isDir } from './check-files.ts'
 import { EvalsError } from './evals-error.ts'
 import type { Exec } from './exec.ts'
@@ -51,6 +52,8 @@ export interface Fixture {
   readonly checks: readonly Check[]
   /** A SHA-256 hex digest of each file in the checks folder that git doesn't ignore, by path relative to it. */
   readonly checkFiles: Readonly<Record<string, string>>
+  /** The behaviours counted in each run, apart from its score; often none. */
+  readonly counts: readonly BehaviourCount[]
   /** What the grader judges by, verbatim; fixed before the first run. */
   readonly rubric: string
   /** Whether the grader is shown each run's final reply and commands beside its diff; fixed before the first run. */
@@ -72,13 +75,14 @@ const SCHEMA = z.strictObject({
       }),
     ]),
   ),
+  counts: BEHAVIOUR_COUNTS_SCHEMA.default([]),
   keep: KEEP_RULE_SCHEMA,
   graderSeesRun: z.boolean().default(false),
 })
 
 /**
- * Reads a fixture folder: `fixture.json` (repo, commit, checks, keep rule, whether the grader sees the runs), `prompt.md`,
- * `rubric.md`, and the optional `bin/` and `checks/` folders.
+ * Reads a fixture folder: `fixture.json` (repo, commit, checks, behaviour counts, keep rule, whether the
+ * grader sees the runs), `prompt.md`, `rubric.md`, and the optional `bin/` and `checks/` folders.
  * The repo path is resolved against the folder.
  *
  * @param dir - The fixture folder.
@@ -96,7 +100,7 @@ export async function loadFixture(dir: string, exec: Exec): Promise<Fixture> {
       isDir(join(root, FIXTURE_DIRS.bin)),
       digestFiles(join(root, FIXTURE_DIRS.checks), exec),
     ])
-    const { repo, commit, checks, keep, graderSeesRun } = SCHEMA.parse(JSON.parse(json))
+    const { repo, commit, checks, counts, keep, graderSeesRun } = SCHEMA.parse(JSON.parse(json))
     return {
       name: basename(root),
       dir: root,
@@ -106,6 +110,7 @@ export async function loadFixture(dir: string, exec: Exec): Promise<Fixture> {
       bin: hasBin ? join(root, FIXTURE_DIRS.bin) : undefined,
       checks,
       checkFiles,
+      counts,
       rubric,
       graderSeesRun,
       keep,

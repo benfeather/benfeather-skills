@@ -61,6 +61,9 @@ const REPLY = z.union([CLAUDE_REPLY, CODEX_REPLY])
 
 const NO_RESULT = 'no result'
 
+/** The {@link RanCommand.outcome} of a command its harness refused, which never ran. */
+export const REFUSED = 'refused'
+
 /** How Claude Code answers a command that is still running, which it doesn't mark as an error. */
 const STILL_RUNNING =
   /^Command running in background|^Command did not complete within|moved to the background/mu
@@ -93,7 +96,7 @@ function outcomeOf(answer: z.infer<typeof CLAUDE_ANSWER>): string {
   const text = typeof content === 'string' ? content : content.map((part) => part.text).join('\n')
   if (failed) {
     const code = EXIT_CODE.exec(text)?.groups?.['code']
-    return code === undefined ? 'refused' : `exit ${code}`
+    return code === undefined ? REFUSED : `exit ${code}`
   }
   return STILL_RUNNING.test(text) ? 'left running' : 'exit 0'
 }

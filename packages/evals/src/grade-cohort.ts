@@ -1,21 +1,23 @@
-import { checkOnce } from './check-run.ts'
+import { type Checking, checkOnce } from './check-run.ts'
 import { crossPairInputs, type PairShowing } from './cohort-pairs.ts'
+import type { Cohort } from './cohort.ts'
+import { compareCounts } from './compare-counts.ts'
 import type { Harness } from './harness.ts'
 import { inSequence } from './in-sequence.ts'
 import { graderLabel, judgePairs, type PairJudging } from './judge-pairs.ts'
 import type { StoredRun } from './read-runs.ts'
-import type { CheckContext } from './run-checks.ts'
-import { type Cohort, keepVerdicts, summarise, tieVerdict } from './scorecard.ts'
+import { keepVerdicts, summarise, tieVerdict } from './scorecard.ts'
 import { whysOf } from './why.ts'
 
 /**
  * What grading reaches outside itself: what checks reach, who grades each harness's runs, and in
  * how many orders.
  */
-export interface GradingContext extends CheckContext, Pick<PairShowing, 'orders'> {
-  /** The grader for a harness's runs: its harness, whose standard tier is the model it judges on. */
-  readonly graderFor: (harness: string) => Harness
-}
+export type GradingContext = Checking['context'] &
+  Pick<PairShowing, 'orders'> & {
+    /** The grader for a harness's runs: its harness, whose standard tier is the model it judges on. */
+    readonly graderFor: (harness: string) => Harness
+  }
 
 /** A cohort's runs: all of one harness, model and effort, and at least one. */
 export type CohortRuns = readonly [StoredRun, ...StoredRun[]]
@@ -32,7 +34,7 @@ export interface CohortGrading
 }
 
 /**
- * Grades one cohort: reads what the fixture's checks found on each run, then has the grader for
+ * Grades one cohort: reads what the fixture's checks and counts found on each run, then has the grader for
  * the cohort's harness judge every cross-condition pair of runs, blinded, in the context's
  * orders. A stopped grader's pairs are skipped. The same grader then sums up why each settled pair's
  * preferred side was preferred.
@@ -46,17 +48,24 @@ export async function gradeCohort(runs: CohortRuns, grading: CohortGrading): Pro
   const { fixture, labels, registration, log, stops, context } = grading
   const { harness, model, effort } = runs[0].record
   const grader = context.graderFor(harness)
-  const checked = await inSequence(runs, async (run) => ({
+  const passes = await inSequence(runs, async (run) => ({
     run,
-    checks: await checkOnce(fixture, run, { registration, context }),
+    pass: await checkOnce(fixture, run, { registration, context }),
   }))
   const pairs = await crossPairInputs(runs, { fixture, labels, orders: context.orders })
   const judging = { grader, log, stops, context }
   const judgements = await judgePairs(pairs, judging)
-  const conditions = summarise(checked, judgements)
+  const conditions = summarise(
+    passes.map(({ run, pass }) => ({ run, checks: pass.results })),
+    judgements,
+  )
   const verdicts = keepVerdicts(conditions, fixture.keep)
   const tie = tieVerdict(conditions, fixture.keep)
   const conditionOf = new Map(runs.map(({ id, record }) => [id, record.condition]))
+  const counted = passes.map(({ run, pass }) => ({
+    condition: run.record.condition,
+    counts: pass.counts,
+  }))
   return {
     harness,
     model,
@@ -69,5 +78,8 @@ export async function gradeCohort(runs: CohortRuns, grading: CohortGrading): Pro
     tie,
     why: await whysOf({ verdicts, tie, judgements }, conditionOf, judging),
     judgements,
+    ...(fixture.counts.length > 0
+      ? { counts: compareCounts(fixture.counts, counted, fixture.keep.baseline) }
+      : {}),
   }
 }

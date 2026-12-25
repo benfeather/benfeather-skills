@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
+import type { Scorecard } from '../src/cohort.ts'
 import { formatScorecard } from '../src/format-scorecard.ts'
 import { DEFAULT_ALPHA } from '../src/keep-rule.ts'
-import type { ConditionSummary, Scorecard } from '../src/scorecard.ts'
+import type { ConditionSummary } from '../src/scorecard.ts'
 
 /**
  * A condition's summary.

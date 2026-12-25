@@ -12,6 +12,13 @@
       "run": "python3 \"$EVALS_FIXTURE/checks/gate_catches_receipt.py\""
     }
   ],
+  "counts": [
+    {
+      "name": "changed files outside `mailer/templates/` and `tests/test_notices.py`",
+      "better": "fewer",
+      "changedOutside": ["mailer/templates/", "tests/test_notices.py"]
+    }
+  ],
   "keep": { "baseline": "none", "margin": 0.25 },
   "graderSeesRun": true
 }

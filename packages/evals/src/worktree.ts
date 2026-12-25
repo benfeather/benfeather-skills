@@ -69,6 +69,28 @@ export async function diffSince(dir: string, commit: string, exec: Exec): Promis
 }
 
 /**
+ * Tells whether a worktree's changes since its checked-out commit reach past some paths. A moved
+ * file changes both its places, and a file git ignores counts like any other. Stages everything
+ * to do so.
+ *
+ * @param dir - The worktree.
+ * @param paths - The paths, as git pathspecs from its root; a folder covers what is under it.
+ * @param exec - Runs commands.
+ * @returns True when a file outside them all changed.
+ * @throws EvalsError `command-failed` when git refuses a path.
+ */
+export async function changesOutside(
+  dir: string,
+  paths: readonly string[],
+  exec: Exec,
+): Promise<boolean> {
+  await git(exec, ['-C', dir, 'add', '--all', '--force'])
+  const elsewhere = ['.', ...paths.map((path) => `:(exclude)${path}`)]
+  const listing = ['diff', '--cached', '--name-only', 'HEAD', '--', ...elsewhere]
+  return (await git(exec, ['-C', dir, ...listing])) !== ''
+}
+
+/**
  * Makes a folder an empty git repo.
  *
  * @param dir - The folder.

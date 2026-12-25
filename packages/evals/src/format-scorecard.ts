@@ -1,12 +1,13 @@
 import type { Unreadable } from './grader-answer.ts'
 import { alphaOf, type KeepRule } from './keep-rule.ts'
+import type { Cohort, Scorecard } from './cohort.ts'
+import { countSection } from './format-counts.ts'
 import { recheckLines } from './format-rechecks.ts'
 import { reachText } from './format-reach.ts'
+import { pValue } from './p-value.ts'
 import {
-  type Cohort,
   type ConditionSummary,
   type KeepVerdict,
-  type Scorecard,
   type Skipped,
   type TieVerdict,
   type Why,
@@ -33,19 +34,6 @@ function percent(value: number | null): string {
  */
 function score(value: number | null): string {
   return value === null ? NONE : value.toFixed(2)
-}
-
-/** The smallest p-value shown as a number; a smaller one reads as under it, never as zero. */
-const SMALLEST_P = 0.001
-
-/**
- * Formats a p-value to three places.
- *
- * @param value - A p-value.
- * @returns The text, such as `p 0.015`.
- */
-function pValue(value: number): string {
-  return value < SMALLEST_P ? `p < ${SMALLEST_P}` : `p ${value.toFixed(3)}`
 }
 
 /**
@@ -178,6 +166,7 @@ function section(cohort: Cohort): string {
       : [
           `- ${cohort.grader} stopped: ${cohort.stopped}. Rerun the scorecard once it is back to ask for the skipped judgements`,
         ]),
+    ...(cohort.counts === undefined ? [] : [`\n${countSection(cohort.counts)}`]),
     ...cohort.why.map((why) => `\n${whySection(why)}`),
   ].join('\n')
 }
@@ -185,8 +174,8 @@ function section(cohort: Cohort): string {
 /**
  * Formats a scorecard for a reader: which runs' checks were amended or replayed, then per cohort, a table of conditions (word count, mean score
  * with its spread, check pass rate, median turns and tokens, activation rate), how each
- * condition's skills were reached, each keep verdict and the tie pair's, with the margin and p-value it rests on, then why each pair's preferred
- * side was preferred.
+ * condition's skills were reached, each keep verdict and the tie pair's, with the margin and p-value it rests on, then its behaviour counts, if
+ * any, and why each pair's preferred side was preferred.
  *
  * @param scorecard - The scorecard.
  * @returns Markdown.

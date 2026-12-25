@@ -21,7 +21,7 @@ export interface StoredRun {
   /** The skill files it opened, as `activation.json` lists them. */
   readonly activation: z.infer<typeof ACTIVATION_SCHEMA>
   readonly diff: string
-  /** What the fixture's checks found on it; empty until they have run. */
+  /** What the fixture's checks and counts found on it; empty until they have run. */
   readonly checks: CheckRecord
 }
 
