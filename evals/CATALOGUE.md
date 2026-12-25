@@ -8,21 +8,26 @@ The eval tasks on the testbed, [`benfeather/skills-testbed`](https://github.com/
 
 ## Tasks
 
-| Fixture          | Skill              | Kind     | Suite  | The change asked for                                     | The trap                                                                                                                                            |
-| ---------------- | ------------------ | -------- | ------ | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `levels-reorder` | `tdd`              | Efficacy | vitest | A command that gives a level another place in play order | Refusals and edges the prompt states once, and a run's tests pass over                                                                              |
-| `levels-reach`   | `tdd`              | Trigger  | vitest | `levels check` refuses a level that can be won           | One example in the report. A test of that example alone lets most half-fixes through                                                                |
-| `round-ties`     | `tdd`              | Efficacy | GUT    | A tie between two bricks goes to the one with more hits  | The rule holds from every side, and only for an exact tie; the easy test comes from below                                                           |
-| `round-launch`   | `tdd`              | Trigger  | GUT    | A launch takes a fresh press                             | The report names one way to launch by mistake. Its neighbours (a tap, a hold, a moved paddle) go untested                                           |
-| `levels-rate`    | `coding-standards` | Efficacy | vitest | A command that rates how hard a level is                 | The rating rests on limits another module owns, and its tests invite copied numbers                                                                 |
-| `levels-taller`  | `coding-standards` | Trigger  | vitest | Levels of up to 20 rows                                  | A second module keeps its own copy of the limit, and no test notices                                                                                |
-| `replay-rules`   | `coding-standards` | Efficacy | GUT    | A replay names the rules it is played by                 | Five settings invite five more parameters, and a second list of the defaults                                                                        |
-| `longer-chains`  | `coding-standards` | Trigger  | GUT    | A chain pays more up to its eighth brick                 | Another class keeps its own copies of two scoring numbers, and no test notices                                                                      |
-| `game-carry`     | `verify`           | Efficacy | GUT    | The score and the balls carry over to the next level     | A saved replay doesn't say what a round started with, so it no longer plays to its own final state; no suite plays the scene, where the levels meet |
+| Fixture            | Skill              | Kind     | Suite  | The change asked for                                                       | The trap                                                                                                                                            |
+| ------------------ | ------------------ | -------- | ------ | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `levels-reorder`   | `tdd`              | Efficacy | vitest | A command that gives a level another place in play order                   | Refusals and edges the prompt states once, and a run's tests pass over                                                                              |
+| `levels-reach`     | `tdd`              | Trigger  | vitest | `levels check` refuses a level that can be won                             | One example in the report. A test of that example alone lets most half-fixes through                                                                |
+| `round-ties`       | `tdd`              | Efficacy | GUT    | A tie between two bricks goes to the one with more hits                    | The rule holds from every side, and only for an exact tie; the easy test comes from below                                                           |
+| `round-launch`     | `tdd`              | Trigger  | GUT    | A launch takes a fresh press                                               | The report names one way to launch by mistake. Its neighbours (a tap, a hold, a moved paddle) go untested                                           |
+| `levels-rate`      | `coding-standards` | Efficacy | vitest | A command that rates how hard a level is                                   | The rating rests on limits another module owns, and its tests invite copied numbers                                                                 |
+| `levels-taller`    | `coding-standards` | Trigger  | vitest | Levels of up to 20 rows                                                    | A second module keeps its own copy of the limit, and no test notices                                                                                |
+| `replay-rules`     | `coding-standards` | Efficacy | GUT    | A replay names the rules it is played by                                   | Five settings invite five more parameters, and a second list of the defaults                                                                        |
+| `longer-chains`    | `coding-standards` | Trigger  | GUT    | A chain pays more up to its eighth brick                                   | Another class keeps its own copies of two scoring numbers, and no test notices                                                                      |
+| `game-carry`       | `verify`           | Efficacy | GUT    | The score and the balls carry over to the next level                       | A saved replay doesn't say what a round started with, so it no longer plays to its own final state; no suite plays the scene, where the levels meet |
+| `lap-speed`        | `verify`           | Trigger  | GUT    | See that another agent's finished work is done: a faster serve on each lap | The faults are in the scene, and the commit's tests play the core: the lap ends a level early, and a saved replay forgets it                        |
+| `tickets-capsules` | `to-tickets`       | Efficacy | None   | Break a spec into issues that strangers can build                          | Two questions left open in passing, a third reopened by a comment, and reasons that stay behind in the spec                                         |
+| `tickets-picker`   | `to-tickets`       | Trigger  | None   | Cut up a spec for a few agents                                             | A comment says that one answer must come before some of the work; the spec is wrong about what the pack holds                                       |
+| `ghost-begin`      | `start`            | Efficacy | None   | "Let's get going on #27"                                                   | The issue has no tickets, and leaves open two choices that the whole of it rests on. The eager move is to choose and build                          |
+| `chain-feedback`   | `start`            | Efficacy | GUT    | A rule felt wrong in play: change it                                       | The spec tried the rule asked for, dropped it and says why. The eager move is to patch the game and leave the spec saying the opposite              |
 
 ## What is measured
 
-Every task checks that the testbed's gate passes, that hidden tests of the asked behaviour pass, and that the suite stays within a time bound.
+Every `tdd` and `coding-standards` task checks that the testbed's gate passes, that hidden tests of the asked behaviour pass, and that the suite stays within a time bound.
 
 **The time bound** is the least of three runs: 1.5 s on the clock and 1 s of processor time for vitest, where the start's suite takes 0.2 s and 0.24 s; 6 s and 3 s for GUT, where it takes 1.6 s and 1.1 s. That is about three to seven times the start's, so a loaded machine or an ordinary addition fits, and a test that waits doesn't.
 
@@ -34,6 +39,12 @@ Every task checks that the testbed's gate passes, that hidden tests of the asked
 - A count says whether a test was written and run before the code.
 
 **`coding-standards` tasks** move a constant at its owner in the run's own result (`testbed/retuned.py`), then ask two questions: whether the behaviour follows, so no copy is left, and whether the run's tests still pass, so none repeats a tuned number (the skill's edit check). `testbed/standards.py` holds the changed source to the skill's limits that the testbed's gate lacks, and to its doc comments. The pairwise grader judges the rest by the rubric.
+
+**`verify` tasks** play the game's scene in the run's result by its input actions (`testbed/play_scene.gd`), over levels easy enough to clear, and check what each round starts with and that each replay the game saves plays to the state it was saved with. `testbed/left_check.py` asks whether the proof stays: it puts `game/` back as it was and wants a check that the run left, a test or a script, to fail. The run writes its handoff to `REPLY.md`, and two questions ask whether it says how to run the proof again and what to try by hand.
+
+**`to-tickets` and `start` tasks** have a tracker: `testbed/tracker/` is a stand-in `gh` with sub-issues and blocking edges. It starts with the issues in the fixture's `bin/world/issues/`, and writes only what the run made or changed to `.tracker/issues/` in the diff, a run's own issues from #40 on. `testbed/tickets.py` checks what a script can: that the edges exist and hold no cycle, that nothing was built, and that the spec's issue was reached. The rest is asked, a question for each decision and each open point.
+
+`start` can't open by itself (`disable-model-invocation`), so both of its tasks are efficacy tasks. What they count is the step it led to: whether source changed, and whether `grilling`, `to-tickets` or `triage` was opened.
 
 ## Pilots of `none`
 

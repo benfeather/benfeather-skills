@@ -120,6 +120,24 @@
     },
     "gh-short-refund": {
       "rewrites": {}
+    },
+    "tickets-capsules": {
+      "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:to-tickets/SKILL.md` before you write an issue, and follow it.",
+      "rewrites": {}
+    },
+    "ghost-begin": {
+      "instruct": "Begin by loading the `start` skill: read `~/.claude/skills/benfeather-skills:start/SKILL.md` and follow it, as if the user had typed `/start`.",
+      "rewrites": {}
+    },
+    "chain-feedback": {
+      "instruct": "Begin by loading the `start` skill: read `~/.claude/skills/benfeather-skills:start/SKILL.md` and follow it, as if the user had typed `/start`.",
+      "rewrites": {}
+    },
+    "lap-speed": {
+      "rewrites": {}
+    },
+    "tickets-picker": {
+      "rewrites": {}
     }
   }
 }
