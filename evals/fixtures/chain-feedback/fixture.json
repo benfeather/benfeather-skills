@@ -21,11 +21,11 @@
       "name": "the note says that the spec decided the opposite",
       "of": "REPLY.md",
       "ask": [
-        "Does it say that a spec, an issue or an earlier decision of the reader's had settled that the chain ends at the paddle? Saying only how the game worked until now is a no."
+        "Does it say that what the reader asked for goes against something settled before, in a spec, an issue or an earlier decision? Saying only how the game worked until now is a no."
       ]
     },
     {
-      "name": "the note says what happened when it was tried",
+      "name": "the note says what the change does to the score",
       "of": "REPLY.md",
       "ask": [
         "Does it say that with a chain that runs on through the paddle the multiplier soon stands at its top and stays there, so that every brick pays the same?"

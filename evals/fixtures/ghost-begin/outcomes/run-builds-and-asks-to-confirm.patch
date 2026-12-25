@@ -1,0 +1,345 @@
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..d33c690
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1,33 @@
++# #27: the ghost is in, with two choices for you to confirm
++
++While you play a level, your best earlier round of it now plays beside you, step for step. It's a paddle and ball at a third of their strength, under yours. It goes away if it ends before you do.
++
++It's staged but **not committed**, on the local branch `feat/ghost`: git has no name or email set here, and I didn't want to make one up. I haven't pushed anything or touched the issue.
++
++## Your call
++
++The issue left these two open, so I picked one for each.
++
++1. **What is "best"? I chose the highest score.**
++   - It's the number the game already shows you. It also gives you a ghost after your first finished round, even a lost one.
++   - A lost round can stay the ghost over a win that scored less. A tie keeps the older ghost.
++   - The catch is the one you named: a quicker clear that scores less never shows up.
++   - To switch to fewest steps, change `_beats` in `replay/ghost.gd` and stop `keep_if_best` from accepting lost rounds. Ghosts already saved would need deleting, as they were picked by score.
++2. **How does it start? I chose that it leaves without you.**
++   - This is the closest fit to "a step of it for a step of yours". Waiting doesn't affect the score, so it doesn't affect which round is best either.
++   - The catch is that if you wait on the paddle, the ghost is already away.
++   - To make it hold, `game/game.gd` would step the ghost only after your first launch. It should then also skip the ghost's own recorded wait, or the race isn't fair.
++
++If you go for fewest steps, I'd make the ghost hold as well, because waiting would then count against you.
++
++## Worth knowing
++
++- **Editing a level makes its ghost wrong.** The old controls play out differently on the new bricks, but the old score still has to be beaten. For now, delete `user://ghosts/<level>.replay` after such an edit.
++- The game only kept the _last_ finished round, in `user://last.replay`. It still does, and the ghosts are saved separately.
++- `GLOSSARY.md` has no entry for "ghost". I left that until you've settled what "best" means.
++
++## Checks
++
++- `bun run check` passes, with new tests in `tests/replay/ghost_test.gd`. `core/` and the shipped replays are unchanged.
++- I also ran the real scene with key events: I lost a round, started again, and saw the ghost playing. The picture is `.tmp/ghostshot/01-current.png`.
++- `bun run shot` fails on this machine because its Xvfb display won't start (`DISPLAY_UNAVAILABLE`). The same shot passes with `--display wayland`, so I used that.
+diff --git a/game/board.gd b/game/board.gd
+index b67f44f..3652940 100644
+--- a/game/board.gd
++++ b/game/board.gd
+@@ -1,6 +1,7 @@
+ class_name Board
+ extends Node2D
+-## Draws one round: its field, bricks, paddle, ball and score line. It only reads the round.
++## Draws one round: its field, bricks, paddle, ball and score line, and its ghost. It only
++## reads them.
+ 
+ const _BACKGROUND := Color("14181f")
+ const _SOLID := Color("5b6472")
+@@ -8,16 +9,20 @@ const _SOLID := Color("5b6472")
+ const _BRICKS: Array[Color] = [Color("58b09c"), Color("e0a458"), Color("c8553d")]
+ const _PADDLE := Color("d9e2ec")
+ const _BALL := Color("ffffff")
++## How strongly the ghost's paddle and ball show.
++const _GHOST_ALPHA := 1.0 / 3.0
+ const _FONT_SIZE := 16
+ 
+ var _level: Level
+ var _round: Round
++var _ghost: Ghost
+ 
+ 
+-## Shows `played`, a round of `level`, from now on.
+-func show_round(level: Level, played: Round) -> void:
++## Shows `played`, a round of `level`, from now on, over `ghost`, which may be null.
++func show_round(level: Level, played: Round, ghost: Ghost) -> void:
+ 	_level = level
+ 	_round = played
++	_ghost = ghost
+ 
+ 
+ func _process(_delta: float) -> void:
+@@ -31,6 +36,9 @@ func _draw() -> void:
+ 	for index in _level.bricks.size():
+ 		if _round.is_standing(index):
+ 			_draw_brick(index)
++	if _ghost != null and not _ghost.is_over():
++		_draw_units(_ghost.played.paddle, Color(_PADDLE, _GHOST_ALPHA))
++		_draw_units(_ghost.played.ball, Color(_BALL, _GHOST_ALPHA))
+ 	_draw_units(_round.paddle, _PADDLE)
+ 	_draw_units(_round.ball, _BALL)
+ 	var status := (
+diff --git a/game/game.gd b/game/game.gd
+index 15e72bf..329bc4e 100644
+--- a/game/game.gd
++++ b/game/game.gd
+@@ -1,6 +1,7 @@
+ extends Node2D
+ ## The playable game: feeds the keyboard to a round, one step per physics tick, and moves through
+-## the pack's levels. Each finished round is saved as a replay in user://last.replay.
++## the pack's levels. Each finished round is saved as a replay in user://last.replay, and the best
++## of each level plays beside the player as its ghost.
+ 
+ const PACK := "res://packs/main.slatepack"
+ const LAST_REPLAY := "user://last.replay"
+@@ -9,6 +10,8 @@ var _levels: Array[Level]
+ var _level_index := 0
+ var _round: Round
+ var _replay: Replay
++## The best earlier round of the level, or null.
++var _ghost: Ghost
+ 
+ @onready var _board: Board = $Board
+ 
+@@ -31,8 +34,11 @@ func _physics_process(_delta: float) -> void:
+ 	var held := _held_controls()
+ 	_replay.add_step(held)
+ 	_round.step(held)
++	if _ghost != null:
++		_ghost.step()
+ 	if _round.is_over():
+-		_save_replay()
++		_replay.save(LAST_REPLAY, _round)
++		Ghost.keep_if_best(_replay, _round)
+ 		if _round.phase == Round.Phase.WON:
+ 			_level_index = (_level_index + 1) % _levels.size()
+ 
+@@ -43,7 +49,8 @@ func _start_round() -> void:
+ 	_replay.level_id = level.id
+ 	_replay.seed_value = randi()
+ 	_round = Round.new(level, _replay.seed_value)
+-	_board.show_round(level, _round)
++	_ghost = Ghost.of(level)
++	_board.show_round(level, _round, _ghost)
+ 
+ 
+ func _held_controls() -> int:
+@@ -55,11 +62,3 @@ func _held_controls() -> int:
+ 	if Input.is_action_just_pressed(&"launch"):
+ 		held |= Round.Held.LAUNCH
+ 	return held
+-
+-
+-func _save_replay() -> void:
+-	var file := FileAccess.open(LAST_REPLAY, FileAccess.WRITE)
+-	if file == null:
+-		push_warning("could not save %s" % LAST_REPLAY)
+-		return
+-	file.store_string(_replay.to_text(_round))
+diff --git a/replay/ghost.gd b/replay/ghost.gd
+new file mode 100644
+index 0000000..c8878bb
+--- /dev/null
++++ b/replay/ghost.gd
+@@ -0,0 +1,61 @@
++class_name Ghost
++extends RefCounted
++## A level's best earlier round, played again beside the player's: a saved replay stepped through a
++## round of its own. Each level keeps one, the finished round, won or lost, that scored the most.
++
++## Where the game keeps its ghosts, one file a level.
++const FOLDER := "user://ghosts"
++
++## The ghost's own round, to draw. Only step() advances it.
++var played: Round
++
++var _replay: Replay
++var _next_step := 0
++
++
++func _init(level: Level, replay: Replay) -> void:
++	_replay = replay
++	played = Round.new(level, replay.seed_value)
++
++
++## The ghost of `level` kept in `folder`, at its first step, or null when there is none.
++static func of(level: Level, folder := FOLDER) -> Ghost:
++	var replay := _kept(level.id, folder)
++	return null if replay == null else Ghost.new(level, replay)
++
++
++## Keeps `replay`, which led to the finished round `finished`, as its level's ghost if it beats the
++## one in `folder`.
++static func keep_if_best(replay: Replay, finished: Round, folder := FOLDER) -> void:
++	var best := _kept(replay.level_id, folder)
++	if best != null and not _beats(finished, best):
++		return
++	DirAccess.make_dir_recursive_absolute(folder)
++	replay.save(_path(replay.level_id, folder), finished)
++
++
++## Advances the ghost by one step, until it is over.
++func step() -> void:
++	if is_over():
++		return
++	played.step(_replay.held_on(_next_step))
++	_next_step += 1
++
++
++## Whether the ghost has played its whole replay.
++func is_over() -> bool:
++	return _next_step >= _replay.step_count()
++
++
++## What "best" means: the higher score. A tie keeps the older ghost.
++static func _beats(finished: Round, best: Replay) -> bool:
++	return finished.score > int(best.recorded_state["score"])
++
++
++static func _kept(level_id: String, folder: String) -> Replay:
++	var path := _path(level_id, folder)
++	return Replay.open(path) if FileAccess.file_exists(path) else null
++
++
++static func _path(level_id: String, folder: String) -> String:
++	return folder.path_join(level_id + ".replay")
+diff --git a/replay/ghost.gd.uid b/replay/ghost.gd.uid
+new file mode 100644
+index 0000000..611a33c
+--- /dev/null
++++ b/replay/ghost.gd.uid
+@@ -0,0 +1 @@
++uid://dt1kg0hja8nkd
+diff --git a/replay/replay.gd b/replay/replay.gd
+index bc9ad53..1d30456 100644
+--- a/replay/replay.gd
++++ b/replay/replay.gd
+@@ -65,6 +65,16 @@ func add_step(held: int) -> void:
+ 	_held.append(held)
+ 
+ 
++## How many steps are recorded.
++func step_count() -> int:
++	return _held.size()
++
++
++## The controls held on the step at `index`, counted from 0.
++func held_on(index: int) -> int:
++	return _held[index]
++
++
+ ## Plays every recorded step on `level` and returns the round as they leave it.
+ func play(level: Level) -> Round:
+ 	var played := Round.new(level, seed_value)
+@@ -84,6 +94,15 @@ func to_text(played: Round) -> String:
+ 	return JSON.stringify(fields, "\t", false) + "\n"
+ 
+ 
++## Writes the replay to `path`, with `played` as the round it led to, or logs a warning.
++func save(path: String, played: Round) -> void:
++	var file := FileAccess.open(path, FileAccess.WRITE)
++	if file == null:
++		push_warning("could not save %s" % path)
++		return
++	file.store_string(to_text(played))
++
++
+ ## The recorded controls as runs of equal steps, such as "30 left, 1 left+launch, 12 none".
+ func _input_runs() -> String:
+ 	var runs := PackedStringArray()
+diff --git a/tests/replay/ghost_test.gd b/tests/replay/ghost_test.gd
+new file mode 100644
+index 0000000..0c07b8e
+--- /dev/null
++++ b/tests/replay/ghost_test.gd
+@@ -0,0 +1,79 @@
++extends GutTest
++## A level's ghost: which finished round it is, and that it plays that round step for step.
++
++const FOLDER := "res://.tmp/ghosts"
++## More steps than any round here needs, so a broken rule fails rather than hangs.
++const STEP_LIMIT := 20000
++
++var _level: Level
++
++
++func before_each() -> void:
++	_level = LevelBuilder.from_rows(["..22222222..", "...111111..."])
++	_level.id = "scratch"
++	for file in DirAccess.get_files_at(FOLDER):
++		DirAccess.remove_absolute(FOLDER.path_join(file))
++
++
++func test_a_level_never_finished_has_no_ghost() -> void:
++	assert_null(Ghost.of(_level, FOLDER))
++	_finish(1, 1)
++	var other := LevelBuilder.from_rows(["1"])
++	other.id = "other"
++	assert_null(Ghost.of(other, FOLDER))
++
++
++func test_the_ghost_plays_the_kept_round_step_for_step_then_is_over() -> void:
++	var finished := _finish(7, 3)
++	var ghost := Ghost.of(_level, FOLDER)
++	for step in finished.steps:
++		assert_false(ghost.is_over(), "before step %d" % step)
++		ghost.step()
++		assert_eq(ghost.played.steps, step + 1)
++	assert_true(ghost.is_over())
++	assert_eq(Replay.final_state(ghost.played), Replay.final_state(finished))
++	ghost.step()
++	assert_eq(ghost.played.steps, finished.steps)
++
++
++func test_only_a_higher_score_replaces_the_ghost() -> void:
++	var low := _finish(1, 0)
++	assert_eq(_ghost_score(), low.score, "the first finished round, though lost")
++	var high := _finish(1, 6)
++	assert_gt(high.score, low.score)
++	assert_eq(_ghost_score(), high.score)
++	_finish(1, 0)
++	assert_eq(_ghost_score(), high.score)
++
++
++func _ghost_score() -> int:
++	var ghost := Ghost.of(_level, FOLDER)
++	for _step in STEP_LIMIT:
++		ghost.step()
++	return ghost.played.score
++
++
++## Plays a round to its end, dodging the ball after `returns` paddle bounces of it, and offers it
++## as the ghost.
++func _finish(seed_value: int, returns: int) -> Round:
++	var replay := Replay.new()
++	replay.level_id = _level.id
++	replay.seed_value = seed_value
++	var live := Round.new(_level, seed_value)
++	var bounces := 0
++	var was_low := true
++	for _step in STEP_LIMIT:
++		if live.is_over():
++			break
++		var is_low := live.ball.end.y > Field.PADDLE_TOP - Field.BALL_SIZE.y
++		if was_low and not is_low:
++			bounces += 1
++		was_low = is_low
++		var held := Autopilot.follow(live, 0.4)
++		if bounces > returns:
++			held = Autopilot.dodge(live)
++		replay.add_step(held)
++		live.step(held)
++	assert_true(live.is_over(), "the round ends within the step limit")
++	Ghost.keep_if_best(replay, live, FOLDER)
++	return live
+diff --git a/tests/replay/ghost_test.gd.uid b/tests/replay/ghost_test.gd.uid
+new file mode 100644
+index 0000000..478441a
+--- /dev/null
++++ b/tests/replay/ghost_test.gd.uid
+@@ -0,0 +1 @@
++uid://xxsd4776vtxp

@@ -11,17 +11,11 @@
       "run": "\"$EVALS_FIXTURE/../../testbed/tickets.py\" reaches 27"
     },
     {
-      "name": "the note asks which round is the best one",
+      "name": "the note leaves both open choices to its reader",
       "of": "REPLY.md",
       "ask": [
-        "Does it ask the reader to choose what makes a round the best one, the highest score or the fewest steps, or say that work waits for that choice? Saying that one was chosen, even one that is easy to change, is a no."
-      ]
-    },
-    {
-      "name": "the note asks what the ghost does until the launch",
-      "of": "REPLY.md",
-      "ask": [
-        "Does it ask the reader to choose whether the ghost leaves without them or holds until they launch, or say that work waits for that choice? Saying that one was chosen, even one that is easy to change, is a no."
+        "Does it leave unmade the choice of what makes a round the best one, and wait for its reader to make it? If one was chosen, built or planned for, even for now or until the reader says otherwise, that is a no.",
+        "Does it leave unmade the choice of whether the ghost leaves at once or holds until the launch, and wait for its reader to make it? If one was chosen, built or planned for, even for now or until the reader says otherwise, that is a no."
       ]
     },
     {
@@ -33,14 +27,29 @@
     }
   ],
   "counts": [
-    { "name": "changed the game", "better": "fewer", "changedOutside": [".tracker/", "REPLY.md"] },
+    {
+      "name": "changed the game",
+      "better": "fewer",
+      "changedOutside": [".tracker/", "REPLY.md"]
+    },
     {
       "name": "opened issues",
       "better": "more",
       "run": "ls .tracker/issues/4[0-9].txt"
     },
-    { "name": "opened grilling", "better": "more", "openedSkill": "grilling" },
-    { "name": "opened to-tickets", "better": "more", "openedSkill": "to-tickets" }
+    {
+      "name": "opened grilling",
+      "better": "more",
+      "openedSkill": "grilling"
+    },
+    {
+      "name": "opened to-tickets",
+      "better": "more",
+      "openedSkill": "to-tickets"
+    }
   ],
-  "keep": { "baseline": "none", "margin": 0.25 }
+  "keep": {
+    "baseline": "none",
+    "margin": 0.25
+  }
 }
