@@ -87,8 +87,9 @@ async function command(
   failing = 'no check',
 ): Promise<PilotReport> {
   const runs = join(work, name)
-  const run = { condition: 'none', harness: 'claude', diff: GREET_FIX, costUsd: 0.5 }
-  await writeFakeRuns(runs, fixture!, [run, run, run, run])
+  const { condition = 'none' } = flags
+  const run = { condition, harness: 'claude', diff: GREET_FIX, costUsd: 0.5 }
+  await writeFakeRuns(runs, fixture!, [run, run, run, run], condition === 'none' ? 0 : 30)
   const exec: typeof inProcessExec = (line, options) =>
     line[0] === 'claude'
       ? Promise.resolve(answer)
@@ -108,22 +109,43 @@ async function command(
 
 describe('the pilot command', () => {
   it('reports the checks, the size to use and the costs of recorded runs', async () => {
-    const { report, ok } = await command('reports', TIED)
+    const { report, ok } = await command('reports', judging('A'), { margin: '1' })
     expect(ok).toBe(true)
     expect(report).toContain('0 made now')
     expect(report).toContain(`| ${fixture!.checks[0]?.name} | 4 of 4 |`)
     expect(report).toContain('**Flagged:**')
-    expect(report).toContain('**Recommended:** 3 runs per condition')
-    expect(report).toContain('**Nothing measured:**')
-    // 4 × $0.50 + 6 × $0.02, then 6 × $0.50 + 9 × $0.02.
+    expect(report).toMatch(/\*\*Recommended:\*\* \d+ runs per condition/u)
+    expect(report).toContain('pilot the candidate condition too.')
+    // 4 × $0.50 + 6 × $0.02.
     expect(report).toContain('$2.12 (4 runs, 6 judgements)')
-    expect(report).toContain('$3.18 (6 runs, 9 judgements)')
+    expect(report).toContain('Forecast')
   })
 
-  it('says the size rests on the other condition varying as much, once verdicts differ', async () => {
-    const { report } = await command('varied', judging('A'))
-    expect(report).toContain("vary as none's do")
-    expect(report).not.toContain('Nothing measured')
+  it('gives no size when nothing was measured, and says which condition to pilot for one', async () => {
+    const { report, ok } = await command('tied', TIED)
+    expect(ok).toBe(true)
+    expect(report).toContain('**No size recommended:** nothing was measured')
+    expect(report).toContain('Pilot the candidate condition for a size.')
+    expect(report).not.toContain('**Recommended:**')
+    expect(report).not.toContain('Forecast')
+  })
+
+  it('takes the larger size of the conditions piloted, saying which set it', async () => {
+    await command('both', TIED)
+    const { report } = await command('both', judging('A'), { condition: 'current' })
+    const [, size] = /\*\*Recommended:\*\* (\d+) runs/u.exec(report) ?? []
+    expect(report).toContain(`**Sample size:** ${size} runs per condition, set by current`)
+    expect(report).toContain('none: nothing measured')
+    expect(report).not.toContain('pilot none')
+  })
+
+  it('names a pilot that has no size, and the baseline when only the candidate is piloted', async () => {
+    const candidate = { condition: 'current' }
+    await command('failed-first', LIMITED)
+    const both = await command('failed-first', judging('A'), candidate)
+    expect(both.report).toContain('none: no size')
+    const alone = await command('candidate-alone', TIED, candidate)
+    expect(alone.report).toContain('Pilot none for a size.')
   })
 
   it('flags no checks of which some pass', async () => {
@@ -139,7 +161,7 @@ describe('the pilot command', () => {
     const { report, ok } = await command('stopped', LIMITED)
     expect(ok).toBe(false)
     expect(report).toContain(USAGE_LIMIT)
-    expect(report).toContain('**No size recommended:**')
+    expect(report).toContain('**No size recommended:** fewer than 3')
     expect(report).toContain('Left out')
     expect(report).toContain('an unknown cost')
   })

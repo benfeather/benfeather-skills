@@ -94,19 +94,21 @@ command exits 1. Rerun it later to ask only for the skipped and failed judgement
 
 Admits a task before a cohort is paid for, from --count runs (default 6) of one
 condition (default none). Reads the condition's recorded runs, and makes only those
-missing, as run does. Prints how often each check passed, flagging checks that every
-run passes or none does; judges each pair of the runs once, leanly for a Claude
-grader; and from how the verdicts vary prints what a cohort of each size can tell,
-and the fewest runs per condition that find --margin (default 0.3) four times in five
-at a two-sided 5%. Then its cost, and a forecast for that cohort. Writes
-pilot-<condition>.json beside the runs, whose "recommended" a driver reads. When the
-grader tied every pair ("allTied"), nothing was measured, and that size is only the
-fewest runs the keep rule can settle.
+missing, as run does. Prints how often each check passed and each counted behaviour
+happened, flagging a task whose checks all pass and whose counts never vary; judges
+each pair of the runs once, leanly for a Claude grader; and from how the verdicts vary
+prints what a cohort of each size can tell, and the fewest runs per condition that find
+--margin (default 0.3) four times in five at a two-sided 5%, or no size when the grader
+tied every pair. Then its cost, and a forecast for that cohort. Writes
+pilot-<condition>.json beside the runs, with that size as "recommended".
+Pilot no skills to admit the task, then the candidate condition: a cohort needs the
+larger size, which the second pilot prints with the condition that set it, from the
+pilots there of the same fixture, model, effort and margin.
 --harness, --tier and --effort choose among recorded runs of several, and set what
 new runs are made with (default claude, standard, medium) when none is recorded;
 otherwise new runs are like the recorded ones. --skills, --commit, --as, --plant and
---instruct build the condition as for run. Exits 1 when no size could be recommended
-or the grader was stopped; rerun it to ask only for the judgements still missing.
+--instruct build the condition as for run. Exits 1 when the grader was stopped or too
+few verdicts could be read; rerun it to ask only for the judgements still missing.
 
        skill-evals recheck --fixture <dir> --runs <dir>
 

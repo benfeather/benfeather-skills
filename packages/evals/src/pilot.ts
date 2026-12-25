@@ -1,12 +1,11 @@
-import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { alphaOf } from './keep-rule.ts'
 import { type PilotChecks, pilotChecks } from './pilot-checks.ts'
+import { type FiledPilot, writePilot } from './pilot-files.ts'
 import { judgeRoundRobin, type PilotJudging } from './pilot-judging.ts'
 import { pilotRuns, type PilotRunsRequest } from './pilot-runs.ts'
 import { type PilotSizes, sizeCohorts } from './pilot-sizes.ts'
-import { toJson } from './run-record.ts'
 import { splitVariance, type VarianceSplit } from './run-variance.ts'
 import { priced, type Spend } from './spend.ts'
 
@@ -27,6 +26,8 @@ export interface Pilot
   readonly fixture: string
   readonly registration: string
   readonly condition: string
+  /** The keep rule's baseline: another condition is a candidate, measured against it. */
+  readonly baseline: string
   readonly harness: string
   readonly model: string
   readonly effort: string
@@ -42,11 +43,10 @@ export interface Pilot
   readonly forecast: Spend | null
 }
 
-/** A pilot, how many of its runs were made just now, and the file that holds it. */
-export interface Piloted {
+/** A pilot, how many of its runs were made just now, its file and the pilots beside it. */
+export interface Piloted extends FiledPilot {
   readonly pilot: Pilot
   readonly made: number
-  readonly file: string
 }
 
 /**
@@ -70,7 +70,11 @@ export async function pilot(
   const checked = await pilotChecks(fixture, runs, { registration, context })
   const judging = await judgeRoundRobin(fixture, runs, { log, context })
   const variance = splitVariance(judging.outcomes)
-  const { sizes, recommended } = sizeCohorts(variance, margin, alphaOf(fixture.keep))
+  const { sizes, recommended } = sizeCohorts(
+    judging.allTied ? null : variance,
+    margin,
+    alphaOf(fixture.keep),
+  )
   const costs = {
     runs: runs.map(({ record }) => record.costUsd),
     judgements: judging.costs,
@@ -79,6 +83,7 @@ export async function pilot(
     fixture: fixture.name,
     registration,
     condition,
+    baseline: fixture.keep.baseline,
     harness,
     model,
     effort,
@@ -98,7 +103,5 @@ export async function pilot(
         ? null
         : priced(costs, { runs: 2 * recommended, judgements: recommended ** 2 }),
   }
-  const file = join(dir, `pilot-${condition}.json`)
-  await writeFile(file, toJson(result))
-  return { pilot: result, made, file }
+  return { pilot: result, made, ...(await writePilot(dir, result)) }
 }

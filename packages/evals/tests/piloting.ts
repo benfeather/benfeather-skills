@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { recordFirstChecks } from '../src/check-record.ts'
 import type { Fixture } from '../src/load-fixture.ts'
-import { type Pilot, pilot } from '../src/pilot.ts'
+import { type Pilot, pilot, type Piloted } from '../src/pilot.ts'
 import { registrationOf } from '../src/registration.ts'
 import { EMPTY_TRANSCRIPT } from '../src/transcript.ts'
 import {
@@ -57,12 +57,16 @@ export interface Piloting {
  * Pilots a fixture in process, refusing to make a run unless the test says how.
  *
  * @param given - The fixture, the runs folder, the grader's decisions and the request's changes.
- * @returns The pilot, and how many runs it made.
+ * @returns The pilot, how many runs it made and the pilots beside it.
  */
-export async function piloting(given: Piloting): Promise<Pilot & { readonly made: number }> {
+export async function piloting(given: Piloting): Promise<Pilot & Pick<Piloted, 'made' | 'pilots'>> {
   const { fixture, runsDir, decide = prefer, changes } = given
   const grader = paidGrader(decide)
-  const { pilot: found, made } = await pilot(
+  const {
+    pilot: found,
+    made,
+    pilots,
+  } = await pilot(
     {
       fixture,
       runsDir,
@@ -74,21 +78,24 @@ export async function piloting(given: Piloting): Promise<Pilot & { readonly made
     },
     fakeGradingContext(() => grader, undefined, inProcessExec),
   )
-  return { ...found, made }
+  return { ...found, made, pilots }
+}
+
+/** What to record on runs, a value for each in the order they started. */
+export interface RecordedResults extends Pick<Piloting, 'fixture' | 'runsDir'> {
+  /** Whether each passed the fixture's one check. */
+  readonly passes: readonly boolean[]
+  /** Whether each did what the fixture's one count looks for, null when its log can't tell. */
+  readonly did?: readonly (boolean | null)[]
 }
 
 /**
- * Records what a check found on each recorded run, in the order they started.
+ * Records what a check and a count found on each recorded run.
  *
- * @param fixture - The fixture, with one check.
- * @param runsDir - Where the runs are.
- * @param passes - Whether each run passed.
+ * @param found - The runs and the results.
  */
-export async function recordResults(
-  fixture: Fixture,
-  runsDir: string,
-  passes: readonly boolean[],
-): Promise<void> {
+export async function recordResults(found: RecordedResults): Promise<void> {
+  const { fixture, runsDir, passes, did = [] } = found
   const dir = join(runsDir, fixture.name)
   const ids = (await readdir(dir)).toSorted()
   const [{ name } = { name: '' }] = fixture.checks
@@ -99,6 +106,10 @@ export async function recordResults(
         registration: registrationOf(fixture),
         amendment: null,
         results: [{ name, passed, exitCode: passed ? 0 : 1 }],
+        counts: fixture.counts.map((count) => ({
+          name: count.name,
+          happened: did[place] ?? null,
+        })),
       }),
     ),
   )

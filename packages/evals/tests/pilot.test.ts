@@ -16,7 +16,6 @@ import {
   PLAIN,
   piloting,
   type Piloting,
-  recordResults,
   RUN_USD,
   SIX,
 } from './piloting.ts'
@@ -101,17 +100,24 @@ describe('a pilot of recorded runs', () => {
 
   it('writes its result beside the runs, where a driver reads the size', async () => {
     const given = await recorded('written', SIX)
-    const { made: _, ...result } = await piloting(given)
+    const { made: _, pilots: __, ...result } = await piloting(given)
     const text = await readFile(join(given.runsDir, greet!.name, 'pilot-none.json'), 'utf8')
     expect(JSON.parse(text)).toEqual(JSON.parse(JSON.stringify(result)))
   })
 
   it('recommends no cohort too small for the keep rule to settle', async () => {
+    const strict = { ...greet!, keep: { ...greet!.keep, alpha: 0.001 } }
+    const runsDir = join(work, 'strict')
+    await writeFakeRuns(runsDir, strict, SIX)
+    const result = await piloting({ fixture: strict, runsDir, changes: { margin: 1 } })
+    // 5 would find the margin, but perfect separation is 1 in 924 at 6 runs each and 1 in 3432 at 7.
+    expect(result.recommended).toBe(7)
+  })
+
+  it('recommends no size when every pair ties, since nothing was measured', async () => {
     const given = await recorded('alike', [PLAIN, PLAIN, PLAIN, PLAIN])
     const result = await piloting({ ...given, changes: { count: 4 } })
-    expect(result).toMatchObject({ allTied: true, variance: { runs: 0, rest: 0 } })
-    // 3 each is the fewest whose perfect separation reaches the rule's alpha, 1 in 20.
-    expect(result.recommended).toBe(3)
+    expect(result).toMatchObject({ allTied: true, sizes: [], recommended: null, forecast: null })
   })
 
   it('reads the first runs of the condition alone, and no more than asked for', async () => {
@@ -121,28 +127,6 @@ describe('a pilot of recorded runs', () => {
     expect(result.runs).toHaveLength(3)
     expect(result.runs.every((run) => run.endsWith('-none'))).toBe(true)
     expect(result.variance).toEqual({ runs: 0, rest: 0 })
-  })
-})
-
-describe('a pilot’s checks', () => {
-  it.each([
-    ['flagged when every run passes', [true, true, true], 3, 'all-pass'],
-    ['flagged when none does', [false, false, false], 0, 'none-pass'],
-    ['not flagged when some do', [true, false, true], 2, null],
-  ] as const)('are %s', async (name, passes, passed, flag) => {
-    const given = await recorded(name, [PLAIN, PLAIN, PLAIN])
-    await recordResults(given.fixture, given.runsDir, passes)
-    const result = await piloting({ ...given, changes: { count: 3 } })
-    expect(result.checks).toEqual([{ name: greet!.checks[0]?.name, passed, runs: 3 }])
-    expect(result.flag).toBe(flag)
-  })
-
-  it('leave a fixture that has none unflagged', async () => {
-    const fixture = { ...greet!, checks: [] }
-    const runsDir = join(work, 'no-checks')
-    await writeFakeRuns(runsDir, fixture, [PLAIN, PLAIN, PLAIN])
-    const result = await piloting({ fixture, runsDir, changes: { count: 3 } })
-    expect(result).toMatchObject({ checks: [], flag: null })
   })
 })
 

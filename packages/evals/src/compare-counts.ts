@@ -38,7 +38,7 @@ export interface CountComparison {
  * @param outcomes - What was counted in each run of the cohort.
  * @returns The totals.
  */
-function totalOf(
+export function totalOf(
   condition: string,
   name: string,
   outcomes: readonly CountedOutcome[],

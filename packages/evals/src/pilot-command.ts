@@ -18,7 +18,7 @@ export interface PilotFlags extends RunLike, Omit<ConditionChoice, 'condition'> 
   readonly grader?: string | undefined
 }
 
-/** What the `pilot` command prints, and whether it could size a cohort with a grader still working. */
+/** What the `pilot` command prints, and whether its judgements could be made and read. */
 export interface PilotReport {
   readonly report: string
   readonly ok: boolean
@@ -60,6 +60,6 @@ export async function pilotCommand(
     },
     { ...reach.context, graderFor },
   )
-  const { recommended, stopped } = piloted.pilot
-  return { report: formatPilot(piloted), ok: recommended !== null && stopped === null }
+  const { variance, stopped } = piloted.pilot
+  return { report: formatPilot(piloted), ok: variance !== null && stopped === null }
 }
