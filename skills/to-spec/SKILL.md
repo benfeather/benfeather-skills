@@ -5,7 +5,7 @@ description: 'Turn the current conversation into a spec and publish it to the is
 
 Write the conversation up as one spec and publish it on the project's issue tracker, labelled `ready-for-agent`. The conversation or `docs/agents/` names the tracker and its labels; with neither, run **setup** first.
 
-**to-tickets** cuts tickets from the spec, a builder works from it without the conversation, and the user holds the finished work against it. All three read every line, so each decision has one home, a line or two that holds all of it: what was decided, never how the conversation reached it, and a reason only where it stops a builder taking the obvious approach the conversation rejected.
+**to-tickets** cuts tickets from the spec, a builder works from it without the conversation, and the user holds the finished work against it. All three read every line, so each decision has one home, of a line or two: what was decided, never how the conversation reached it, and a reason only where it stops a builder taking the obvious approach the conversation rejected.
 
 The spec is done when it has all of:
 
