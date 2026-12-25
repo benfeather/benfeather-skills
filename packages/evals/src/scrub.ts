@@ -1,3 +1,4 @@
+import { replaceCommitIds, type StandIns } from './commit-ids.ts'
 import { escapeRegExp } from './escape-regexp.ts'
 import { RUN_WORK_PREFIX } from './run-record.ts'
 
@@ -6,9 +7,6 @@ const INDEX_LINE = /^index [0-9a-f]+\.\.[0-9a-f]+.*\n/gmu
 
 /** A git ref, which names a branch or tag. */
 const REF = /\brefs\/(?:heads|remotes|tags)\/\S+/gu
-
-/** A commit or blob id, full or abbreviated: 7 to 40 hex digits holding a digit and a letter. */
-const SHA = /\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/gu
 
 /** A run's temporary folder, from the filesystem root: it differs from run to run, and names evals. */
 export const RUN_WORK_PATH = new RegExp(
@@ -29,14 +27,15 @@ const RUN_WORK_PLACEHOLDER = '<workdir>'
  *
  * @param text - The text.
  * @param labels - Skill, harness, model and run folder names.
- * @returns The text with each removed or replaced by a placeholder.
+ * @param standIns - What each commit id becomes.
+ * @returns The text with each removed or replaced.
  */
-export function scrub(text: string, labels: readonly string[]): string {
-  const kept = text
+export function scrub(text: string, labels: readonly string[], standIns: StandIns): string {
+  const named = text
     .replaceAll(INDEX_LINE, '')
     .replaceAll(RUN_WORK_PATH, RUN_WORK_PLACEHOLDER)
     .replaceAll(REF, '<ref>')
-    .replaceAll(SHA, '<sha>')
+  const kept = replaceCommitIds(named, standIns)
   return labels
     .filter((label) => label !== '')
     .toSorted((a, b) => b.length - a.length)

@@ -25,7 +25,8 @@ export interface PairChoice extends Omit<PairShowing, 'orders'> {
 
 /**
  * Lists a cohort's pairs in the orders asked for. A cohort counts as judged in both when the
- * grader was asked for every one of its judgements in both, whether or not it answered.
+ * grader was asked for every one of its judgements in both, whether or not it answered, and even
+ * where a pair is now shown differently and so is asked about again.
  *
  * @param runs - The cohort's runs.
  * @param choice - How pairs are shown, the grader and its log.
@@ -44,5 +45,5 @@ export async function pairsToJudge(
   })
   if (asked !== undefined) return inOrders(asked)
   const both = await inOrders('both')
-  return both.pairs.every((pair) => log.asked({ grader, ...pair })) ? both : inOrders('one')
+  return both.pairs.every(({ a, b }) => log.asked({ grader, a, b })) ? both : inOrders('one')
 }
