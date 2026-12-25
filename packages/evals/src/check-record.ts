@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 import { z } from 'zod'
 
+import type { CountResult } from './behaviour-count.ts'
 import type { CheckResult } from './run-checks.ts'
 import { RUN_FILES, toJson } from './run-record.ts'
 
@@ -11,6 +12,7 @@ const AMENDMENT_SCHEMA = z.object({
   from: z.string(),
   checks: z.array(z.string()),
   files: z.array(z.string()),
+  counts: z.array(z.string()).exactOptional(),
 })
 
 const COMMAND_RESULT_SCHEMA = z.object({
@@ -33,10 +35,13 @@ const CHECK_RECORD_SCHEMA = z.array(
     registration: z.string(),
     amendment: AMENDMENT_SCHEMA.nullable(),
     results: z.array(z.union([COMMAND_RESULT_SCHEMA, ASKED_RESULT_SCHEMA])),
+    counts: z
+      .array(z.object({ name: z.string(), happened: z.boolean().nullable() }))
+      .exactOptional(),
   }),
 )
 
-/** How the checks a run's results come from differ from those it was registered under. */
+/** How the checks and counts a run's results come from differ from those it was registered under. */
 export type Amendment = Readonly<{
   /** The run's own registration. */
   from: string
@@ -44,9 +49,11 @@ export type Amendment = Readonly<{
   checks: readonly string[]
   /** The files of the checks folder added, dropped or edited, relative to it. */
   files: readonly string[]
+  /** The behaviour counts added, dropped or redefined, by name; absent when none was. */
+  counts?: readonly string[]
 }>
 
-/** One pass of the fixture's checks over a run. */
+/** One pass of the fixture's checks, and its behaviour counts, over a run. */
 export interface RecordedChecks {
   /** When they ran, ISO 8601. */
   readonly at: string
@@ -55,6 +62,8 @@ export interface RecordedChecks {
   /** Null when that is the run's own registration. */
   readonly amendment: Amendment | null
   readonly results: readonly CheckResult[]
+  /** Whether each counted behaviour happened; absent when the fixture declared none. */
+  readonly counts?: readonly CountResult[]
 }
 
 /** Every pass of the checks over a run, oldest first: the last one stands, and none is dropped. */

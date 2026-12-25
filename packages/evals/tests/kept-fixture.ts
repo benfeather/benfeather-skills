@@ -1,4 +1,4 @@
-import { cp, rm, writeFile } from 'node:fs/promises'
+import { cp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { spawnExec } from '../src/exec.ts'
@@ -69,4 +69,21 @@ export async function misreadingFixture(work: string, name: string): Promise<Kep
   }
   await rerun(await read())
   return { runsDir, read, rerun, edit }
+}
+
+/**
+ * Declares counts in a kept fixture, over whatever it declared.
+ *
+ * @param kept - The fixture.
+ * @param counts - The counts.
+ * @returns The fixture, read again.
+ */
+export async function declareCounts(
+  kept: KeptFixture,
+  counts: readonly object[],
+): Promise<Fixture> {
+  const { dir } = await kept.read()
+  const json: object = JSON.parse(await readFile(join(dir, 'fixture.json'), 'utf8'))
+  await kept.edit('fixture.json', JSON.stringify({ ...json, counts }))
+  return kept.read()
 }

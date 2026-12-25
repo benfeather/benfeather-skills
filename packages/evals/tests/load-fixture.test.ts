@@ -35,31 +35,56 @@ describe('loadFixture', () => {
   })
 
   /**
-   * Reads a copy of the greet fixture with this as its one check.
+   * Reads a copy of the greet fixture with some fields of its `fixture.json` replaced.
    *
    * @param name - The copy's folder.
-   * @param check - The check, as `fixture.json` holds it.
+   * @param fields - The fields, as `fixture.json` holds them.
    * @returns The fixture.
    */
-  async function withCheck(name: string, check: object): ReturnType<typeof loadFixture> {
+  async function withFields(name: string, fields: object): ReturnType<typeof loadFixture> {
     const dir = join(broken, name)
     await cp(join(TASKS, 'synthetic-greet'), dir, { recursive: true })
     const json = JSON.parse(await readFile(join(dir, 'fixture.json'), 'utf8'))
-    await writeFile(join(dir, 'fixture.json'), JSON.stringify({ ...json, checks: [check] }))
+    await writeFile(join(dir, 'fixture.json'), JSON.stringify({ ...json, ...fields }))
     return loadFixture(dir, spawnExec)
   }
 
   const ASKS = { name: 'says why', of: 'REPLY.md', ask: ['Does it say why?'] }
 
   it('reads a check that asks', async () => {
-    expect((await withCheck('asks', ASKS)).checks).toEqual([ASKS])
+    expect((await withFields('asks', { checks: [ASKS] })).checks).toEqual([ASKS])
   })
 
   it.each([
     ['asks nothing', { ...ASKS, ask: [] }],
     ['both asks and runs', { ...ASKS, run: 'true' }],
   ])('rejects a check that %s', async (name, check) => {
-    await expect(withCheck(name.replaceAll(' ', '-'), check)).rejects.toMatchObject({
+    await expect(withFields(name.replaceAll(' ', '-'), { checks: [check] })).rejects.toMatchObject({
+      reason: 'bad-fixture',
+    })
+  })
+
+  const RAN = { name: 'ran the gate', better: 'more', ranCommand: 'check\\.sh' }
+
+  it('reads the behaviours to count, of each kind', async () => {
+    const counts = [
+      RAN,
+      { name: 'strayed', better: 'fewer', changedOutside: ['src/', 'tests/a.py'] },
+      { name: 'opened verify', better: 'more', openedSkill: 'ours:verify' },
+      { name: 'left a note', better: 'fewer', run: 'test -e NOTE.md' },
+    ]
+    expect((await withFields('counts', { counts })).counts).toEqual(counts)
+    expect((await withFields('no-counts', {})).counts).toEqual([])
+  })
+
+  it.each([
+    ['looks for nothing', [{ name: 'nothing', better: 'more' }]],
+    ['looks for two things', [{ ...RAN, openedSkill: 'verify' }]],
+    ['doesn’t say which way is good', [{ name: 'ran', ranCommand: 'x' }]],
+    ['has a broken pattern', [{ ...RAN, ranCommand: '(' }]],
+    ['shares its name with another', [RAN, { ...RAN, ranCommand: 'other' }]],
+  ])('rejects a count that %s', async (name, counts) => {
+    await expect(withFields(name.replaceAll(' ', '-'), { counts })).rejects.toMatchObject({
       reason: 'bad-fixture',
     })
   })

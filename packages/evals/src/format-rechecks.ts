@@ -8,11 +8,15 @@ const SHORT = 12
  * Says what an amendment changed.
  *
  * @param amendment - The amendment.
- * @returns The changed checks and files, in words.
+ * @returns The changed checks, files and counts, in words.
  */
 function changesText(amendment: Amendment): string {
-  const { checks, files } = amendment
-  return [...checks.map((name) => `"${name}"`), ...files.map((file) => `checks/${file}`)].join(', ')
+  const { checks, files, counts = [] } = amendment
+  return [
+    ...checks.map((name) => `"${name}"`),
+    ...files.map((file) => `checks/${file}`),
+    ...counts.map((name) => `count "${name}"`),
+  ].join(', ')
 }
 
 /**
@@ -24,7 +28,7 @@ function changesText(amendment: Amendment): string {
  * @returns A line each.
  */
 export function recheckLines(rechecks: readonly Recheck[], registration: string): string[] {
-  return rechecks.map(({ amendment, runs, unrecorded, changed }) => {
+  return rechecks.map(({ amendment, runs, unrecorded, changed, changedCounts = [] }) => {
     const what =
       amendment === null
         ? `- Checks replayed (runs: ${runs.length}): the same checks were run again.`
@@ -32,9 +36,13 @@ export function recheckLines(rechecks: readonly Recheck[], registration: string)
     const results = changed.map(
       ({ run, check, passed }) => `${run} now ${passed ? 'passes' : 'fails'} "${check}"`,
     )
+    const recounted = changedCounts.map(
+      ({ run, count, happened }) => `${run} now ${happened ?? 'unknown'} for "${count}"`,
+    )
     return [
       what,
       ...(results.length === 0 ? [] : [`Results changed: ${results.join('; ')}.`]),
+      ...(recounted.length === 0 ? [] : [`Counts changed: ${recounted.join('; ')}.`]),
       ...(unrecorded === 0 ? [] : [`Results before weren't recorded (runs: ${unrecorded}).`]),
     ].join(' ')
   })

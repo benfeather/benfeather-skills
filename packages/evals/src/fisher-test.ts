@@ -20,6 +20,16 @@ function choose(runs: number, chosen: number): bigint {
 }
 
 /**
+ * Adds up ways.
+ *
+ * @param ways - The ways.
+ * @returns Their sum.
+ */
+function total(ways: readonly bigint[]): bigint {
+  return ways.reduce((sum, each) => sum + each, 0n)
+}
+
+/**
  * The two-sided p-value of Fisher's exact test: the share of ways to deal the occurrences to the
  * two groups' runs that are no likelier than the way they fell. Ways are counted in whole
  * numbers, so two equally likely splits always compare as equal.
@@ -38,7 +48,6 @@ export function fisherP(one: Occurrences, other: Occurrences): number {
     (_, index) => choose(runs, fewest + index) * choose(otherRuns, all - fewest - index),
   )
   const fell = choose(runs, happened) * choose(otherRuns, otherHappened)
-  const total = (ways: readonly bigint[]): bigint => ways.reduce((sum, each) => sum + each, 0n)
   const asUnlikely = total(splits.filter((ways) => ways <= fell))
   return Number((asUnlikely * SCALE) / total(splits)) / Number(SCALE)
 }

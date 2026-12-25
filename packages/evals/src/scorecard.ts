@@ -1,4 +1,5 @@
 import { mean, median, share, shared } from './averages.ts'
+import type { CountComparison } from './compare-counts.ts'
 import type { Better, Verdict } from './judge.ts'
 import { alphaOf, type KeepRule, reaches } from './keep-rule.ts'
 import type { Orders } from './pair-order.ts'
@@ -154,12 +155,14 @@ export interface Cohort {
   /** One for each pair the verdicts settle, less those where neither side was preferred. */
   readonly why: readonly Why[]
   readonly judgements: readonly Judgement[]
+  /** The fixture's behaviour counts, for every two conditions; absent when it declares none. */
+  readonly counts?: readonly CountComparison[]
 }
 
 /** A fixture's graded runs. */
 export interface Scorecard {
   readonly fixture: string
-  /** The rubric, keep rule, checks and check scripts the runs were graded under, as `registrationOf` digests them. */
+  /** The rubric, keep rule, checks, check scripts and counts the runs were graded under, as `registrationOf` digests them. */
   readonly registration: string
   readonly keep: KeepRule
   /** The runs whose checks were amended or replayed after they were first recorded; often none. */

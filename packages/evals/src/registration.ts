@@ -6,15 +6,23 @@ import type { StoredRun } from './read-runs.ts'
 
 /**
  * Fingerprints what a fixture fixes before its first run: rubric, keep rule, checks, the files
- * in its checks folder and whether its grader sees the runs, so none can be tuned to the results.
- * The last counts only when it is on, so a fixture without it keeps the digest it had.
+ * in its checks folder, whether its grader sees the runs and its behaviour counts, so none can be
+ * tuned to the results. The last two are in it only when on and declared, so a fixture without
+ * them keeps the digest it had.
  *
  * @param fixture - The fixture.
  * @returns A SHA-256 hex digest.
  */
 export function registrationOf(fixture: Fixture): string {
-  const { rubric, keep, checks, checkFiles, graderSeesRun } = fixture
-  const fixed = { rubric, keep, checks, checkFiles, ...(graderSeesRun ? { graderSeesRun } : {}) }
+  const { rubric, keep, checks, checkFiles, graderSeesRun, counts } = fixture
+  const fixed = {
+    rubric,
+    keep,
+    checks,
+    checkFiles,
+    ...(graderSeesRun ? { graderSeesRun } : {}),
+    ...(counts.length > 0 ? { counts } : {}),
+  }
   return createHash('sha256').update(JSON.stringify(fixed)).digest('hex')
 }
 
@@ -32,9 +40,9 @@ export function standingRegistration(run: RegisteredRun): string | undefined {
 }
 
 /**
- * Refuses to grade runs made under a different rubric, keep rule, checks or check scripts than
- * the fixture's now, or with its grader seeing the runs or not where it now does the other. A
- * run amended to the fixture's checks counts as made under them.
+ * Refuses to grade runs made under a different rubric, keep rule, checks, check scripts or
+ * behaviour counts than the fixture's now, or with its grader seeing the runs or not where it now
+ * does the other. A run amended to the fixture's checks and counts stands as made under them.
  *
  * @param fixture - The fixture as it stands.
  * @param runs - Its runs.
@@ -46,8 +54,8 @@ export function assertRegistered(fixture: Fixture, runs: readonly RegisteredRun[
   if (stale !== undefined) {
     throw new EvalsError(
       'not-registered',
-      `${fixture.name}'s rubric, keep rule, checks, check scripts or graderSeesRun changed after ${stale.dir} ran; ` +
-        'restore them, or start a new fixture. If only a check that misread the outcome was fixed, `recheck` amends the runs',
+      `${fixture.name}'s rubric, keep rule, checks, check scripts, counts or graderSeesRun changed after ${stale.dir} ran; ` +
+        'restore them, or start a new fixture. If only checks or counts were added or fixed, `recheck` amends the runs',
     )
   }
 }

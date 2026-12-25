@@ -34,12 +34,12 @@ export interface CheckedChange {
  * @returns Each check's outcome, in the fixture's order.
  * @throws EvalsError as {@link withReplay} does, and `grader-failed` or `no-credential` when an asked check can't be answered.
  */
-export async function runChecks(
+export function runChecks(
   fixture: Fixture,
   run: CheckedChange,
   context: CheckContext,
 ): Promise<CheckResult[]> {
-  return withReplay(fixture, run, context, async ({ cwd, runScript }) =>
+  return withReplay(fixture, run, context, ({ cwd, runScript }) =>
     inSequence(fixture.checks, async (check): Promise<CheckResult> => {
       if ('ask' in check) {
         return askCheck(check, { cwd, harness: run.record.harness }, context)

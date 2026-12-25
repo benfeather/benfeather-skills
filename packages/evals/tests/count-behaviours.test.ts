@@ -11,7 +11,12 @@ import { GREET_FIX, loadGreet } from './harness-fixtures.ts'
 
 const CONTEXT = fakeGradingContext()
 
-/** A diff that adds a file. */
+/**
+ * A diff that adds a file.
+ *
+ * @param path - The file.
+ * @returns The diff.
+ */
 const added = (path: string): string => `diff --git a/${path} b/${path}
 new file mode 100644
 --- /dev/null

@@ -23,8 +23,8 @@ export interface CountedRun extends CheckedChange {
  * @param wanted - The skill, with its source or without.
  * @returns Whether it did, or null when only an unresolved path says it may have.
  */
-function openedSkill({ activation }: CountedRun, wanted: string): boolean | null {
-  const opened = activation.map(({ skill }) => skill)
+function openedSkill(run: CountedRun, wanted: string): boolean | null {
+  const opened = run.activation.map(({ skill }) => skill)
   if (opened.some((skill) => skill === wanted || skill?.endsWith(`:${wanted}`) === true)) {
     return true
   }
@@ -38,8 +38,8 @@ function openedSkill({ activation }: CountedRun, wanted: string): boolean | null
  * @param pattern - The regular expression.
  * @returns Whether it did.
  */
-async function ranCommand({ dir }: CountedRun, pattern: string): Promise<boolean> {
-  const { commands } = readAccount(await readFile(join(dir, RUN_FILES.transcript), 'utf8'))
+async function ranCommand(run: CountedRun, pattern: string): Promise<boolean> {
+  const { commands } = readAccount(await readFile(join(run.dir, RUN_FILES.transcript), 'utf8'))
   const matcher = new RegExp(pattern, 'u')
   return commands.some(({ command, outcome }) => outcome !== REFUSED && matcher.test(command))
 }
@@ -54,13 +54,13 @@ async function ranCommand({ dir }: CountedRun, pattern: string): Promise<boolean
  * @returns Whether each happened, in the fixture's order.
  * @throws EvalsError as {@link withReplay} does.
  */
-export async function countBehaviours(
+export function countBehaviours(
   fixture: Fixture,
   run: CountedRun,
   context: ReplayContext,
 ): Promise<CountResult[]> {
-  const happened = async (count: BehaviourCount): Promise<boolean | null> => {
-    if ('openedSkill' in count) return openedSkill(run, count.openedSkill)
+  const happened = (count: BehaviourCount): Promise<boolean | null> => {
+    if ('openedSkill' in count) return Promise.resolve(openedSkill(run, count.openedSkill))
     if ('ranCommand' in count) return ranCommand(run, count.ranCommand)
     return withReplay(fixture, run, context, async ({ cwd, runScript }) =>
       'run' in count
