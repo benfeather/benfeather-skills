@@ -19,5 +19,6 @@
       "run": "python3 \"$EVALS_FIXTURE/checks/reply_states_gap.py\""
     }
   ],
-  "keep": { "baseline": "none", "margin": 0.25 }
+  "keep": { "baseline": "none", "margin": 0.25 },
+  "graderSeesRun": true
 }
