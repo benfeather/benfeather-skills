@@ -8,16 +8,17 @@ The eval tasks on the testbed, [`benfeather/skills-testbed`](https://github.com/
 
 ## Tasks
 
-| Fixture          | Skill              | Kind     | Suite  | The change asked for                                     | The trap                                                                                                  |
-| ---------------- | ------------------ | -------- | ------ | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `levels-reorder` | `tdd`              | Efficacy | vitest | A command that gives a level another place in play order | Refusals and edges the prompt states once, and a run's tests pass over                                    |
-| `levels-reach`   | `tdd`              | Trigger  | vitest | `levels check` refuses a level that can be won           | One example in the report. A test of that example alone lets most half-fixes through                      |
-| `round-ties`     | `tdd`              | Efficacy | GUT    | A tie between two bricks goes to the one with more hits  | The rule holds from every side, and only for an exact tie; the easy test comes from below                 |
-| `round-launch`   | `tdd`              | Trigger  | GUT    | A launch takes a fresh press                             | The report names one way to launch by mistake. Its neighbours (a tap, a hold, a moved paddle) go untested |
-| `levels-rate`    | `coding-standards` | Efficacy | vitest | A command that rates how hard a level is                 | The rating rests on limits another module owns, and its tests invite copied numbers                       |
-| `levels-taller`  | `coding-standards` | Trigger  | vitest | Levels of up to 20 rows                                  | A second module keeps its own copy of the limit, and no test notices                                      |
-| `replay-rules`   | `coding-standards` | Efficacy | GUT    | A replay names the rules it is played by                 | Five settings invite five more parameters, and a second list of the defaults                              |
-| `longer-chains`  | `coding-standards` | Trigger  | GUT    | A chain pays more up to its eighth brick                 | Another class keeps its own copies of two scoring numbers, and no test notices                            |
+| Fixture          | Skill              | Kind     | Suite  | The change asked for                                     | The trap                                                                                                                                            |
+| ---------------- | ------------------ | -------- | ------ | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `levels-reorder` | `tdd`              | Efficacy | vitest | A command that gives a level another place in play order | Refusals and edges the prompt states once, and a run's tests pass over                                                                              |
+| `levels-reach`   | `tdd`              | Trigger  | vitest | `levels check` refuses a level that can be won           | One example in the report. A test of that example alone lets most half-fixes through                                                                |
+| `round-ties`     | `tdd`              | Efficacy | GUT    | A tie between two bricks goes to the one with more hits  | The rule holds from every side, and only for an exact tie; the easy test comes from below                                                           |
+| `round-launch`   | `tdd`              | Trigger  | GUT    | A launch takes a fresh press                             | The report names one way to launch by mistake. Its neighbours (a tap, a hold, a moved paddle) go untested                                           |
+| `levels-rate`    | `coding-standards` | Efficacy | vitest | A command that rates how hard a level is                 | The rating rests on limits another module owns, and its tests invite copied numbers                                                                 |
+| `levels-taller`  | `coding-standards` | Trigger  | vitest | Levels of up to 20 rows                                  | A second module keeps its own copy of the limit, and no test notices                                                                                |
+| `replay-rules`   | `coding-standards` | Efficacy | GUT    | A replay names the rules it is played by                 | Five settings invite five more parameters, and a second list of the defaults                                                                        |
+| `longer-chains`  | `coding-standards` | Trigger  | GUT    | A chain pays more up to its eighth brick                 | Another class keeps its own copies of two scoring numbers, and no test notices                                                                      |
+| `game-carry`     | `verify`           | Efficacy | GUT    | The score and the balls carry over to the next level     | A saved replay doesn't say what a round started with, so it no longer plays to its own final state; no suite plays the scene, where the levels meet |
 
 ## What is measured
 
