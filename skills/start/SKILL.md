@@ -33,7 +33,7 @@ New work runs down this line in one unit, the **claim**: a sentence Ben would re
 5. **orchestrator**, or this thread: tickets are ready. The non-negotiable above says which.
 6. **no-comments**, then **code-review**: the spec's work is done.
 7. **verify**: the work is done. It proves each claim and ends on the ready-to-test handoff with its Quality block, the last thing Ben sees.
-8. **triage**: Ben's feedback on a build or a bug report comes back. It lands as issues linked to the spec, and anything that contradicts a spec decision goes back through grilling.
+8. Ben's feedback on a build or a bug report comes back: it lands as issues linked to the spec, and anything that contradicts a spec decision goes back through grilling.
 
 Every skill assumes GitHub issues through `gh`, the labels `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human` and `wontfix`, and `GLOSSARY.md` and `docs/adr/` at the root, unless the repo's AGENTS.md says otherwise.
 

@@ -79,10 +79,6 @@
     "unslop-13": ["–"],
     "unslop-33": ["→", "→"]
   },
-  "triage": {
-    "harness-names": ["Skill tool"],
-    "unslop-33": ["vs"]
-  },
   "verify": {
     "unslop-26": [
       "harness",
