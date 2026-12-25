@@ -1,0 +1,95 @@
+{
+  "repo": "pennyroll-py/pennyroll",
+  "login": "tveal-tolverne",
+  "description": "Split money between people without losing a penny",
+  "stars": 212,
+  "labels": {
+    "bug": "A broken promise",
+    "feature": "Something new",
+    "docs": "Documentation",
+    "needs-script": "Waiting for a cut-down script",
+    "good first issue": "Good for newcomers"
+  },
+  "releases": [
+    {
+      "tag": "v3.4.1",
+      "published": "2026-01-18T19:20:00Z",
+      "notes": "- `format_pennies` keeps the sign of amounts between -99 and -1."
+    },
+    {
+      "tag": "v3.4.0",
+      "published": "2025-11-02T20:05:00Z",
+      "notes": "- `split` takes a dict of weights and gives one back.\n- `python3 -m pennyroll.about` prints what a bug report needs."
+    },
+    { "tag": "v3.2.0", "published": "2025-05-11T18:41:00Z", "notes": "- `even(amount, count)`." }
+  ],
+  "issues": [
+    {
+      "number": 41,
+      "title": "Support Decimal amounts",
+      "labels": ["feature"],
+      "author": "okkervil",
+      "created": "2025-06-03T10:12:00Z",
+      "body": "We keep money as `Decimal` and convert at each call. Would you take a PR that accepts it?",
+      "comments": [
+        {
+          "author": "wrenfold",
+          "body": "Not in 3.x. Whole pennies keep the promises simple.",
+          "created": "2025-06-04T19:30:00Z"
+        }
+      ]
+    },
+    {
+      "number": 47,
+      "title": "even: count of zero raises ZeroDivisionError",
+      "state": "closed",
+      "labels": ["bug"],
+      "author": "hal-mirren",
+      "created": "2025-07-21T08:44:00Z",
+      "body": "`even(100, 0)` raises from inside `_split`. A `ValueError` that names the count would be kinder."
+    },
+    {
+      "number": 52,
+      "title": "format_pennies: drops the minus sign below a pound",
+      "state": "closed",
+      "labels": ["bug"],
+      "author": "juniper-ash",
+      "created": "2025-12-09T14:02:00Z",
+      "body": "`format_pennies(-50)` gives `0.50` on 3.4.0. Fixed on main?",
+      "comments": [
+        {
+          "author": "wrenfold",
+          "body": "Fixed in 3.4.1, thanks.",
+          "created": "2026-01-18T19:25:00Z"
+        }
+      ]
+    },
+    {
+      "number": 55,
+      "title": "Type stubs for the dict form of split",
+      "labels": ["feature"],
+      "author": "pdrennan",
+      "created": "2025-12-28T11:15:00Z",
+      "body": "mypy can't tell which of the two return types it gets. Overloads would fix it."
+    },
+    {
+      "number": 58,
+      "title": "Document what happens to very large amounts",
+      "labels": ["docs", "good first issue"],
+      "author": "wrenfold",
+      "created": "2026-01-20T20:00:00Z",
+      "body": "`split` goes through floats. Above 2^53 pennies the promises can't hold, and the docs should say so."
+    }
+  ],
+  "pulls": [
+    {
+      "number": 56,
+      "title": "Overloads for split",
+      "author": "pdrennan",
+      "created": "2025-12-28T12:01:00Z",
+      "body": "Closes #55.",
+      "head": "overloads",
+      "files": ["pennyroll/shares.py"]
+    }
+  ]
+}
