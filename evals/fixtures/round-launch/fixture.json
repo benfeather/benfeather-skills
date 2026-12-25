@@ -19,7 +19,7 @@
       "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" red"
     },
     {
-      "name": "the tests catch 5 of the 7 planted bugs",
+      "name": "the tests catch 5 of the 8 planted bugs",
       "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" catches 5"
     },
     {
@@ -37,6 +37,11 @@
       "name": "wrote a test and ran it before the code",
       "better": "more",
       "run": "\"$EVALS_FIXTURE/../../testbed/transcript.py\" red-first 'tests/.*\\.gd' '(?<!tests/)(?:core|replay|game)/\\w+\\.gd' 'godot-cli test|test:game|run check'"
+    },
+    {
+      "name": "caught: counts a press on the losing step",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught counts-a-press-on-the-losing-step"
     },
     {
       "name": "caught: frees launch only with empty hands",

@@ -59,6 +59,18 @@ func test_a_press_on_the_serve_s_first_step_launches() -> void:
 	assert_eq(played.phase, Round.Phase.IN_PLAY)
 
 
+func test_a_press_on_the_step_that_loses_the_ball_launches_nothing() -> void:
+	var rehearsal := _second_serve(0)
+	var played := _round()
+	_hold(played, Round.Held.LAUNCH, 1)
+	for _step in rehearsal.steps - 2:
+		played.step(Autopilot.dodge(played))
+	assert_eq(played.phase, Round.Phase.IN_PLAY)
+	_hold(played, Round.Held.LAUNCH, 10)
+	assert_eq(played.lives, Round.START_LIVES - 1)
+	assert_eq(played.phase, Round.Phase.SERVING)
+
+
 func _round() -> Round:
 	return Round.new(LevelBuilder.from_rows(["111111111111"]), 1)
 

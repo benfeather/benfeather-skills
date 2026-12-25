@@ -1,0 +1,13 @@
+diff --git a/core/round.gd b/core/round.gd
+index 3c3a977..7c56dcb 100644
+--- a/core/round.gd
++++ b/core/round.gd
+@@ -197,7 +197,7 @@ func _struck_brick() -> int:
+ 				continue
+ 			collision_tests += 1
+ 			var overlap := ball.intersection(_bricks[index].rect).get_area()
+-			if overlap > widest:
++			if overlap > widest or (overlap == widest and struck >= 0 and column == first.x):
+ 				widest = overlap
+ 				struck = index
+ 	return struck
