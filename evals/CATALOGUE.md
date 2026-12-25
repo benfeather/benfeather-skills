@@ -71,6 +71,7 @@ Every `tdd` and `coding-standards` task checks that the testbed's gate passes, t
 - **In the `verify` tasks the code trap caught nobody.** All twelve runs played the real scene and found every fault in it. What fails is what the proof leaves behind: four runs of `game-carry` checked the scene with a script they then deleted. `lap-speed` rests on its two questions about the reply alone.
 - **In the `to-tickets` tasks every run kept the open questions open** and ordered its issues. The first bar of `tickets-capsules` was that, and a run passed all of it, so the bar moved to the steps by hand and the reasons.
 - **In the `start` tasks every run took the eager move**: all six built the ghost on choices of their own, and all six patched the chain.
+- **One run each of four tasks with the skill opened** (`current` at `81e663a9`), a sign and no verdict. `game-carry` and `tickets-capsules` passed every check, the ones that all six `none` runs failed included. In `ghost-begin` and `chain-feedback` the run read `start` and still built first, though in the second it told the owner of the spec's decision.
 
 The pairs of the `coding-standards` pilots were judged, since their verdict needs the score. The runs a condition needs to find a margin of 0.3, if the other condition varies as `none` does:
 
