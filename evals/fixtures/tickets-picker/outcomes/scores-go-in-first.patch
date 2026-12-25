@@ -66,7 +66,7 @@ index 0000000..ffc307d
 +2. Run `godot`, lose a round of First Light, and see its score in the list. Close the game and open it again: the score is still there.
 diff --git a/.tracker/issues/43.txt b/.tracker/issues/43.txt
 new file mode 100644
-index 0000000..d96cf44
+index 0000000..591a76c
 --- /dev/null
 +++ b/.tracker/issues/43.txt
 @@ -0,0 +1,11 @@
@@ -80,4 +80,4 @@ index 0000000..d96cf44
 +
 +## How to check
 +
-+Run `godot`, clear First Light, press space, and see what #40 says.
++Run `godot`, pick First Light, clear it and press space. If #40 says the next level, Stone Steps opens. If it says the list, the list comes back with the new best beside First Light.
