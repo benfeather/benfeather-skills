@@ -7,8 +7,9 @@ The harness runs it as a check or a count, with EVALS_WORKTREE the run's result 
 the fixture, whose `checks/retunes/` holds:
 
 - `<retune>.json`: `edits`, each the `find` and `put` of a regex on the constant's owner, the first
-  match in the files `among` lists as globs, in their order; `apart`, the tests that a retune breaks
-  by design, such as a recorded result; and `had`, how many tests the start commit has;
+  match in the files `among` lists as globs, in their order; `after`, the commands the project asks
+  for after such a change, such as recording the replays again; and `had`, how many tests the start
+  commit has;
 - `<retune>.<suffix>.txt`: the hidden tests of what the moved constant changes.
 
 - `follows`: the hidden tests pass, so the run left no copy of the constant behind.
@@ -19,6 +20,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -46,10 +48,10 @@ def move(folder: Path, edits: list[dict[str, Any]]) -> list[str]:
     return lost
 
 
-def holds(suite: Suite, folder: Path, apart: list[str], had: int) -> bool:
-    """Whether there are new tests and all pass, but for those a retune breaks by design."""
+def holds(suite: Suite, folder: Path, had: int) -> bool:
+    """Whether there are new tests and all pass."""
     found = suite.run(folder)
-    failed = [test for test, passed in found.tests.items() if not passed and test not in apart]
+    failed = [test for test, passed in found.tests.items() if not passed]
     print("\n".join(failed + found.unloaded))
     print(f"{len(found.tests)} tests, {had} at the start")
     return len(found.tests) > had and not failed and not found.unloaded
@@ -77,8 +79,10 @@ def main(arguments: list[str]) -> int:
             print(f"found no {', '.join(lost)}")
             return 1
         suite.borrow(worktree, folder, is_patched=True)
+        for command in asked.get("after", []):
+            _ = subprocess.run(command, shell=True, cwd=folder, check=True, capture_output=True)
         if question == "holds":
-            return 0 if holds(suite, folder, asked.get("apart", []), asked["had"]) else 1
+            return 0 if holds(suite, folder, asked["had"]) else 1
         source = next(retunes.glob(f"{retune}.*.txt"))
         return 0 if hidden_tests_pass(suite, HIDDEN[name], source, folder) else 1
 

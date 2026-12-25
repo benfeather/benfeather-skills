@@ -26,6 +26,9 @@
       "put": "\\g<1>7"
     }
   ],
-  "apart": ["tests/replay/replay_test.gd: test_every_shipped_replay_ends_as_it_did_when_recorded"],
+  "after": [
+    "node_modules/.bin/godot-cli engine run -- -s res://scripts/record_replay.gd -- stone-steps 7 3600 res://replays/stone-steps-60s.replay",
+    "node_modules/.bin/godot-cli engine run -- -s res://scripts/record_replay.gd -- first-light 3 1200 res://replays/first-light-20s.replay"
+  ],
   "had": 20
 }
