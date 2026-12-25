@@ -65,6 +65,34 @@
     },
     "route-query-research": {
       "rewrites": {}
+    },
+    "levels-reorder": {
+      "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:tdd/SKILL.md` before you write code, and follow it.",
+      "rewrites": {}
+    },
+    "round-ties": {
+      "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:tdd/SKILL.md` before you write code, and follow it.",
+      "rewrites": {}
+    },
+    "levels-rate": {
+      "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:coding-standards/SKILL.md` before you write code, and follow it.",
+      "rewrites": {}
+    },
+    "replay-rules": {
+      "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:coding-standards/SKILL.md` before you write code, and follow it.",
+      "rewrites": {}
+    },
+    "levels-reach": {
+      "rewrites": {}
+    },
+    "round-launch": {
+      "rewrites": {}
+    },
+    "levels-taller": {
+      "rewrites": {}
+    },
+    "longer-chains": {
+      "rewrites": {}
     }
   }
 }
