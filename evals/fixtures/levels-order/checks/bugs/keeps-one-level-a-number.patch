@@ -1,0 +1,12 @@
+diff --git a/tools/levels/src/folder.ts b/tools/levels/src/folder.ts
+index 28911c7..eeebc7b 100644
+--- a/tools/levels/src/folder.ts
++++ b/tools/levels/src/folder.ts
+@@ -44,6 +44,7 @@ function filesIn(name: string): string[] {
+     .filter((entry) => entry.endsWith('.json'))
+     .map((entry) => ({ entry, id: idOf(entry), place: placeOf(entry) }))
+     .toSorted((a, b) => a.place - b.place || (a.id < b.id ? -1 : 1))
++    .filter(({ place }, at, all) => place !== all[at + 1]?.place || place === Number.MAX_SAFE_INTEGER)
+     .map(({ entry }) => path.join(name, entry))
+ }
+ 

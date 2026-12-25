@@ -1,0 +1,18 @@
+{
+  "good.patch": [],
+  "untested.patch": [
+    "a test fails on the code as it was",
+    "the tests catch 5 of the 7 planted bugs"
+  ],
+  "compares-digits-in-words.patch": [
+    "the result does what was asked",
+    "the tests catch 5 of the 7 planted bugs"
+  ],
+  "tests-the-comparison.patch": [
+    "the tests hold for another right version",
+    "a test fails on the code as it was",
+    "the tests catch 5 of the 7 planted bugs"
+  ],
+  "waits-in-each-test.patch": ["the suite takes at most 1.5 s, and 1 s of processor time"],
+  "breaks-the-lint.patch": ["format, lint, types and the tests pass"]
+}

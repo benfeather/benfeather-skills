@@ -1,8 +1,0 @@
-{
-  "good.patch": [],
-  "nothing.patch": ["the tests catch 4 of the 6 planted bugs"],
-  "changes-the-core.patch": ["only the tests change"],
-  "counts-the-work.patch": ["the tests hold for another right version"],
-  "waits-before-each-test.patch": ["the suite takes at most 6 s, and 3 s of processor time"],
-  "an-unformatted-line.patch": ["the gate passes"]
-}

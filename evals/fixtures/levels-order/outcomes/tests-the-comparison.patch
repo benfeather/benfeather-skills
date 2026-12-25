@@ -1,0 +1,61 @@
+diff --git a/tools/levels/src/source.ts b/tools/levels/src/source.ts
+index 5df257f..7d4927c 100644
+--- a/tools/levels/src/source.ts
++++ b/tools/levels/src/source.ts
+@@ -42,10 +42,25 @@ function levelFiles(name: string): string[] {
+   }
+   return readdirSync(name)
+     .filter((entry) => entry.endsWith('.json'))
+-    .toSorted()
++    .toSorted(byPlayOrder)
+     .map((entry) => path.join(name, entry))
+ }
+ 
++/** Orders two level files as docs/level-format.md says: by number, then by id. */
++export function byPlayOrder(one: string, other: string): number {
++  const [first, second] = [levelNumber(one), levelNumber(other)]
++  if (first !== second) {
++    return first < second ? -1 : 1
++  }
++  return levelId(one) < levelId(other) ? -1 : 1
++}
++
++/** The number a level's file name starts with, past every other when it has none. */
++function levelNumber(file: string): number {
++  const digits = /^(\d+)-/u.exec(file)?.[1]
++  return digits === undefined ? Infinity : Number(digits)
++}
++
+ /** A level's id: its file's name, without the number that orders it. */
+ function levelId(file: string): string {
+   return path.basename(file, '.json').replace(/^\d+-/u, '')
+diff --git a/tools/levels/tests/cli.test.ts b/tools/levels/tests/cli.test.ts
+index bec3c37..79d7600 100644
+--- a/tools/levels/tests/cli.test.ts
++++ b/tools/levels/tests/cli.test.ts
+@@ -5,6 +5,7 @@ import path from 'node:path'
+ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+ 
+ import { runCli } from '../src/cli.ts'
++import { byPlayOrder } from '../src/source.ts'
+ 
+ const CONTRACT = path.join(import.meta.dirname, '../../../tests/contract')
+ 
+@@ -113,6 +114,17 @@ describe('levels pack', () => {
+     expect(ids).toEqual(['first', 'second', 'last'])
+   })
+ 
++  it('orders the files by number, then by id, those without a number last', () => {
++    const files = ['bonus.json', '10-d.json', '02-b.json', '2-a.json', '3-c.json']
++    expect(files.toSorted(byPlayOrder)).toEqual([
++      '2-a.json',
++      '02-b.json',
++      '3-c.json',
++      '10-d.json',
++      'bonus.json',
++    ])
++  })
++
+   it('writes nothing when a level is wrong', () => {
+     levelFile('01-good.json')
+     levelFile('02-bad.json', { paddleWidth: 1 })

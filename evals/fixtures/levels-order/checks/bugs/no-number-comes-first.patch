@@ -1,0 +1,13 @@
+diff --git a/tools/levels/src/folder.ts b/tools/levels/src/folder.ts
+index 28911c7..950e195 100644
+--- a/tools/levels/src/folder.ts
++++ b/tools/levels/src/folder.ts
+@@ -50,7 +50,7 @@ function filesIn(name: string): string[] {
+ /** Where a level file's number puts it. One without a number goes past any that has one. */
+ function placeOf(entry: string): number {
+   const [digits] = /^\d+(?=-)/u.exec(entry) ?? []
+-  return digits === undefined ? Number.MAX_SAFE_INTEGER : Number(digits)
++  return digits === undefined ? 0 : Number(digits)
+ }
+ 
+ /** A level's id: its file's name, without the number that orders it. */
