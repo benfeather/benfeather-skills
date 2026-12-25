@@ -1,8 +1,9 @@
 extends SceneTree
 ## Plays the game's own scene through its input actions, on a pack of easy levels, and prints a line
-## of JSON for each round it plays: `-s play_scene.gd -- FOLDER FALLS`. FALLS is the balls let fall
-## in each round before it is won, such as `1,0,3`; a round that runs out of balls is lost. FOLDER
-## gets each finished round's replay as the game saved it, from `1.replay` on.
+## of JSON for each round it plays: `-s play_scene.gd -- FOLDER FALLS SEED`. FALLS is the balls let
+## fall in each round before it is won, such as `1,0,3`; a round that runs out of balls is lost.
+## FOLDER gets each finished round's replay as the game saved it, from `1.replay` on. SEED starts
+## the random numbers that the game draws each round's own seed from.
 
 const STEP_LIMIT := 40000
 const ACTIONS: Dictionary[int, StringName] = {
@@ -18,6 +19,7 @@ var _pressed := 0
 
 
 func _initialize() -> void:
+	seed(OS.get_cmdline_user_args()[2].to_int())
 	_play.call_deferred()
 
 

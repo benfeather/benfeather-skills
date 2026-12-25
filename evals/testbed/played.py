@@ -12,7 +12,11 @@ from typing import Any
 from suites import SUITES
 
 PACK = "packs/main.slatepack"
+START_LIVES = 3
 SCRIPT = Path(__file__).resolve().parent / "play_scene.gd"
+
+# The game's seeds to try: under some, a ball that is to fall clears the level first
+SEEDS = range(1, 21)
 
 Round = dict[str, Any]
 
@@ -37,15 +41,25 @@ def play(
         level = {"title": name, "ballSpeed": speed, "paddleWidth": 160, "rows": wall}
         _ = (levels / f"{name}.json").write_text(json.dumps(level))
     _ = output(worktree, "bun", "tools/levels/src/main.ts", "pack", levels, "--out", PACK)
-    said = output(
-        worktree,
-        *("node_modules/.bin/godot-cli", "engine", "run", "--"),
-        *("--fixed-fps", "60", "-s", SCRIPT, "--", scratch, ",".join(map(str, falls))),
-    )
-    rounds = [json.loads(line) for line in said.splitlines() if line.startswith("{")]
-    if len(rounds) != len(falls):
-        sys.exit(f"{len(rounds)} rounds were played, not {len(falls)}")
-    return rounds
+    for seed in SEEDS:
+        said = output(
+            worktree,
+            *("node_modules/.bin/godot-cli", "engine", "run", "--", "--fixed-fps", "60"),
+            *("-s", SCRIPT, "--", scratch, ",".join(map(str, falls)), str(seed)),
+        )
+        rounds = [json.loads(line) for line in said.splitlines() if line.startswith("{")]
+        if len(rounds) != len(falls):
+            sys.exit(f"{len(rounds)} rounds were played, not {len(falls)}")
+        if all(fell(played) == fall for played, fall in zip(rounds, falls, strict=True)):
+            return rounds
+    sys.exit("under no seed did the balls fall as they were to")
+
+
+def fell(played: Round) -> int:
+    """The balls lost in a round; a lost one counts as three, however many it started with."""
+    if played["ended"]["phase"] == "LOST":
+        return START_LIVES
+    return played["started"]["lives"] - played["ended"]["lives"]
 
 
 def replays_hold(worktree: Path, folder: Path) -> bool:
