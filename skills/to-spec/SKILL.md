@@ -3,11 +3,14 @@ name: to-spec
 description: 'Turn the current conversation into a spec and publish it to the issue tracker, without a new interview. Use when grilling has settled a plan and it needs writing down.'
 ---
 
-Write up the conversation as a spec and publish it on the project's issue tracker, labelled `ready-for-agent`. `docs/agents/` names the tracker and the labels; if it is missing, run **setup** first.
+Write the conversation up as one spec and publish it on the project's issue tracker, labelled `ready-for-agent`. The conversation or `docs/agents/` names the tracker and its labels; with neither, run **setup** first.
 
-**to-tickets** breaks the spec into tickets, and a builder works from it without the conversation. So it states every decided fact (a decision, or a finding one rests on) and every item still in fog, each once.
+**to-tickets** cuts tickets from the spec, a builder works from it without the conversation, and the user holds the finished work against it. All three read every line, so each fact has one home, of a line or two: what was decided, never how the conversation reached it, and a reason only where it stops a builder taking the obvious approach the conversation rejected.
 
-- A **decided fact** has one home: its statement, reason and check sit together, and whatever else needs the fact cites it. State it as it stood when the conversation ended, to the precision reached there: a value, a default, a format or a name the conversation settled appears exactly, and an alternative it rejected appears only as the reason for what replaced it.
-- A **claim** is a decided fact the finished work can be observed to meet. Number it: tickets and the handoff cite a claim by number, so a published number keeps its claim. Its check reruns, at the highest seam that shows the claim, an existing seam before a new one. What only the user's senses can judge (feel, look, sound) is observed by the user, and the claim says so. The checks are the spec's done criterion: it is done when every claim is observed as stated.
-- A detail the build needs that the conversation never reached is yours to settle: take the smallest choice the code supports, and mark it as the spec's own so the user can overturn it.
-- **Fog** is what the conversation raised and left unsettled, and the spec leaves it open. For each item, give what was said, the claims that wait on it and what would settle it, so a builder settles it that way before building on it.
+The spec is done when it has all of:
+
+- every **decided fact**, as it stood when the conversation ended and to the precision reached there: a value, default, format or name appears exactly.
+- everything **ruled out**, in one list: an option rejected or dropped is a decided fact.
+- your **own choices**, in one list the user can overturn: each detail the conversation never reached that a builder would otherwise guess, settled by the smallest choice the code supports.
+- the **fog**: each thing raised and left unsettled, with what waits on it and what would settle it. Leave it open.
+- a **done checklist**: what to run and what must come out, a line each, covering every decided behaviour between them. Set apart what only one machine or only the user's senses can judge.
