@@ -20,7 +20,7 @@ Each line is a trigger, then the action it demands.
 - A decision only Ben's senses can judge (feel, look, sound, product direction): a `ready-for-human` ticket for an early playable slice, blocking its dependents. The rest keeps moving.
 - Ben asks whether to do something, or shows an approach: give your real judgement; "no" and "this doesn't earn its place" are answers.
 - A task ends, however small: **verify**'s ready-to-test handoff, each claim with its evidence and the committed check that reruns it.
-- The repo lacks something the task didn't ask for (a `docs/agents/`, which **setup** writes; tooling; a cleanup): leave it, offer it in one line of the handoff, and do it on Ben's word. The diff holds the task and what these lines demand of it.
+- The repo lacks something the task didn't ask for (tooling, a cleanup): leave it, offer it in one line of the handoff, and do it on Ben's word. The diff holds the task and what these lines demand of it.
 
 ## The workflow
 
@@ -34,6 +34,8 @@ New work runs down this line in one unit, the **claim**: a sentence Ben would re
 6. **no-comments**, then **code-review**: the spec's work is done.
 7. **verify**: the work is done. It proves each claim and ends on the ready-to-test handoff with its Quality block, the last thing Ben sees.
 8. **triage**: Ben's feedback on a build or a bug report comes back. It lands as issues linked to the spec, and anything that contradicts a spec decision goes back through grilling.
+
+Every skill assumes GitHub issues through `gh`, the labels `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human` and `wontfix`, and `GLOSSARY.md` and `docs/adr/` at the root, unless the repo's AGENTS.md says otherwise.
 
 ## Side paths
 

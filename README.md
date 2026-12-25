@@ -23,7 +23,7 @@ Codex reads the repo marketplace at `.agents/plugins/marketplace.json`. Run `cod
 | Workflow      | `grilling`, `prototype`, `to-spec`, `to-tickets`, `verify`, `code-review`, `triage`, `diagnosing-bugs`, `tdd`, `correct`, `wrap-up`, `pr` |
 | Design        | `domain-modeling`, `codebase-design`, `improve-codebase-architecture`                                                                     |
 | Delegation    | `orchestrator`                                                                                                                            |
-| Repo and meta | `setup`, `writing-for-agents`, `writing-for-humans`, `no-prose`, `no-comments`, `upstream-bug`                                            |
+| Repo and meta | `writing-for-agents`, `writing-for-humans`, `no-prose`, `no-comments`, `upstream-bug`                                                     |
 | Domain        | `game-dev`, `godot`, `blender`, `asset-pipeline`, `image`, `coding-standards`                                                             |
 
 Each skill is still the verbatim text of its source (see [Credits](#credits)), moved into the `scripts/`, `references/` and `assets/` layout. Rewrites follow, each one measured against this baseline.
