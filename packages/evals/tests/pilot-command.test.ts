@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -165,6 +165,41 @@ describe('the pilot command', () => {
     expect(report).toContain('Left out')
     expect(report).toContain('an unknown cost')
   })
+
+  it('asks no grader with --no-judge: the checks, whether they admit the task, and no size', async () => {
+    const [first] = fixture!.checks
+    const failing = first !== undefined && 'run' in first ? first.run : ''
+    const { report, ok } = await command('unjudged', LIMITED, { 'no-judge': true }, failing)
+    expect(ok).toBe(true)
+    expect(report).toContain(`| ${first?.name} | 0 of 4 |`)
+    expect(report).toContain('**Admitted:**')
+    expect(report).toContain('$2.00 (4 runs, 0 judgements)')
+    expect(report).not.toMatch(/Recommended|Grader stopped|Forecast|Pilot the candidate/u)
+    const file = join(work, 'unjudged', 'synthetic-greet', 'pilot-none.json')
+    expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({
+      checks: expect.arrayContaining([{ name: first?.name, passed: 0, runs: 4 }]) as unknown,
+      flagged: false,
+      grader: null,
+      recommended: null,
+    })
+  })
+
+  it('flags, unjudged, a task whose checks every run passes', async () => {
+    const { report } = await command('unjudged-flagged', LIMITED, { 'no-judge': true })
+    expect(report).toContain('**Flagged:**')
+    expect(report).not.toContain('Admitted')
+  })
+
+  it.each([{ grader: 'claude:claude-sonnet-5-6' }, { margin: '0.5' }])(
+    'refuses --no-judge with %o, which only judging uses',
+    async (flags) => {
+      const refused = command(`unjudged-${Object.keys(flags).join()}`, TIED, {
+        'no-judge': true,
+        ...flags,
+      })
+      await expect(refused).rejects.toThrow(UsageError)
+    },
+  )
 
   it('takes the recorded runs its flags describe', async () => {
     const flags = { harness: 'claude', tier: 'standard', effort: 'medium' }

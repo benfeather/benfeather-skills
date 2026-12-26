@@ -11,8 +11,8 @@ import { A_POINTS, type Judgement } from './scorecard.ts'
 
 /** What judging a pilot's runs against each other gave. */
 export interface PilotJudging {
-  /** The grader's harness and model. */
-  readonly grader: string
+  /** The grader's harness and model, or null when the runs aren't judged. */
+  readonly grader: string | null
   /** One per pair of the runs not left out. */
   readonly outcomes: readonly PairOutcome[]
   /** Whether every outcome is a tie, which says nothing about how far a cohort's verdicts would vary. */
@@ -23,6 +23,16 @@ export interface PilotJudging {
   readonly stopped: string | null
   /** What each asking cost in dollars, or null where the grader's CLI reported nothing. */
   readonly costs: readonly (number | null)[]
+}
+
+/** The judging of a pilot whose runs aren't judged. */
+export const UNJUDGED: PilotJudging = {
+  grader: null,
+  outcomes: [],
+  allTied: false,
+  leftOut: [],
+  stopped: null,
+  costs: [],
 }
 
 /**
