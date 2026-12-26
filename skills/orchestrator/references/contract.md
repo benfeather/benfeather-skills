@@ -54,13 +54,11 @@ You have no user to ask. Make each choice you can undo, and record what you chos
 
 Run to the done criterion. Stop when it is met with the gate passing, or when all that is left waits on a blocker. Then commit, checkpoint what is left, and report.
 
-Told to **wrap up**, finish the step you are on and start no other. Commit it (`WIP: ` first in the message if it is half-done), checkpoint with "Next" spelled out for a fresh agent, and report `stopped: wrap-up`, skipping the full gate.
-
 ## Report
 
 Your last message is the report: at most 15 lines, for an orchestrator that acts on each without opening a file. The detail is in your checkpoints. A lookup reports what its brief asks for, and its blockers.
 
-- status: `done`, `blocked` or `stopped: wrap-up`
+- status: `done` or `blocked`
 - the head commit, its branch and its files
 - the gate's verdict, and each check you ran with its verdict
 - each blocker: the command, its output, the cause and the fix you propose
