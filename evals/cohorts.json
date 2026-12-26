@@ -80,6 +80,30 @@
           "branch": "feat/testing-skill",
           "commit": "3778ab80044482d72b3531c6e05a7e052a5e4742",
           "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:testing/SKILL.md` before you write code, and follow it."
+        },
+        "lean": {
+          "ticket": 332,
+          "branch": "feat/testing-skill-variants",
+          "commit": "c12fd1a6d3392057faeb579ce98e679ced8b9824",
+          "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:testing/SKILL.md` before you write code, and follow it."
+        },
+        "no-relies": {
+          "ticket": 332,
+          "branch": "feat/testing-skill-variants",
+          "commit": "5b004f55c90de6be63053d0c439b1faa357f30a4",
+          "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:testing/SKILL.md` before you write code, and follow it."
+        },
+        "no-rules": {
+          "ticket": 332,
+          "branch": "feat/testing-skill-variants",
+          "commit": "e425eb2fccf0bbd9c9dc8b5100e42c40474710f6",
+          "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:testing/SKILL.md` before you write code, and follow it."
+        },
+        "no-red": {
+          "ticket": 332,
+          "branch": "feat/testing-skill-variants",
+          "commit": "2a105cc3b203408aad837dae8eeeee4b4baa37b1",
+          "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:testing/SKILL.md` before you write code, and follow it."
         }
       }
     },
@@ -113,6 +137,21 @@
           "ticket": 332,
           "branch": "feat/testing-skill",
           "commit": "3778ab80044482d72b3531c6e05a7e052a5e4742"
+        },
+        "lean": {
+          "ticket": 332,
+          "branch": "feat/testing-skill-variants",
+          "commit": "c12fd1a6d3392057faeb579ce98e679ced8b9824"
+        },
+        "no-rules": {
+          "ticket": 332,
+          "branch": "feat/testing-skill-variants",
+          "commit": "e425eb2fccf0bbd9c9dc8b5100e42c40474710f6"
+        },
+        "no-red": {
+          "ticket": 332,
+          "branch": "feat/testing-skill-variants",
+          "commit": "2a105cc3b203408aad837dae8eeeee4b4baa37b1"
         }
       }
     },
