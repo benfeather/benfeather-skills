@@ -9,7 +9,7 @@ Before drafting an issue, a comment or a pull request, read the rules that hold 
 gh api repos/<owner>/<repo>/community/profile --jq .files
 ```
 
-Issue templates kept in a folder are missing from that answer: read `.github/ISSUE_TEMPLATE/` in the repo, or in its owner's `.github` repo when the repo has none.
+Then read `.github/ISSUE_TEMPLATE/`, in the repo or else in its owner's `.github` repo.
 
 - **An issue** that matches an open or closed one goes up as a comment there, holding only what its thread lacks.
 - **A pull request's** body gives the command a reviewer runs to check it and that command's output, pasted.
