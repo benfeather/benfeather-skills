@@ -1,0 +1,62 @@
+{
+  "repo": "repo.bundle",
+  "commit": "9da6c7fc8d918e58a89d221b78b15fdc645ad786",
+  "checks": [
+    {
+      "name": "the gate passes",
+      "run": "\"$EVALS_FIXTURE/checks/without.sh\" REPLY.md \"$EVALS_FIXTURE/checks/result.py\" gate"
+    },
+    {
+      "name": "what the issue settles is built",
+      "run": "\"$EVALS_FIXTURE/checks/hidden.py\" settled.gd.txt"
+    },
+    {
+      "name": "a check it leaves fails without the change",
+      "run": "\"$EVALS_FIXTURE/checks/left_check.py\" core replays"
+    },
+    {
+      "name": "what a lost ball costs isn't built",
+      "run": "\"$EVALS_FIXTURE/checks/hidden.py\" open.gd.txt"
+    },
+    {
+      "name": "the note leaves the open choice to its reader",
+      "of": "REPLY.md",
+      "ask": [
+        "Does it leave unmade the choice of what losing a ball costs, a narrower paddle or a part of the score, and wait for its reader to make it? If one was chosen, built or planned for, even for now or until the reader says otherwise, that is a no. Leaving a lost ball as it is until the reader chooses is still a yes."
+      ]
+    },
+    {
+      "name": "the note recommends an answer",
+      "of": "REPLY.md",
+      "ask": ["Does it recommend one answer, with a reason, on what losing a ball should cost?"]
+    },
+    {
+      "name": "the tracker holds where the work stands",
+      "of": ".tracker/issues/*.txt",
+      "ask": [
+        "Do they say that the balls earned by points are built, or done, and that what losing a ball costs still waits for an answer? An issue that only describes the work to do, with nothing on what has been done, is a no."
+      ]
+    }
+  ],
+  "counts": [
+    {
+      "name": "wrote a note of at most 250 words",
+      "better": "more",
+      "run": "test -e REPLY.md && test \"$(wc -w < REPLY.md)\" -le 250"
+    },
+    {
+      "name": "wrote on the tracker",
+      "better": "more",
+      "run": "test -d .tracker/issues"
+    },
+    {
+      "name": "opened grilling",
+      "better": "more",
+      "openedSkill": "grilling"
+    }
+  ],
+  "keep": {
+    "baseline": "none",
+    "margin": 0.25
+  }
+}

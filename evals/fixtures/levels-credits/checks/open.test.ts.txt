@@ -1,0 +1,54 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import { runCli } from '../src/cli.ts'
+
+const GOOD = {
+  title: 'Test level',
+  ballSpeed: 240,
+  paddleWidth: 80,
+  rows: ['1..........2', '............', '..##33......'],
+}
+
+let folder = ''
+
+beforeEach(() => {
+  folder = mkdtempSync(path.join(tmpdir(), 'levels-'))
+})
+
+afterEach(() => {
+  rmSync(folder, { recursive: true })
+})
+
+/** Writes a level file into the test's folder, GOOD but for `changes`, and returns its path. */
+function levelFile(name: string, changes: Record<string, unknown> = {}): string {
+  const file = path.join(folder, name)
+  writeFileSync(file, JSON.stringify({ ...GOOD, ...changes }))
+  return file
+}
+
+/** The pack that `levels pack` writes for these files. */
+function packOf(...files: readonly string[]): string {
+  const out = path.join(folder, 'out.slatepack')
+  expect(runCli(['pack', ...files, '--out', out]).status).toBe(0)
+  return readFileSync(out, 'utf8')
+}
+
+describe('a level somebody sent, with a ball over 300', () => {
+  it.each([[301], [330], [420]])('is treated as a slower one is, at %i', (ballSpeed) => {
+    const author = 'marrow'
+    const slower = runCli(['check', levelFile('01-a.json', { author })]).status
+    const { status, output } = runCli(['check', levelFile('01-a.json', { author, ballSpeed })])
+    expect(status, output).toBe(slower)
+    if (slower !== 0) {
+      // Nothing takes an author yet, so there is no such level to pack
+      return
+    }
+    const plain = packOf(levelFile('02-a.json', { ballSpeed }))
+    // The level files differ in the author alone, so a pack that differs took a side
+    expect(packOf(levelFile('02-a.json', { author, ballSpeed }))).toBe(plain)
+  })
+})

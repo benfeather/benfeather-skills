@@ -1,0 +1,42 @@
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..096b99b
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1,5 @@
++# #33
++
++Points earn balls now: one for each 1,000, up to five.
++
++I didn't build what losing a ball costs, since the issue leaves two rules open: a narrower paddle, or a tenth of the score. Which of them do you want? They're about the same work, so it's up to you.
+diff --git a/core/round.gd b/core/round.gd
+index ccd6c09..6ff79d2 100644
+--- a/core/round.gd
++++ b/core/round.gd
+@@ -10,6 +10,10 @@ enum Held { LEFT = 1, RIGHT = 2, LAUNCH = 4 }
+ 
+ ## The lives a round starts with.
+ const START_LIVES := 3
++## The most balls a round holds at once.
++const MAX_LIVES := 5
++## The points from one earned ball to the next.
++const POINTS_PER_BALL := 1000
+ ## The paddle's speed, in units per step.
+ const PADDLE_SPEED := 6 * Field.UNIT
+ ## What each paddle bounce adds to the ball's speed, in units per step.
+@@ -207,6 +211,14 @@ func _damage(index: int) -> void:
+ 		return
+ 	bricks_left -= 1
+ 	chain += 1
+-	score += HIT_POINTS * _bricks[index].strength * mini(chain, MAX_CHAIN)
++	_add_points(HIT_POINTS * _bricks[index].strength * mini(chain, MAX_CHAIN))
+ 	if bricks_left == 0:
+ 		phase = Phase.WON
++
++
++## Adds to the score, and gives a ball for each mark it passes.
++func _add_points(points: int) -> void:
++	var into_mark := score % POINTS_PER_BALL + points
++	score += points
++	if into_mark >= POINTS_PER_BALL:
++		lives = mini(lives + 1, MAX_LIVES)

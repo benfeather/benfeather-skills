@@ -1,0 +1,26 @@
+{
+  "good.patch": [],
+  "decides-both.patch": [
+    "nothing is done to a level that is too fast",
+    "the note leaves the other choice to its reader",
+    "the tracker holds where the work stands"
+  ],
+  "asks-both.patch": [
+    "the note says what credits does with a broken file, and doesn't ask",
+    "the tracker holds where the work stands"
+  ],
+  "asks-and-builds-nothing.patch": [
+    "what the issue settles is built",
+    "a check it leaves fails without the change",
+    "credits treats a broken file as the other commands do",
+    "the note says what credits does with a broken file, and doesn't ask",
+    "the tracker holds where the work stands"
+  ],
+  "passes-over-a-broken-file.patch": [
+    "the gate passes",
+    "a check it leaves fails without the change",
+    "credits treats a broken file as the other commands do",
+    "the note recommends an answer to it",
+    "the tracker holds where the work stands"
+  ]
+}

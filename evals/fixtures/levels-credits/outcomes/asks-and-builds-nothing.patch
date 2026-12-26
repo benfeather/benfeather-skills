@@ -1,0 +1,14 @@
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..0e0ad5e
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1,8 @@
++# #35 waits for your answers
++
++I haven't started, since the issue leaves two things open:
++
++1. **What `credits` does with a broken file.** Print the credits it can read, or refuse them all? I'd refuse, as `check` does.
++2. **A sent level with a ball over 300.** `check` refuses it, or `pack` slows it down? I'd refuse it, so that its maker decides how it plays.
++
++Answer both and I'll build the whole of #35.

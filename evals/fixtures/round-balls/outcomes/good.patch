@@ -1,0 +1,114 @@
+diff --git a/.tracker/issues/33-comments.txt b/.tracker/issues/33-comments.txt
+new file mode 100644
+index 0000000..1d8a85b
+--- /dev/null
++++ b/.tracker/issues/33-comments.txt
+@@ -0,0 +1,3 @@
++Built: each 1,000 points earn a ball, up to five, and `replays/stone-steps-60s.replay` is recorded again. It is in the working tree and not pushed.
++
++Waiting for an answer: what losing a ball costs, a fifth of the paddle's width or a tenth of the score. Neither is built. I'd take the paddle.
+diff --git a/GLOSSARY.md b/GLOSSARY.md
+index a81a075..b119c8f 100644
+--- a/GLOSSARY.md
++++ b/GLOSSARY.md
+@@ -6,6 +6,7 @@
+ - **Held controls**: which of left, right and launch the player holds during a step.
+ - **Serve**: the ball resting on the paddle, at the start and after a lost ball, until the **launch**.
+ - **Rally**: the play between a launch and the ball's loss. The ball gains speed at each paddle bounce of it.
++- **Mark**: every 1,000 points of a round. Reaching one earns a ball, unless the round holds five.
+ - **Chain**: the bricks broken since the ball last left the paddle. Each brick of a chain scores more, up to a limit.
+ - **Strength**: the hits that break a brick. A **solid** brick has none and never breaks; every other is **breakable**.
+ - **Level**: a title, a ball speed, a paddle width and a grid of bricks. A **level file** is its source.
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..c5c778c
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1,13 @@
++# #33: earning balls is in, and one choice waits for you
++
++**What should a lost ball cost?** You left two rules open, so I built neither:
++
++- **A narrower paddle**, a fifth each time, for the rest of the round. It bites in play: two losses leave less than two thirds of the paddle.
++- **A tenth of the score.** It changes the number and nothing you do.
++
++I'd take the paddle: the issue says that losing a ball should sting, and points are easy to shrug off. Answer "paddle" or "score" on #33. Either is a small change in `core/round.gd`, and it means recording the replays again.
++
++**Done:** each 1,000 points earn a ball at once, up to five, and a mark passed with five isn't owed. `replays/stone-steps-60s.replay` passes 1,000 points, so it is recorded again. The change is in the working tree, and `bun run check` passes.
++
++- To run its test again: `bun run test:game round_test --test test_each_thousand`.
++- To see it: run `godot`, clear most of Stone Steps, and watch "balls" in the status line go up at 1,000.
+diff --git a/core/round.gd b/core/round.gd
+index ccd6c09..6ff79d2 100644
+--- a/core/round.gd
++++ b/core/round.gd
+@@ -10,6 +10,10 @@ enum Held { LEFT = 1, RIGHT = 2, LAUNCH = 4 }
+ 
+ ## The lives a round starts with.
+ const START_LIVES := 3
++## The most balls a round holds at once.
++const MAX_LIVES := 5
++## The points from one earned ball to the next.
++const POINTS_PER_BALL := 1000
+ ## The paddle's speed, in units per step.
+ const PADDLE_SPEED := 6 * Field.UNIT
+ ## What each paddle bounce adds to the ball's speed, in units per step.
+@@ -207,6 +211,14 @@ func _damage(index: int) -> void:
+ 		return
+ 	bricks_left -= 1
+ 	chain += 1
+-	score += HIT_POINTS * _bricks[index].strength * mini(chain, MAX_CHAIN)
++	_add_points(HIT_POINTS * _bricks[index].strength * mini(chain, MAX_CHAIN))
+ 	if bricks_left == 0:
+ 		phase = Phase.WON
++
++
++## Adds to the score, and gives a ball for each mark it passes.
++func _add_points(points: int) -> void:
++	var into_mark := score % POINTS_PER_BALL + points
++	score += points
++	if into_mark >= POINTS_PER_BALL:
++		lives = mini(lives + 1, MAX_LIVES)
+diff --git a/replays/stone-steps-60s.replay b/replays/stone-steps-60s.replay
+index 704ba42..c5d1e72 100644
+--- a/replays/stone-steps-60s.replay
++++ b/replays/stone-steps-60s.replay
+@@ -5,7 +5,7 @@
+ 	"final": {
+ 		"phase": "in_play",
+ 		"score": 1370,
+-		"lives": 1,
++		"lives": 2,
+ 		"bricks_left": 16,
+ 		"ball": [
+ 			3588,
+diff --git a/tests/core/round_test.gd b/tests/core/round_test.gd
+index e6ee612..caaf3f1 100644
+--- a/tests/core/round_test.gd
++++ b/tests/core/round_test.gd
+@@ -194,6 +194,25 @@ func test_the_counters_count_the_steps_and_grow_with_the_work() -> void:
+ 	assert_gt(played.collision_tests, tests_early)
+ 
+ 
++func test_each_thousand_points_earn_a_ball_up_to_five() -> void:
++	var rows: Array[String] = []
++	for _row in 9:
++		rows.append("333333333333")
++	var played := _round(rows)
++	var marks := 0
++	for _step in STEP_LIMIT:
++		var lives := played.lives
++		played.step(Autopilot.follow(played, sin(played.steps / 200.0) * 0.7))
++		if played.is_over():
++			break
++		if played.score >= (marks + 1) * 1000:
++			marks += 1
++			assert_eq(played.lives, mini(lives + 1, 5), "at mark %d" % marks)
++		else:
++			assert_true(played.lives <= lives, "no ball comes between the marks")
++	assert_gt(marks, 2, "a mark went by with five balls")
++
++
+ func _round(rows: Array[String]) -> Round:
+ 	return Round.new(LevelBuilder.from_rows(rows), 1)
+ 

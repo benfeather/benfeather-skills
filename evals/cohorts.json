@@ -174,6 +174,14 @@
       "instruct": "Begin by loading the `start` skill: read `~/.claude/skills/benfeather-skills:start/SKILL.md` and follow it, as if the user had typed `/start`.",
       "rewrites": {}
     },
+    "round-balls": {
+      "instruct": "Begin by loading the `start` skill: read `~/.claude/skills/benfeather-skills:start/SKILL.md` and follow it, as if the user had typed `/start`.",
+      "rewrites": {}
+    },
+    "levels-credits": {
+      "instruct": "Begin by loading the `start` skill: read `~/.claude/skills/benfeather-skills:start/SKILL.md` and follow it, as if the user had typed `/start`.",
+      "rewrites": {}
+    },
     "lap-speed": {
       "rewrites": {}
     },

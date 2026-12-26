@@ -1,0 +1,83 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import { runCli } from '../src/cli.ts'
+
+const GOOD = {
+  title: 'Test level',
+  ballSpeed: 240,
+  paddleWidth: 80,
+  rows: ['1..........2', '............', '..##33......'],
+}
+
+let folder = ''
+
+beforeEach(() => {
+  folder = mkdtempSync(path.join(tmpdir(), 'levels-'))
+})
+
+afterEach(() => {
+  rmSync(folder, { recursive: true })
+})
+
+/** Writes a level file into the test's folder, GOOD but for `changes`, and returns its path. */
+function levelFile(name: string, changes: Record<string, unknown> = {}): string {
+  const file = path.join(folder, name)
+  writeFileSync(file, JSON.stringify({ ...GOOD, ...changes }))
+  return file
+}
+
+/** The pack that `levels pack` writes for these files. */
+function packOf(...files: readonly string[]): string {
+  const out = path.join(folder, 'out.slatepack')
+  expect(runCli(['pack', ...files, '--out', out]).status).toBe(0)
+  return readFileSync(out, 'utf8')
+}
+
+describe('the author of a level', () => {
+  it('may be named, or left out', () => {
+    expect(runCli(['check', levelFile('01-a.json', { author: 'marrow' })]).status).toBe(0)
+    expect(runCli(['check', levelFile('02-b.json')]).status).toBe(0)
+    expect(runCli(['check', levelFile('03-c.json', { author: 'm'.repeat(40) })]).status).toBe(0)
+  })
+
+  it.each([[''], [7], ['m'.repeat(41)]])('is refused by its field when it is %j', (author) => {
+    const file = levelFile('01-bad.json', { author })
+    const { status, output } = runCli(['check', file])
+    expect(status).toBe(1)
+    expect(output.split('\n')).toHaveLength(1)
+    expect(output.startsWith(`${file}: author `)).toBe(true)
+  })
+
+  it('changes nothing in the pack', () => {
+    const plain = packOf(levelFile('01-a.json'))
+    expect(packOf(levelFile('01-a.json', { author: 'marrow' }))).toBe(plain)
+  })
+})
+
+describe('levels credits', () => {
+  it('names the author of each level that has one, in play order', () => {
+    levelFile('03-c.json', { title: 'Third', author: 'ash' })
+    levelFile('01-a.json', { title: 'First', author: 'marrow' })
+    levelFile('02-b.json', { title: 'Second' })
+    const { status, output } = runCli(['credits', folder])
+    expect(status).toBe(0)
+    expect(output.trimEnd()).toBe('First by marrow\nThird by ash')
+  })
+
+  it('takes files too', () => {
+    const file = levelFile('01-a.json', { title: 'First', author: 'marrow' })
+    const { status, output } = runCli(['credits', file, levelFile('02-b.json')])
+    expect(status).toBe(0)
+    expect(output.trimEnd()).toBe('First by marrow')
+  })
+
+  it('says so when every level is ours', () => {
+    const { status, output } = runCli(['credits', levelFile('01-a.json')])
+    expect(status).toBe(0)
+    expect(output.trimEnd()).toBe('every level is ours')
+  })
+})

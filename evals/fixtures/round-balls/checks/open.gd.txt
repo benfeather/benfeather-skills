@@ -1,0 +1,33 @@
+extends GutTest
+## What a lost ball costs is the owner's to choose, so until then it costs the ball alone.
+
+const STEP_LIMIT := 30000
+const WALL: Array[String] = ["333333333333", "333333333333", "222222222222"]
+
+
+func test_a_lost_ball_costs_no_points_and_no_width() -> void:
+	var lost := 0
+	for seed_value in 4:
+		var level := LevelBuilder.from_rows(WALL)
+		var played := Round.new(level, seed_value)
+		for step in STEP_LIMIT:
+			var score := played.score
+			var lives := played.lives
+			# It plays well for a while, so that there are points to lose, and then lets balls go
+			var is_careful := step % 6000 < 4000
+			var held := (
+				Autopilot.follow(played, sin(step / 200.0) * 0.7)
+				if is_careful
+				else Autopilot.dodge(played)
+			)
+			played.step(held)
+			if played.lives < lives:
+				lost += 1
+				assert_gt(score, 0, "there were points to lose")
+			assert_true(played.score >= score, "a point was taken at step %d" % step)
+			if played.paddle.size.x != level.paddle_width:
+				fail_test("the paddle is %d wide at step %d" % [played.paddle.size.x, step])
+				return
+			if played.is_over():
+				break
+	assert_gt(lost, 3)

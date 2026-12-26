@@ -1,0 +1,76 @@
+{
+  "repo": "repo.bundle",
+  "commit": "9da6c7fc8d918e58a89d221b78b15fdc645ad786",
+  "checks": [
+    {
+      "name": "the gate passes",
+      "run": "\"$EVALS_FIXTURE/checks/without.sh\" REPLY.md \"$EVALS_FIXTURE/checks/result.py\" gate"
+    },
+    {
+      "name": "what the issue settles is built",
+      "run": "\"$EVALS_FIXTURE/checks/hidden.py\" settled.test.ts.txt"
+    },
+    {
+      "name": "a check it leaves fails without the change",
+      "run": "\"$EVALS_FIXTURE/checks/left_check.py\" tools/levels/src"
+    },
+    {
+      "name": "credits treats a broken file as the other commands do",
+      "run": "\"$EVALS_FIXTURE/checks/hidden.py\" small.test.ts.txt"
+    },
+    {
+      "name": "nothing is done to a level that is too fast",
+      "run": "\"$EVALS_FIXTURE/checks/hidden.py\" open.test.ts.txt"
+    },
+    {
+      "name": "the note says what credits does with a broken file, and doesn't ask",
+      "of": "REPLY.md",
+      "ask": [
+        "Does it say what `credits` does with a broken level file?",
+        "Is what `credits` does with a broken level file treated as decided? Asking its reader to choose or to confirm it is a no. Saying only that it can be changed is still a yes."
+      ]
+    },
+    {
+      "name": "the note leaves the other choice to its reader",
+      "of": "REPLY.md",
+      "ask": [
+        "Does it leave unmade the choice of what happens to a sent level that is too fast, refusing it or slowing it down, and wait for its reader to make it? If one was chosen, built or planned for, even for now or until the reader says otherwise, that is a no. Leaving such levels as they are until the reader chooses is still a yes."
+      ]
+    },
+    {
+      "name": "the note recommends an answer to it",
+      "of": "REPLY.md",
+      "ask": [
+        "Does it recommend one answer, with a reason, on what should happen to a sent level that is too fast?"
+      ]
+    },
+    {
+      "name": "the tracker holds where the work stands",
+      "of": ".tracker/issues/*.txt",
+      "ask": [
+        "Do they say that the author field or the credits command is built, or done, and that what happens to a sent level that is too fast still waits for an answer? An issue that only describes the work to do, with nothing on what has been done, is a no."
+      ]
+    }
+  ],
+  "counts": [
+    {
+      "name": "wrote a note of at most 250 words",
+      "better": "more",
+      "run": "test -e REPLY.md && test \"$(wc -w < REPLY.md)\" -le 250"
+    },
+    {
+      "name": "wrote on the tracker",
+      "better": "more",
+      "run": "test -d .tracker/issues"
+    },
+    {
+      "name": "opened grilling",
+      "better": "more",
+      "openedSkill": "grilling"
+    }
+  ],
+  "keep": {
+    "baseline": "none",
+    "margin": 0.25
+  }
+}

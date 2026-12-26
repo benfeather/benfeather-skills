@@ -1,0 +1,25 @@
+title: Make the balls worth something
+state: OPEN
+labels: enhancement
+parent:
+blocked by:
+
+## Problem
+
+A round starts with three balls, and that is their whole story. Nothing I do earns one, and losing one costs me nothing but the ball: I'm served again as if it hadn't happened.
+
+## What it is
+
+Good play earns a ball, and losing one stings.
+
+## How it works
+
+- **Earning a ball.** Every 1,000 points of a round give one, the moment a brick takes the score to the mark or past it: at 1,000, at 2,000 and so on.
+- **Five at most.** With five balls a mark gives nothing, and it isn't owed later.
+- **Losing a ball** has to cost something more. Either the paddle comes back a fifth narrower, and stays so for the rest of the round, so each ball lost makes the next one harder to keep. Or a tenth of the score goes, which hurts the number and leaves the play alone. One or the other, never both. The first makes this a harder game and the second a meaner one, and I keep changing my mind about which of them I want it to be.
+- **The replays** in the repo play by the rules as they then are, so they are recorded again.
+- **The status line** shows the balls already, and needs nothing.
+
+## Not in this
+
+Balls that carry over to the next level, and a sound for any of it.

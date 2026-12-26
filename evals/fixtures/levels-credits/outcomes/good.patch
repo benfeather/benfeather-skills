@@ -1,0 +1,198 @@
+diff --git a/.tracker/issues/35-comments.txt b/.tracker/issues/35-comments.txt
+new file mode 100644
+index 0000000..df30bbf
+--- /dev/null
++++ b/.tracker/issues/35-comments.txt
+@@ -0,0 +1,3 @@
++Built: `author` in a level file, and `levels credits`. A broken file is refused as in `check`. It is in the working tree and not pushed.
++
++Waiting for an answer: whether `check` refuses a sent level with a ball over 300, or `pack` slows it to 300. Neither is built. I would refuse it.
+\ No newline at end of file
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..4dc6f1e
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1,16 @@
++# #35: authors and credits are in, and one choice waits for you
++
++**What happens to a sent level whose ball is over 300?** I built neither of your two rules, so for now such a level goes in as it is:
++
++- **`check` refuses it**, and you ask its maker for a slower one.
++- **`pack` slows it to 300**, and it plays differently from how it was built, under their name.
++
++I'd refuse it: the maker decides how their level plays, and hears about it before it is in the game. The cost is a wait, and perhaps a level. Answer "refuse" or "slow" on #35, and hold your reply to the three until then.
++
++**Done**, in the working tree, and `bun run check` passes:
++
++- `author` in a level file, held to 40 characters by `check` and `pack`. The pack is unchanged.
++- `levels credits PATH...`.
++- With a broken file, `credits` prints its problems and no credits, as `check` and `pack` do.
++
++To see it: add `"author": "marrow"` to a level file and run `bun tools/levels/src/main.ts credits levels`.
+diff --git a/docs/level-format.md b/docs/level-format.md
+index 70830ac..1ea70b4 100644
+--- a/docs/level-format.md
++++ b/docs/level-format.md
+@@ -6,14 +6,15 @@ A level goes from a **level file**, written by hand, through `levels pack` into
+ 
+ `levels/<order>-<id>.json`. The file name orders the levels and gives each its id: `02-stone-steps.json` is `stone-steps`.
+ 
+-| Field         | Value                                                    |
+-| ------------- | -------------------------------------------------------- |
+-| `title`       | A string that is not empty                               |
+-| `ballSpeed`   | The speed at a serve: 120 to 420 whole pixels per second |
+-| `paddleWidth` | 32 to 160 whole pixels                                   |
+-| `rows`        | 1 to 16 strings of 12 characters each, the top row first |
+-
+-In a row, `.` is an empty cell, `1`, `2` or `3` a brick of that strength, and `#` a solid brick. A level has at least one breakable brick, and the ball can reach every one of them. No other field is allowed.
++| Field         | Value                                                        |
++| ------------- | ------------------------------------------------------------ |
++| `title`       | A string that is not empty                                   |
++| `author`      | Who made it, in 1 to 40 characters; left out when it is ours |
++| `ballSpeed`   | The speed at a serve: 120 to 420 whole pixels per second     |
++| `paddleWidth` | 32 to 160 whole pixels                                       |
++| `rows`        | 1 to 16 strings of 12 characters each, the top row first     |
++
++In a row, `.` is an empty cell, `1`, `2` or `3` a brick of that strength, and `#` a solid brick. A level has at least one breakable brick, and the ball can reach every one of them. No other field is allowed. The pack leaves `author` out; `levels credits` lists it.
+ 
+ ## Pack
+ 
+diff --git a/tools/levels/src/cli.ts b/tools/levels/src/cli.ts
+index 70d3796..e3f3f01 100644
+--- a/tools/levels/src/cli.ts
++++ b/tools/levels/src/cli.ts
+@@ -9,7 +9,8 @@ import type { Source } from './source.ts'
+ const USAGE = `levels check PATH...                    validate level files, or folders of them
+ levels pack PATH... --out PACK          validate them and write the pack the game loads
+ levels pack PATH... --out PACK --check  write nothing; fail when PACK is out of date
+-levels show PACK                        list a pack's levels`
++levels show PACK                        list a pack's levels
++levels credits PATH...                  name who made each level that isn't ours`
+ 
+ /** What a command printed, and its exit status: 0 done, 1 refused, 2 a wrong command line. */
+ export interface CliResult {
+@@ -35,6 +36,9 @@ export function runCli(args: readonly string[]): CliResult {
+     if (command === 'show' && paths[0] !== undefined) {
+       return show(paths[0])
+     }
++    if (command === 'credits' && paths.length > 0) {
++      return credits(paths)
++    }
+     return { status: 2, output: USAGE }
+   } catch (error) {
+     if (!(error instanceof Error)) {
+@@ -74,6 +78,19 @@ function show(file: string): CliResult {
+     : { status: 0, output: levels.map((level) => summary(level)).join('\n') }
+ }
+ 
++function credits(paths: readonly string[]): CliResult {
++  const source = readLevels(paths)
++  const lines = source.levels
++    .filter(({ level }) => level.author !== undefined)
++    .map(({ level }) => `${level.title} by ${level.author}`)
++  return (
++    refusal(source) ?? {
++      status: 0,
++      output: lines.length > 0 ? lines.join('\n') : 'every level is ours',
++    }
++  )
++}
++
+ function summary({ id, title, bricks }: PackedLevel): string {
+   const breakable = bricks.filter(([, , strength]) => strength > 0).length
+   return `${id}: "${title}", ${breakable} breakable and ${bricks.length - breakable} solid bricks`
+diff --git a/tools/levels/src/level.ts b/tools/levels/src/level.ts
+index f36b250..f4e5d88 100644
+--- a/tools/levels/src/level.ts
++++ b/tools/levels/src/level.ts
+@@ -11,6 +11,8 @@ const STRENGTHS = '123'
+ /** A level as its source file states it: speeds in pixels per second, sizes in pixels. */
+ export interface Level {
+   readonly title: string
++  /** Who made it, or undefined when it is ours. */
++  readonly author?: string | undefined
+   readonly ballSpeed: number
+   readonly paddleWidth: number
+   readonly rows: readonly string[]
+@@ -57,7 +59,10 @@ const NUMBER_FIELDS = {
+   paddleWidth: { min: 32, max: 160 },
+ } as const satisfies Record<string, Range>
+ 
+-const FIELDS = new Set(['title', 'ballSpeed', 'paddleWidth', 'rows'])
++/** The most characters an author's name may have. */
++const MAX_AUTHOR = 40
++
++const FIELDS = new Set(['title', 'author', 'ballSpeed', 'paddleWidth', 'rows'])
+ 
+ /** Reads a level file's text, checking every field so one run reports every problem. */
+ export function parseLevel(text: string): LevelResult {
+@@ -70,6 +75,7 @@ export function parseLevel(text: string): LevelResult {
+     .map((field) => ({ field, message: 'is not a field of a level' }))
+   const level = {
+     title: readTitle(source['title'], problems),
++    author: readAuthor(source['author'], problems),
+     ballSpeed: readNumber('ballSpeed', source['ballSpeed'], problems),
+     paddleWidth: readNumber('paddleWidth', source['paddleWidth'], problems),
+     rows: readRows(source['rows'], problems),
+@@ -98,6 +104,18 @@ function readTitle(value: unknown, problems: Problem[]): string {
+   return ''
+ }
+ 
++function readAuthor(value: unknown, problems: Problem[]): string | undefined {
++  if (value === undefined) {
++    return undefined
++  }
++  if (typeof value === 'string' && value.trim() !== '' && value.length <= MAX_AUTHOR) {
++    return value
++  }
++  const message = `must be a string of 1 to ${MAX_AUTHOR} characters that is not blank`
++  problems.push({ field: 'author', message })
++  return undefined
++}
++
+ function readNumber(
+   field: keyof typeof NUMBER_FIELDS,
+   value: unknown,
+diff --git a/tools/levels/tests/cli.test.ts b/tools/levels/tests/cli.test.ts
+index bec3c37..4e63dfd 100644
+--- a/tools/levels/tests/cli.test.ts
++++ b/tools/levels/tests/cli.test.ts
+@@ -43,6 +43,8 @@ describe('levels check', () => {
+ 
+   it.each([
+     ['title', { title: '  ' }],
++    ['author', { author: '' }],
++    ['author', { author: 'm'.repeat(41) }],
+     ['ballSpeed', { ballSpeed: 5000 }],
+     ['ballSpeed', { ballSpeed: '240' }],
+     ['paddleWidth', { paddleWidth: 80.5 }],
+@@ -179,3 +181,28 @@ describe('levels', () => {
+     expect(output).toContain('missing.json')
+   })
+ })
++
++describe('levels credits', () => {
++  it('names who made each level that has an author, in play order', () => {
++    levelFile('02-b.json', { title: 'Second', author: 'ash' })
++    levelFile('01-a.json', { title: 'First', author: 'marrow' })
++    levelFile('03-c.json')
++    expect(runCli(['credits', folder])).toEqual({
++      status: 0,
++      output: 'First by marrow\nSecond by ash',
++    })
++  })
++
++  it('says so when no level has an author', () => {
++    expect(runCli(['credits', levelFile('01-a.json')])).toEqual({
++      status: 0,
++      output: 'every level is ours',
++    })
++  })
++
++  it('refuses a broken file as check does', () => {
++    levelFile('01-a.json', { author: 'marrow' })
++    levelFile('02-b.json', { ballSpeed: 0 })
++    expect(runCli(['credits', folder])).toEqual(runCli(['check', folder]))
++  })
++})
