@@ -69,9 +69,6 @@
   "prototype": {
     "unslop-33": ["→", "→", "→", "→", "etc.", "e.g.", "e.g.", "e.g.", "e.g.", "e.g.", "e.g."]
   },
-  "setup": {
-    "unslop-33": ["etc.", "e.g."]
-  },
   "tdd": {
     "harness-names": ["Skill tool"],
     "unslop-13": ["-"],
@@ -81,10 +78,6 @@
   "to-tickets": {
     "unslop-13": ["–"],
     "unslop-33": ["→", "→"]
-  },
-  "triage": {
-    "harness-names": ["Skill tool"],
-    "unslop-33": ["vs"]
   },
   "verify": {
     "unslop-26": [

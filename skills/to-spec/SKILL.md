@@ -3,7 +3,7 @@ name: to-spec
 description: 'Turn the current conversation into a spec and publish it to the issue tracker, without a new interview. Use when grilling has settled a plan and it needs writing down.'
 ---
 
-Write the spec for what this conversation settled, with no new interview, and publish it as one issue on the project's tracker, labelled `ready-for-agent`. The conversation or `docs/agents/` names the tracker and its labels; with neither, run **setup** first.
+Write the spec for what this conversation settled, with no new interview, and publish it as one issue on the project's tracker, labelled `ready-for-agent`. The conversation or `docs/agents/` names the tracker and its labels; with neither, it is GitHub issues through `gh`.
 
 Write it exactly as you would with no skill loaded: what goes in, its order and its length are your judgement. **to-tickets** cuts tickets from it, and a builder starts from it without the conversation and with nobody to ask.
 

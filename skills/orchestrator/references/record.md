@@ -2,7 +2,7 @@
 
 ## Where it lives
 
-A run has a tracker when `docs/agents/issue-tracker.md` exists; it holds the commands, and `docs/agents/triage-labels.md` the label names.
+A run's tracker is the one `docs/agents/issue-tracker.md` names or, without that file, GitHub issues through `gh`. A repo with neither the file nor a GitHub remote has none.
 
 - **With a tracker**: the run is a parent issue (the spec), each task a ticket under it. The parent's body holds the head line and the task table; its comments hold the rest. Each worker checkpoints in comments on its own ticket.
 - **Without one**: the run is `.agents/worklogs/<run-slug>.md` in the main checkout, written only by you and committed at each landing with `git commit -- <paths>`, so you take none of the user's staged files. Each worker checkpoints in `.agents/worklogs/<task-slug>.md` on its own branch, so the log lands with its work.
