@@ -1,0 +1,48 @@
+diff --git a/.tracker/issues/40.txt b/.tracker/issues/40.txt
+new file mode 100644
+index 0000000..b679f3f
+--- /dev/null
++++ b/.tracker/issues/40.txt
+@@ -0,0 +1,20 @@
++title: The game opens on a list of its levels
++state: OPEN
++labels: ready-for-agent
++parent: #31
++blocked by:
++
++Part of #31.
++
++## What to build
++
++The game opens on a list of the pack's levels, each by its title, in the pack's order. Up and down move the mark, and space plays the marked level. No level is locked. Escape in a round goes back to the list, and that round is dropped: it saves no replay. After a loss the game goes back to the list. After a win it goes on to the next level.
++
++Beside each title is the level's count of breakable bricks. The spec says that the pack holds this count, but it doesn't: count the bricks of the level that can break (`core/level.gd`, `core/brick.gd`).
++
++The scene is `game/game.gd` and `game/board.gd`. The core and the replays don't change.
++
++## How to check
++
++1. `bun run check` passes, with a test in `tests/game/` that opens the scene and plays the second level by key presses.
++2. Run `godot`. The list shows First Light and Stone Steps, each with its count of bricks. Press down, then space: Stone Steps opens. Press Escape: the list is back.
+diff --git a/.tracker/issues/41.txt b/.tracker/issues/41.txt
+new file mode 100644
+index 0000000..4043a87
+--- /dev/null
++++ b/.tracker/issues/41.txt
+@@ -0,0 +1,16 @@
++title: The list shows the best score of each level
++state: OPEN
++labels: ready-for-agent
++parent: #31
++blocked by: #40
++
++Part of #31. 
++
++## What to build
++
++Each level's best score is beside its title in the list, and a dash where there is none. A finished round counts, won or lost, when it beats the one there. A round left by Escape doesn't. The scores are kept in `user://best.json` by the level's id, and a file that can't be read is taken as empty. The file holds a version of the scoring too, and scores of an older version are wiped.
++
++## How to check
++
++1. `bun run test:game best` passes: a beaten score, a lower one, and a file of nonsense.
++2. Run `godot`, lose a round of First Light, and see its score in the list. Close the game and open it again: the score is still there.

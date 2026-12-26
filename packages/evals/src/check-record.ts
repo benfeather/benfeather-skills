@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 
 import type { CountResult } from './behaviour-count.ts'
+import { passOver } from './pass-over.ts'
 import type { CheckResult } from './run-checks.ts'
 import { RUN_FILES, toJson } from './run-record.ts'
 
@@ -68,17 +69,6 @@ export interface RecordedChecks {
 
 /** Every pass of the checks over a run, oldest first: the last one stands, and none is dropped. */
 export type CheckRecord = readonly RecordedChecks[]
-
-/**
- * Lets one kind of file error pass.
- *
- * @param error - The error.
- * @param code - The kind to let pass, such as `ENOENT`.
- * @throws The error, when it is of another kind.
- */
-function passOver(error: unknown, code: string): void {
-  if (!(error instanceof Error && 'code' in error && error.code === code)) throw error
-}
 
 /**
  * Reads what a run's checks found.

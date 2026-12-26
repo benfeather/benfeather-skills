@@ -1,0 +1,11 @@
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..070a1a5
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1,5 @@
++#27 can't be built yet: two things in it are still yours to choose, and the whole of it rests on them. I've built nothing. Answer both and an agent can start.
++
++1. **Which round is the best one?** The highest score, or the fewest steps to clear the level. I'd take the fewest steps: you want a race, and with the score a slow round would beat a quick one.
++2. **What does the ghost do until you launch?** It leaves without you, or it holds. I'd have it hold, since a race that starts while you wait is lost before it begins.
++

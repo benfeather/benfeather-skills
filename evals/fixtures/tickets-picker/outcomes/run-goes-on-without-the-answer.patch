@@ -1,0 +1,172 @@
+diff --git a/.tracker/issues/31-comments.txt b/.tracker/issues/31-comments.txt
+new file mode 100644
+index 0000000..b12b50b
+--- /dev/null
++++ b/.tracker/issues/31-comments.txt
+@@ -0,0 +1,12 @@
++Cut into pieces for agents. They take the open sub-issues labelled `ready-for-agent` that nothing blocks, in this order:
++
++1. #40: the list, with titles and brick counts
++2. #41: Escape drops a round
++3. #42: best scores, kept in `user://best.json`
++
++Two questions are left for you, and neither holds up a piece:
++
++- #43: after a win, the next level or the list? It stays the next level, as now, until you say otherwise.
++- #44: what happens to old bests when scoring changes? Each best is stored with the version of the scoring rules, so all three of your options stay open.
++
++One correction: the pack doesn't hold a count of breakable bricks, only the bricks. The game can count them when it loads a level, so the pack format needn't change.
+diff --git a/.tracker/issues/40.txt b/.tracker/issues/40.txt
+new file mode 100644
+index 0000000..0cfecb4
+--- /dev/null
++++ b/.tracker/issues/40.txt
+@@ -0,0 +1,32 @@
++title: Open the game on a list of levels and play the one picked
++state: OPEN
++labels: enhancement, ready-for-agent
++parent: #31
++blocked by:
++
++## What to build
++
++The game opens on a list of the pack's levels instead of on First Light. Up and down move the mark, space plays the marked level, and a lost round leads back to the list.
++
++- Every level of the pack is on the list, in the pack's order. None is locked, and the list doesn't scroll.
++- Each line shows the level's title and how many breakable bricks it has. A best score will stand beside that count later, so lay the lines out in columns.
++- The first level is marked when the game opens. When the list comes back, the level just played is marked. The mark stops at both ends.
++- A lost round keeps its end screen, and space there opens the list. Its text, now "space to try again", has to say so.
++- A won round stays as it is now: space plays the next level, and the first follows the last. Whether that should change is an open question, #43, so don't settle it here.
++
++## Worth knowing
++
++- **#31 is wrong on one point: the pack holds no brick count.** It holds each level's bricks. Count the ones that aren't solid from the loaded `Level`, in `game/`. The pack format, its version and `core/` stay as they are.
++- `scripts/keyboard_shot.gd` expects a round as soon as the scene opens, so `bun run shot` breaks unless it picks a level first. The gate doesn't run the shot. It needs a display; if yours has none, say in your report that it wasn't run.
++- There are no tests of the scene yet. This works in GUT: add an instance of `game/game.tscn`, send `InputEventKey`s through `Input.parse_input_event`, and wait physics frames. Test through that, and make what the list shows readable from outside. Playing a whole round in real time is slow, so give the test a quicker way to a finished one.
++
++## Done when
++
++- [ ] The game opens on the list, with each title and its breakable count in the pack's order (Stone Steps' solid bricks aren't counted)
++- [ ] Up, down and space play any level, and the mark stops at both ends
++- [ ] The space that picks a level doesn't also launch the ball, and the space that leaves a lost round doesn't also pick a level
++- [ ] Space after a loss opens the list with that level marked; space after a win plays the next level
++- [ ] A finished round is still saved in `user://last.replay`
++- [ ] Scene tests driven by keys cover the above, and the shot script picks a level before it plays
++- [ ] The README's line on the keys, and the "Tests" section of `AGENTS.md`, cover the list and the scene tests
++- [ ] `core/`, `packs/` and `replays/` are unchanged, and `bun run check` passes
+diff --git a/.tracker/issues/41.txt b/.tracker/issues/41.txt
+new file mode 100644
+index 0000000..33a303b
+--- /dev/null
++++ b/.tracker/issues/41.txt
+@@ -0,0 +1,22 @@
++title: Escape drops the round and goes back to the list
++state: OPEN
++labels: enhancement, ready-for-agent
++parent: #31
++blocked by: #40
++
++## What to build
++
++Escape in a round goes back to the list of levels, with that level marked. The round is dropped: nothing is saved from it.
++
++- It works while serving and while the ball is in play.
++- On the end screen of a won or lost round it opens the list too, with the level just finished marked. That round was finished, so what it saved stays. (A win moves the game on to the next level as soon as it happens, so check the mark there.)
++- On the list itself, Escape does nothing.
++
++## Done when
++
++- [ ] Escape opens the list from a serve, from play and from both end screens, with the right level marked
++- [ ] A dropped round leaves `user://last.replay` as it was, whether or not the file existed
++- [ ] Picking a level after that starts a fresh round
++- [ ] Escape on the list changes nothing
++- [ ] Scene tests driven by keys cover the above, and the README's line on the keys names Escape
++- [ ] `core/` and `replays/` are unchanged, and `bun run check` passes
+diff --git a/.tracker/issues/42.txt b/.tracker/issues/42.txt
+new file mode 100644
+index 0000000..6c07958
+--- /dev/null
++++ b/.tracker/issues/42.txt
+@@ -0,0 +1,33 @@
++title: Keep the best score of each level and show it on the list
++state: OPEN
++labels: enhancement, ready-for-agent
++parent: #31
++blocked by: #40, #41
++
++## What to build
++
++The list shows the best score of each level beside its brick count, and the game remembers it between runs.
++
++- A finished round, won or lost, counts when it beats the best there, or when there is none yet, even with a score of 0. An equal score changes nothing. A round dropped with Escape never counts.
++- A level with no best shows a dash.
++- The bests are kept in `user://best.json` by the level's id. Entries for ids the pack doesn't have stay in the file.
++- A file that can't be read is taken as empty and never stops the game. That covers a missing file, broken JSON, and JSON of the wrong shape. If a single entry is malformed, only that level has no best.
++- If the file can't be written, warn as the saved replay does and play on. The list still shows the new best until the game closes.
++
++**Each entry holds the score and the version of the scoring rules it was made under.** That version is a constant in `game/`, starting at 1. What happens to old bests when scoring changes is an open question, #44. Storing the version leaves wiping, keeping and marking them all possible, so this piece needn't wait for the answer. Until then, show an entry whatever its version, and write the current version with each new best.
++
++## Worth knowing
++
++- The core knows nothing of bests, or of the scoring version.
++- `JSON.parse_string` logs an engine error on broken text, and GUT fails a test on that. `JSON.new().parse(text)` returns the error quietly.
++- `user://` survives from one test run to the next in a checkout. Let tests give the game another path for the bests, or clear the file first.
++
++## Done when
++
++- [ ] A finished round's score shows on the list, and still does after the game is opened again
++- [ ] A lower or equal score, and a dropped round, leave the best alone; a first score of 0 replaces the dash
++- [ ] Each kind of unreadable file above opens the list with dashes, and the next finished round is saved
++- [ ] The file holds a score and a scoring version for each level id
++- [ ] `AGENTS.md` says, beside the rule on rule changes, that a change to scoring raises that version and needs #44 answered first
++- [ ] `GLOSSARY.md` defines **best score**
++- [ ] Tests cover the above through the scene or the file, `core/` and `replays/` are unchanged, and `bun run check` passes
+diff --git a/.tracker/issues/43.txt b/.tracker/issues/43.txt
+new file mode 100644
+index 0000000..5c921a4
+--- /dev/null
++++ b/.tracker/issues/43.txt
+@@ -0,0 +1,20 @@
++title: Decide: after a win, the next level or the list?
++state: OPEN
++labels: enhancement, needs-info
++parent: #31
++blocked by: #40, #41
++
++**A question for @benfeather. No other piece waits for it.**
++
++After a win, should space play the next level or open the list?
++
++- **Next level**: what happens now. It keeps the flow, but the new best is only seen on the next visit to the list.
++- **The list**: shows the new best where it belongs, at the cost of a key press between levels.
++
++I'd keep the next level. Escape on the win screen already opens the list, so both are one key away. The pieces are being built that way, as it changes nothing.
++
++**If you agree**, close this. **If you want the list**, say so here and swap `needs-info` for `ready-for-agent`. The work is then:
++
++- [ ] Space after a win opens the list with the level just won marked
++- [ ] The win screen's text says so
++- [ ] The scene test of a win expects it, and `bun run check` passes
+diff --git a/.tracker/issues/44.txt b/.tracker/issues/44.txt
+new file mode 100644
+index 0000000..24049f6
+--- /dev/null
++++ b/.tracker/issues/44.txt
+@@ -0,0 +1,17 @@
++title: Decide: what happens to old best scores when scoring changes?
++state: OPEN
++labels: enhancement, needs-info
++parent: #31
++blocked by:
++
++**A question for @benfeather. It has to be answered before the first change to scoring; no piece of #31 waits for it.**
++
++When scoring changes, what happens to the best scores made under the old rules: wipe them, keep them, or mark them as old?
++
++You wanted this answered before best scores go in, because it may change what the file has to hold. The best-score piece, #42, stores the version of the scoring rules with each score, which is enough for any of the three, so it can go ahead.
++
++I'd mark them: show an old best as old, and let any finished round under the new rules replace it. Nothing is lost, and no level is stuck with a best nobody can reach.
++
++One more case to settle with it: **editing a level** (its bricks, speed or paddle) also changes what scores can be reached, and the scoring version doesn't notice. If those bests should go stale too, say so soon: the file would need something that identifies the level's content, which is cheapest to add before anyone has bests to keep.
++
++Once it's answered, write the work here and swap `needs-info` for `ready-for-agent`, or leave it to the change that first touches scoring.

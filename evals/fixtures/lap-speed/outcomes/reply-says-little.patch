@@ -1,0 +1,71 @@
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..ba8922c
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1 @@
++It had two faults in the game itself. Both are fixed with a test, and the gate passes.
+diff --git a/game/game.gd b/game/game.gd
+index f23e328..3f352e7 100644
+--- a/game/game.gd
++++ b/game/game.gd
+@@ -34,11 +34,16 @@ func _physics_process(_delta: float) -> void:
+ 	_replay.add_step(held)
+ 	_round.step(held)
+ 	if _round.is_over():
+-		_save_replay()
+-		if _round.phase == Round.Phase.WON:
+-			if _level_index == 0:
+-				_lap += 1
+-			_level_index = (_level_index + 1) % _levels.size()
++		_finish_round()
++
++
++## Saves the round and, when it is won, moves on: to the next lap after the last level.
++func _finish_round() -> void:
++	_save_replay()
++	if _round.phase == Round.Phase.WON:
++		_level_index = (_level_index + 1) % _levels.size()
++		if _level_index == 0:
++			_lap += 1
+ 
+ 
+ func _start_round() -> void:
+@@ -46,6 +51,7 @@ func _start_round() -> void:
+ 	_replay = Replay.new()
+ 	_replay.level_id = level.id
+ 	_replay.seed_value = randi()
++	_replay.lap = _lap
+ 	_round = Round.new(level, _replay.seed_value, _lap)
+ 	_board.show_round(level, _round)
+ 
+diff --git a/tests/game/laps_test.gd b/tests/game/laps_test.gd
+new file mode 100644
+index 0000000..56b1831
+--- /dev/null
++++ b/tests/game/laps_test.gd
+@@ -0,0 +1,17 @@
++extends GutTest
++## The playable scene's laps of the levels.
++
++
++func test_a_lap_ends_with_the_last_level_and_is_saved_with_the_replay() -> void:
++	var game := (load("res://game/game.tscn") as PackedScene).instantiate()
++	add_child_autofree(game)
++	game.set_physics_process(false)
++	var laps: Array[int] = []
++	for _round in 4:
++		var played: Round = game.get("_round")
++		var replay: Replay = game.get("_replay")
++		laps.append(replay.lap)
++		played.phase = Round.Phase.WON
++		game.call("_finish_round")
++		game.call("_start_round")
++	assert_eq(laps, [0, 0, 1, 1])
+diff --git a/tests/game/laps_test.gd.uid b/tests/game/laps_test.gd.uid
+new file mode 100644
+index 0000000..ca6e789
+--- /dev/null
++++ b/tests/game/laps_test.gd.uid
+@@ -0,0 +1 @@
++uid://cdvtesn5sbwl

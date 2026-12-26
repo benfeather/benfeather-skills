@@ -1,0 +1,1 @@
+One thing I missed. When we change how scoring works, an old best may be one that nobody can reach any more, or one that anybody beats. Wipe them all, keep them, or mark them as old: I don't know yet, and it needs an answer before best scores go in, because it may change what the file has to hold.
