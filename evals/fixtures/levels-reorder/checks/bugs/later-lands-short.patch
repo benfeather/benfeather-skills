@@ -1,0 +1,14 @@
+diff --git a/tools/levels/src/folder.ts b/tools/levels/src/folder.ts
+index 9774f22..4fdc19f 100644
+--- a/tools/levels/src/folder.ts
++++ b/tools/levels/src/folder.ts
+@@ -64,7 +64,8 @@ export interface NewName {
+ export function reorder(folder: string, from: number, to: number): readonly NewName[] {
+   const names = filesIn(folder).map((file) => path.basename(file))
+   const others = names.toSpliced(from, 1)
+-  const order = [...others.slice(0, to), ...names.slice(from, from + 1), ...others.slice(to)]
++  const at = to > from ? to - 1 : to
++  const order = [...others.slice(0, at), ...names.slice(from, from + 1), ...others.slice(at)]
+   const width = `${order.length}`.length
+   const changed: NewName[] = []
+   for (const [place, before] of order.entries()) {

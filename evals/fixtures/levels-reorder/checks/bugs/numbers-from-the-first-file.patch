@@ -1,0 +1,16 @@
+diff --git a/tools/levels/src/folder.ts b/tools/levels/src/folder.ts
+index 9774f22..e7460ce 100644
+--- a/tools/levels/src/folder.ts
++++ b/tools/levels/src/folder.ts
+@@ -66,9 +66,10 @@ export function reorder(folder: string, from: number, to: number): readonly NewN
+   const others = names.toSpliced(from, 1)
+   const order = [...others.slice(0, to), ...names.slice(from, from + 1), ...others.slice(to)]
+   const width = `${order.length}`.length
++  const first = Number.parseInt(names[0] ?? '', 10) || 1
+   const changed: NewName[] = []
+   for (const [place, before] of order.entries()) {
+-    const number = `${place + 1}`.padStart(Math.max(width, 2), '0')
++    const number = `${place + first}`.padStart(Math.max(width, 2), '0')
+     const after = `${number}-${idOf(before)}.json`
+     if (after !== before) {
+       changed.push({ before, after })

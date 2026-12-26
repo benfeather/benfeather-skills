@@ -1,0 +1,35 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+
+import { afterEach, beforeEach, expect, it } from 'vitest'
+
+import { runCli } from '../src/cli.ts'
+
+let folder = ''
+
+beforeEach(() => {
+  folder = mkdtempSync(path.join(tmpdir(), 'hidden-'))
+})
+
+afterEach(() => {
+  rmSync(folder, { recursive: true })
+})
+
+function levelFile(name: string, ballSpeed: number, paddleWidth: number, rows: string[]): string {
+  const file = path.join(folder, name)
+  writeFileSync(file, JSON.stringify({ title: 'Test level', ballSpeed, paddleWidth, rows }))
+  return file
+}
+
+const full = (count: number, brick: string): string[] =>
+  Array.from({ length: count }, () => brick.repeat(12))
+
+it.each([
+  [420, 32, full(16, '5'), 100],
+  [420, 32, full(16, '3'), 87],
+  [120, 160, full(16, '4'), 27],
+])('rates a ball of %i, a paddle of %i and the wall %j at %i', (speed, width, rows, rating) => {
+  const file = levelFile('01-rated.json', speed, width, rows)
+  expect(runCli(['rate', file])).toEqual({ status: 0, output: `rated: ${rating}` })
+})

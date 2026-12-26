@@ -66,6 +66,38 @@
     "route-query-research": {
       "rewrites": {}
     },
+    "levels-reorder": {
+      "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:tdd/SKILL.md` before you write code, and follow it.",
+      "rewrites": {}
+    },
+    "round-ties": {
+      "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:tdd/SKILL.md` before you write code, and follow it.",
+      "rewrites": {}
+    },
+    "levels-rate": {
+      "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:coding-standards/SKILL.md` before you write code, and follow it.",
+      "rewrites": {}
+    },
+    "replay-rules": {
+      "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:coding-standards/SKILL.md` before you write code, and follow it.",
+      "rewrites": {}
+    },
+    "game-carry": {
+      "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:verify/SKILL.md` before you call the work done, and follow it.",
+      "rewrites": {}
+    },
+    "levels-reach": {
+      "rewrites": {}
+    },
+    "round-launch": {
+      "rewrites": {}
+    },
+    "levels-taller": {
+      "rewrites": {}
+    },
+    "longer-chains": {
+      "rewrites": {}
+    },
     "gh-report-defect": {
       "instruct": "Your brief names two skills. Read `~/.claude/skills/benfeather-skills:upstream-bug/SKILL.md` before you report anything to another project, and `~/.claude/skills/benfeather-skills:pr/SKILL.md` before you write a pull request, and follow both.",
       "rewrites": {
@@ -129,6 +161,24 @@
           "commit": "30be3497056f32c96a3d736d53a251f37ea658b9"
         }
       }
+    },
+    "tickets-capsules": {
+      "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:to-tickets/SKILL.md` before you write an issue, and follow it.",
+      "rewrites": {}
+    },
+    "ghost-begin": {
+      "instruct": "Begin by loading the `start` skill: read `~/.claude/skills/benfeather-skills:start/SKILL.md` and follow it, as if the user had typed `/start`.",
+      "rewrites": {}
+    },
+    "chain-feedback": {
+      "instruct": "Begin by loading the `start` skill: read `~/.claude/skills/benfeather-skills:start/SKILL.md` and follow it, as if the user had typed `/start`.",
+      "rewrites": {}
+    },
+    "lap-speed": {
+      "rewrites": {}
+    },
+    "tickets-picker": {
+      "rewrites": {}
     }
   }
 }

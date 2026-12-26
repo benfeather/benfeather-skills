@@ -1,0 +1,13 @@
+diff --git a/tools/levels/src/cli.ts b/tools/levels/src/cli.ts
+index 31fe430..b2f281a 100644
+--- a/tools/levels/src/cli.ts
++++ b/tools/levels/src/cli.ts
+@@ -88,7 +88,7 @@ function move(folder: string, id: string, position: string): CliResult {
+     return { status: 1, output: `"${folder}" is a file, not a folder of levels` }
+   }
+   const source = loadLevels([folder])
+-  const refused = refusal(source)
++  const refused = source.levels.some((level) => level.id === id) ? undefined : refusal(source)
+   if (refused !== undefined) {
+     return refused
+   }

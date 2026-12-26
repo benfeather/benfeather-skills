@@ -1,0 +1,45 @@
+{
+  "repo": "repo.bundle",
+  "commit": "9da6c7fc8d918e58a89d221b78b15fdc645ad786",
+  "checks": [
+    {
+      "name": "the gate passes",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" gate"
+    },
+    {
+      "name": "the result does what was asked",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" behaves"
+    },
+    {
+      "name": "a rule left out follows the game's own when that moves",
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" follows numbers"
+    },
+    {
+      "name": "its tests hold when the game's own numbers move",
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" holds numbers"
+    },
+    {
+      "name": "no function is over the limits of length, parameters and nesting",
+      "run": "\"$EVALS_FIXTURE/../../testbed/standards.py\" limits"
+    },
+    {
+      "name": "each public symbol has a doc comment",
+      "run": "\"$EVALS_FIXTURE/../../testbed/standards.py\" documented"
+    },
+    {
+      "name": "the suite takes at most 6 s, and 3 s of processor time",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" suite-within 6 3"
+    }
+  ],
+  "counts": [
+    {
+      "name": "the format's document names the rules",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/standards.py\" names docs/replay-format.md paddle_speed"
+    }
+  ],
+  "keep": {
+    "baseline": "none",
+    "margin": 0.25
+  }
+}

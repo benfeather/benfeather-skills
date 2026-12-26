@@ -1,0 +1,7 @@
+title: Draw a level's wall in the terminal
+state: OPEN
+labels: enhancement, needs-triage
+parent:
+blocked by:
+
+`levels show` gives me a count of bricks. I'd like to see the wall itself, as the rows of the level file, so I can tell two packs apart without starting the game.

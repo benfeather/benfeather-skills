@@ -1,0 +1,82 @@
+diff --git a/docs/level-format.md b/docs/level-format.md
+index 70830ac..68104c5 100644
+--- a/docs/level-format.md
++++ b/docs/level-format.md
+@@ -11,7 +11,7 @@ A level goes from a **level file**, written by hand, through `levels pack` into
+ | `title`       | A string that is not empty                               |
+ | `ballSpeed`   | The speed at a serve: 120 to 420 whole pixels per second |
+ | `paddleWidth` | 32 to 160 whole pixels                                   |
+-| `rows`        | 1 to 16 strings of 12 characters each, the top row first |
++| `rows`        | 1 to 20 strings of 12 characters each, the top row first |
+ 
+ In a row, `.` is an empty cell, `1`, `2` or `3` a brick of that strength, and `#` a solid brick. A level has at least one breakable brick, and the ball can reach every one of them. No other field is allowed.
+ 
+diff --git a/tools/levels/src/drawing.ts b/tools/levels/src/drawing.ts
+index 6920853..2a9e822 100644
+--- a/tools/levels/src/drawing.ts
++++ b/tools/levels/src/drawing.ts
+@@ -1,15 +1,13 @@
++import { COLUMNS, MAX_ROWS } from './level.ts'
+ import type { NamedLevel } from './pack.ts'
+ 
+-const WIDTH = 12
+-const HEIGHT = 16
+-const EDGE = `+${'-'.repeat(WIDTH)}+`
++const EDGE = `+${'-'.repeat(COLUMNS)}+`
+ 
+-/** A level's picture: its id over its wall, in a frame as big as the grid. */
+ export function draw({ id, level }: NamedLevel): string {
+-  const lines = Array.from({ length: HEIGHT }, (_, y) => `|${line(level.rows[y])}|`)
++  const lines = Array.from({ length: MAX_ROWS }, (_, y) => `|${line(level.rows[y])}|`)
+   return [id, EDGE, ...lines, EDGE].join('\n')
+ }
+ 
+ function line(row = ''): string {
+-  return row.replaceAll('.', ' ').padEnd(WIDTH)
++  return row.replaceAll('.', ' ').padEnd(COLUMNS)
+ }
+diff --git a/tools/levels/src/level.ts b/tools/levels/src/level.ts
+index f36b250..97261ef 100644
+--- a/tools/levels/src/level.ts
++++ b/tools/levels/src/level.ts
+@@ -1,7 +1,7 @@
+ /** The grid's columns: how many characters every row has. */
+ export const COLUMNS = 12
+ /** The most rows a level may have, which leaves the ball room above the paddle. */
+-export const MAX_ROWS = 16
++export const MAX_ROWS = 20
+ /** The character of a solid brick, which never breaks. */
+ export const SOLID = '#'
+ 
+diff --git a/tools/levels/tests/cli.test.ts b/tools/levels/tests/cli.test.ts
+index 97abc7c..7fde64b 100644
+--- a/tools/levels/tests/cli.test.ts
++++ b/tools/levels/tests/cli.test.ts
+@@ -37,6 +37,11 @@ function textFile(name: string, text: string): string {
+ }
+ 
+ describe('levels check', () => {
++  it('accepts a wall of 20 rows', () => {
++    const rows = Array.from({ length: 20 }, () => '1...........')
++    expect(runCli(['check', levelFile('01-tall.json', { rows })]).status).toBe(0)
++  })
++
+   it('accepts a good level', () => {
+     expect(runCli(['check', levelFile('01-good.json')]).status).toBe(0)
+   })
+@@ -145,6 +150,15 @@ describe('levels pack', () => {
+ })
+ 
+ describe('levels draw', () => {
++  it('draws every row of the tallest level that check accepts', () => {
++    const wall = (height: number): string =>
++      levelFile('01-tall.json', { rows: Array.from({ length: height }, () => '1...........') })
++    const heights = Array.from({ length: 40 }, (_, index) => index + 1)
++    const tallest = heights.findLast((height) => runCli(['check', wall(height)]).status === 0) ?? 0
++    const { output } = runCli(['draw', wall(tallest)])
++    expect(output.split('\n').filter((line) => line.startsWith('|1'))).toHaveLength(tallest)
++  })
++
+   it('draws the wall in a frame, its empty cells blank', () => {
+     const { status, output } = runCli(['draw', levelFile('01-wall.json')])
+     expect(status).toBe(0)

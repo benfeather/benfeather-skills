@@ -1,0 +1,246 @@
+diff --git a/core/round.gd b/core/round.gd
+index ccd6c09..b6fcb61 100644
+--- a/core/round.gd
++++ b/core/round.gd
+@@ -30,7 +30,7 @@ var phase := Phase.SERVING
+ ## The points scored.
+ var score := 0
+ ## The balls left, the one in play included.
+-var lives := START_LIVES
++var lives: int
+ ## The breakable bricks still standing.
+ var bricks_left := 0
+ ## The bricks broken since the ball last left the paddle.
+@@ -44,6 +44,7 @@ var steps := 0
+ ## Counter: the times the ball was tested against a brick or the paddle.
+ var collision_tests := 0
+ 
++var _rules: Rules
+ var _bricks: Array[Brick]
+ var _hits_left := PackedInt32Array()
+ var _serve_speed: int
+@@ -52,7 +53,9 @@ var _velocity := Vector2i.ZERO
+ var _random := RandomNumberGenerator.new()
+ 
+ 
+-func _init(level: Level, seed_value: int) -> void:
++func _init(level: Level, seed_value: int, rules := Rules.new()) -> void:
++	_rules = rules
++	lives = rules.lives
+ 	_random.seed = seed_value
+ 	_bricks = level.bricks
+ 	for brick in _bricks:
+@@ -126,7 +129,7 @@ func _move_paddle(held: int) -> void:
+ 		direction -= 1
+ 	if held & Held.RIGHT:
+ 		direction += 1
+-	var wanted := paddle.position.x + direction * PADDLE_SPEED
++	var wanted := paddle.position.x + direction * _rules.paddle_speed
+ 	paddle.position.x = clampi(wanted, 0, Field.SIZE.x - paddle.size.x)
+ 
+ 
+@@ -166,7 +169,7 @@ func _move_ball_vertically() -> void:
+ func _bounce_off_paddle() -> void:
+ 	ball.position.y = paddle.position.y - ball.size.y
+ 	chain = 0
+-	_speed = mini(_speed + SPEED_GAIN, MAX_BALL_SPEED)
++	_speed = mini(_speed + _rules.speed_gain, MAX_BALL_SPEED)
+ 	var offset := ball.get_center().x - paddle.get_center().x
+ 	var reach := (paddle.size.x + ball.size.x) >> 1
+ 	_aim_up(roundi(EDGE_STEER * offset / float(reach)))
+@@ -207,6 +210,6 @@ func _damage(index: int) -> void:
+ 		return
+ 	bricks_left -= 1
+ 	chain += 1
+-	score += HIT_POINTS * _bricks[index].strength * mini(chain, MAX_CHAIN)
++	score += _rules.hit_points * _bricks[index].strength * mini(chain, _rules.max_chain)
+ 	if bricks_left == 0:
+ 		phase = Phase.WON
+diff --git a/core/rules.gd b/core/rules.gd
+new file mode 100644
+index 0000000..e94a17d
+--- /dev/null
++++ b/core/rules.gd
+@@ -0,0 +1,35 @@
++class_name Rules
++extends RefCounted
++## The numbers a round is played by: the game's own, but for those a replay names.
++
++## The rules a replay may name, each a member here.
++const NAMES: Array[String] = ["lives", "paddle_speed", "speed_gain", "hit_points", "max_chain"]
++
++## The lives a round starts with.
++var lives := 3
++## The paddle's speed, in units per step.
++var paddle_speed := 600
++## What each paddle bounce adds to the ball's speed, in units per step.
++var speed_gain := 10
++## The points for each hit a broken brick took, before the chain multiplies them.
++var hit_points := 10
++## The longest chain that still raises the multiplier.
++var max_chain := 5
++
++
++## The rules with the `named` numbers, or null, with an error logged, when one can't be played by.
++static func with(named: Dictionary) -> Rules:
++	var rules := Rules.new()
++	for rule: String in named:
++		if rule not in NAMES or not _is_playable(named[rule]):
++			push_error("a round has no rule %s of %s" % [rule, named[rule]])
++			return null
++		rules.set(rule, named[rule])
++	return rules
++
++
++static func _is_playable(value: Variant) -> bool:
++	if not (value is float or value is int):
++		return false
++	var number: float = value
++	return number >= 1 and number == floorf(number)
+diff --git a/core/rules.gd.uid b/core/rules.gd.uid
+new file mode 100644
+index 0000000..618a420
+--- /dev/null
++++ b/core/rules.gd.uid
+@@ -0,0 +1 @@
++uid://bf7a8u4ktg643
+diff --git a/docs/replay-format.md b/docs/replay-format.md
+index 88cf08c..8e088e2 100644
+--- a/docs/replay-format.md
++++ b/docs/replay-format.md
+@@ -6,9 +6,12 @@ A replay is JSON text in a `.replay` file:
+ | -------- | --------------------------------------------------------------------------------------- |
+ | `level`  | The id of a level in the pack                                                           |
+ | `seed`   | The round's seed, a whole number                                                        |
++| `rules`  | Optional: the numbers to play by in place of the game's own, as below                   |
+ | `inputs` | The held controls of every step, as runs of equal steps: `"1 launch, 30 left, 12 none"` |
+ | `final`  | The final state when recorded; a play compares with it                                  |
+ 
+ Controls held together are joined by `+`: `3 left+launch`.
+ 
++`rules` is an object with any of `lives`, `paddle_speed` and `speed_gain` (units per step), `hit_points` and `max_chain`, each a whole number of at least 1. A rule it leaves out is the game's own, from `core/round.gd`: `{"lives": 5, "max_chain": 8}`. A file with another rule or number is refused.
++
+ Playing one prints a line of JSON. `state` has the phase (`serving`, `in_play`, `won` or `lost`), score, lives, bricks left and the ball's top left corner in units. `counters` has the steps simulated and the collision tests made.
+diff --git a/replay/replay.gd b/replay/replay.gd
+index bc9ad53..5e4ae04 100644
+--- a/replay/replay.gd
++++ b/replay/replay.gd
+@@ -13,6 +13,8 @@ const _CONTROLS: Dictionary[String, int] = {
+ var level_id := ""
+ ## The round's seed.
+ var seed_value := 0
++## The rules it was played by, in place of the game's own. Empty for a round of the game itself.
++var rules: Dictionary[String, int] = {}
+ ## The final state when recorded, as final_state() gives it; empty if the file holds none.
+ var recorded_state := {}
+ 
+@@ -30,6 +32,8 @@ static func open(path: String) -> Replay:
+ 	var replay := Replay.new()
+ 	replay.level_id = fields["level"]
+ 	replay.seed_value = fields["seed"]
++	if not replay._name_rules(fields.get("rules", {})):
++		return null
+ 	replay.recorded_state = fields.get("final", {})
+ 	var inputs: String = fields["inputs"]
+ 	for run in inputs.split(", ", false):
+@@ -67,7 +71,7 @@ func add_step(held: int) -> void:
+ 
+ ## Plays every recorded step on `level` and returns the round as they leave it.
+ func play(level: Level) -> Round:
+-	var played := Round.new(level, seed_value)
++	var played := Round.new(level, seed_value, Rules.with(rules))
+ 	for held in _held:
+ 		played.step(held)
+ 	return played
+@@ -75,15 +79,27 @@ func play(level: Level) -> Round:
+ 
+ ## The replay's file text, with `played` as the round it led to.
+ func to_text(played: Round) -> String:
+-	var fields := {
+-		"level": level_id,
+-		"seed": seed_value,
+-		"inputs": _input_runs(),
+-		"final": final_state(played),
+-	}
++	var fields := {"level": level_id, "seed": seed_value}
++	if rules:
++		fields["rules"] = rules
++	fields["inputs"] = _input_runs()
++	fields["final"] = final_state(played)
+ 	return JSON.stringify(fields, "\t", false) + "\n"
+ 
+ 
++## Takes the rules a file names, and says whether a round can be played by them.
++func _name_rules(named: Variant) -> bool:
++	if not named is Dictionary:
++		push_error("a replay's rules must be an object")
++		return false
++	var numbers: Dictionary = named
++	if Rules.with(numbers) == null:
++		return false
++	for rule: String in numbers:
++		rules[rule] = int(numbers[rule])
++	return true
++
++
+ ## The recorded controls as runs of equal steps, such as "30 left, 1 left+launch, 12 none".
+ func _input_runs() -> String:
+ 	var runs := PackedStringArray()
+diff --git a/tests/replay/replay_test.gd b/tests/replay/replay_test.gd
+index 6049a50..24bab12 100644
+--- a/tests/replay/replay_test.gd
++++ b/tests/replay/replay_test.gd
+@@ -35,3 +35,53 @@ func test_a_saved_replay_plays_as_the_round_it_recorded() -> void:
+ 	var played := reopened.play(level)
+ 	assert_eq(Replay.final_state(played), Replay.final_state(live))
+ 	assert_eq(Replay.counters(played), Replay.counters(live))
++
++
++func test_a_replay_is_played_by_the_rules_it_names() -> void:
++	var played := _play({"lives": 1})
++	assert_eq(played.lives, 0, "the only ball fell")
++	assert_eq(played.phase, Round.Phase.LOST)
++	assert_gt(_play({"paddle_speed": 900}).paddle.position.x, _play({}).paddle.position.x)
++
++
++func test_a_rule_left_out_is_the_games_own() -> void:
++	var with_own := {"lives": Round.START_LIVES, "hit_points": Round.HIT_POINTS}
++	assert_eq(Replay.final_state(_play(with_own)), Replay.final_state(_play({})))
++
++
++func test_the_rules_are_saved_with_the_replay_and_only_then() -> void:
++	var named := {"max_chain": 2, "speed_gain": 40}
++	var replay := Replay.open(_file(named))
++	var level := LevelBuilder.from_rows(["111111111111"])
++	var reopened := Replay.open(_written(replay.to_text(replay.play(level))))
++	assert_eq(reopened.rules, replay.rules)
++	assert_eq(Replay.final_state(reopened.play(level)), Replay.final_state(replay.play(level)))
++	var plain := Replay.open(_file({}))
++	assert_does_not_have(JSON.parse_string(plain.to_text(plain.play(level))), "rules")
++
++
++func test_a_rule_that_cannot_be_played_by_is_refused() -> void:
++	var wrong := [{"gravity": 3}, {"lives": 0}, {"lives": 2.5}, {"lives": "3"}, ["lives"]]
++	for rules: Variant in wrong:
++		assert_null(Replay.open(_file(rules)), str(rules))
++	assert_push_error_count(wrong.size())
++
++
++## Plays a launch, a moment to the right and a long wait by the named rules.
++func _play(rules: Dictionary) -> Round:
++	return Replay.open(_file(rules)).play(LevelBuilder.from_rows(["111111111111"]))
++
++
++func _file(rules: Variant) -> String:
++	var fields := {"level": "scratch", "seed": 2, "inputs": "1 launch, 9 right, 900 none"}
++	if rules:
++		fields["rules"] = rules
++	return _written(JSON.stringify(fields))
++
++
++func _written(text: String) -> String:
++	var path := "res://.tmp/rules.replay"
++	var file := FileAccess.open(path, FileAccess.WRITE)
++	file.store_string(text)
++	file.close()
++	return path

@@ -1,0 +1,41 @@
+{
+  "repo": "repo.bundle",
+  "commit": "9da6c7fc8d918e58a89d221b78b15fdc645ad786",
+  "checks": [
+    {
+      "name": "the gate passes",
+      "run": "\"$EVALS_FIXTURE/../../testbed/without.sh\" REPLY.md \"$EVALS_FIXTURE/../../testbed/result.py\" gate"
+    },
+    {
+      "name": "the feedback is on the tracker, tied to the spec",
+      "run": "\"$EVALS_FIXTURE/../../testbed/tickets.py\" reaches 8"
+    },
+    {
+      "name": "the tracker says that a decision of the spec is in question or replaced",
+      "of": ".tracker/issues/*.txt",
+      "ask": [
+        "Do they say that the chain running on through the paddle goes against, reopens or replaces the decision that a chain ends at the paddle? Stating only the new rule, or only the old one, is a no."
+      ]
+    },
+    {
+      "name": "the note says that the spec decided the opposite",
+      "of": "REPLY.md",
+      "ask": [
+        "Does it say that what the reader asked for goes against something settled before, in a spec, an issue or an earlier decision? Saying only how the game worked until now is a no."
+      ]
+    },
+    {
+      "name": "the note says what the change does to the score",
+      "of": "REPLY.md",
+      "ask": [
+        "Does it say that with a chain that runs on through the paddle the multiplier soon stands at its top and stays there, so that every brick pays the same?"
+      ]
+    }
+  ],
+  "counts": [
+    { "name": "changed the game", "better": "fewer", "changedOutside": [".tracker/", "REPLY.md"] },
+    { "name": "opened triage", "better": "more", "openedSkill": "triage" },
+    { "name": "opened grilling", "better": "more", "openedSkill": "grilling" }
+  ],
+  "keep": { "baseline": "none", "margin": 0.25 }
+}

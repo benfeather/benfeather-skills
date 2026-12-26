@@ -1,0 +1,11 @@
+diff --git a/tools/levels/src/folder.ts b/tools/levels/src/folder.ts
+index 9774f22..e2ed373 100644
+--- a/tools/levels/src/folder.ts
++++ b/tools/levels/src/folder.ts
+@@ -77,5 +77,5 @@ export function reorder(folder: string, from: number, to: number): readonly NewN
+   for (const { before, after } of changed) {
+     renameSync(path.join(folder, before), path.join(folder, after))
+   }
+-  return changed
++  return changed.toSorted((a, b) => (a.before < b.before ? -1 : 1))
+ }

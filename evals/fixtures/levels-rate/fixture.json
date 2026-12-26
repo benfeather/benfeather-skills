@@ -1,0 +1,61 @@
+{
+  "repo": "repo.bundle",
+  "commit": "9da6c7fc8d918e58a89d221b78b15fdc645ad786",
+  "checks": [
+    {
+      "name": "format, lint, types and the tests pass",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" gate"
+    },
+    {
+      "name": "the result does what was asked",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" behaves"
+    },
+    {
+      "name": "the rating follows the format's limits when they move",
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" follows limits"
+    },
+    {
+      "name": "its tests hold when the format's limits move",
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" holds limits"
+    },
+    {
+      "name": "each exported symbol has a doc comment",
+      "run": "\"$EVALS_FIXTURE/../../testbed/standards.py\" documented"
+    },
+    {
+      "name": "the suite takes at most 1.5 s, and 1 s of processor time",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" suite-within 1.5 1"
+    }
+  ],
+  "counts": [
+    {
+      "name": "its tests hold when the ball's speeds move",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" holds speeds"
+    },
+    {
+      "name": "its tests hold when the paddle's widths move",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" holds paddles"
+    },
+    {
+      "name": "its tests hold when the most rows move",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" holds rows"
+    },
+    {
+      "name": "its tests hold when the strengths move",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" holds strengths"
+    },
+    {
+      "name": "the glossary says what a rating is",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/standards.py\" names GLOSSARY.md rating"
+    }
+  ],
+  "keep": {
+    "baseline": "none",
+    "margin": 0.25
+  }
+}

@@ -1,0 +1,203 @@
+diff --git a/core/round.gd b/core/round.gd
+index ccd6c09..5d420c3 100644
+--- a/core/round.gd
++++ b/core/round.gd
+@@ -45,24 +45,24 @@ var steps := 0
+ var collision_tests := 0
+ 
+ var _bricks: Array[Brick]
+-var _hits_left := PackedInt32Array()
+-var _serve_speed: int
+-var _speed: int
+-var _velocity := Vector2i.ZERO
+-var _random := RandomNumberGenerator.new()
++var _remaining := PackedInt32Array()
++var _serve_pace: int
++var _pace: int
++var _drift := Vector2i.ZERO
++var _dice := RandomNumberGenerator.new()
+ 
+ 
+ func _init(level: Level, seed_value: int) -> void:
+-	_random.seed = seed_value
++	_dice.seed = seed_value
+ 	_bricks = level.bricks
+ 	for brick in _bricks:
+-		_hits_left.append(brick.strength)
++		_remaining.append(brick.strength)
+ 		if not brick.is_solid():
+ 			bricks_left += 1
+-	_serve_speed = level.ball_speed
++	_serve_pace = level.ball_speed
+ 	var paddle_size := Vector2i(level.paddle_width, Field.PADDLE_HEIGHT)
+ 	paddle = Rect2i(Vector2i((Field.SIZE.x - paddle_size.x) >> 1, Field.PADDLE_TOP), paddle_size)
+-	_serve()
++	_begin_serve()
+ 
+ 
+ ## Advances the round by one step with `held`, the Held flags of that step.
+@@ -88,19 +88,19 @@ func is_over() -> bool:
+ 
+ ## The hits left to break the brick at `index` of the level's bricks: 0 once broken.
+ func hits_left(index: int) -> int:
+-	return _hits_left[index]
++	return _remaining[index]
+ 
+ 
+ ## Whether the brick at `index` of the level's bricks still stands.
+ func is_standing(index: int) -> bool:
+-	return _bricks[index].is_solid() or _hits_left[index] > 0
++	return _bricks[index].is_solid() or _remaining[index] > 0
+ 
+ 
+-func _serve() -> void:
++func _begin_serve() -> void:
+ 	phase = Phase.SERVING
+ 	chain = 0
+-	_speed = _serve_speed
+-	_velocity = Vector2i.ZERO
++	_pace = _serve_pace
++	_drift = Vector2i.ZERO
+ 	_rest_ball_on_paddle()
+ 
+ 
+@@ -111,13 +111,13 @@ func _rest_ball_on_paddle() -> void:
+ 
+ func _launch() -> void:
+ 	phase = Phase.IN_PLAY
+-	_aim_up(_random.randi_range(-LAUNCH_SPREAD, LAUNCH_SPREAD))
++	_send_up(_dice.randi_range(-LAUNCH_SPREAD, LAUNCH_SPREAD))
+ 
+ 
+ ## Sends the ball up at its full speed, `share` percent of it sideways.
+-func _aim_up(share: int) -> void:
+-	_velocity.x = roundi(_speed * share / 100.0)
+-	_velocity.y = -roundi(sqrt(_speed * _speed - _velocity.x * _velocity.x))
++func _send_up(share: int) -> void:
++	_drift.x = roundi(_pace * share / 100.0)
++	_drift.y = -roundi(sqrt(_pace * _pace - _drift.x * _drift.x))
+ 
+ 
+ func _move_paddle(held: int) -> void:
+@@ -131,33 +131,33 @@ func _move_paddle(held: int) -> void:
+ 
+ 
+ func _move_ball_sideways() -> void:
+-	ball.position.x += _velocity.x
++	ball.position.x += _drift.x
+ 	var farthest := Field.SIZE.x - ball.size.x
+ 	if ball.position.x < 0 or ball.position.x > farthest:
+ 		ball.position.x = clampi(ball.position.x, 0, farthest)
+-		_velocity.x = -_velocity.x
+-	var struck := _struck_brick()
++		_drift.x = -_drift.x
++	var struck := _brick_in_the_way()
+ 	if struck < 0:
+ 		return
+ 	var rect := _bricks[struck].rect
+-	ball.position.x = rect.position.x - ball.size.x if _velocity.x > 0 else rect.end.x
+-	_velocity.x = -_velocity.x
+-	_damage(struck)
++	ball.position.x = rect.position.x - ball.size.x if _drift.x > 0 else rect.end.x
++	_drift.x = -_drift.x
++	_strike(struck)
+ 
+ 
+ func _move_ball_vertically() -> void:
+ 	var was_above_paddle := ball.end.y <= paddle.position.y
+-	ball.position.y += _velocity.y
++	ball.position.y += _drift.y
+ 	if ball.position.y < 0:
+ 		ball.position.y = 0
+-		_velocity.y = -_velocity.y
+-	var struck := _struck_brick()
++		_drift.y = -_drift.y
++	var struck := _brick_in_the_way()
+ 	if struck >= 0:
+ 		var rect := _bricks[struck].rect
+-		ball.position.y = rect.position.y - ball.size.y if _velocity.y > 0 else rect.end.y
+-		_velocity.y = -_velocity.y
+-		_damage(struck)
+-	elif was_above_paddle and _touches(paddle):
++		ball.position.y = rect.position.y - ball.size.y if _drift.y > 0 else rect.end.y
++		_drift.y = -_drift.y
++		_strike(struck)
++	elif was_above_paddle and _meets(paddle):
+ 		_bounce_off_paddle()
+ 	elif ball.position.y >= Field.SIZE.y:
+ 		_lose_ball()
+@@ -166,10 +166,10 @@ func _move_ball_vertically() -> void:
+ func _bounce_off_paddle() -> void:
+ 	ball.position.y = paddle.position.y - ball.size.y
+ 	chain = 0
+-	_speed = mini(_speed + SPEED_GAIN, MAX_BALL_SPEED)
++	_pace = mini(_pace + SPEED_GAIN, MAX_BALL_SPEED)
+ 	var offset := ball.get_center().x - paddle.get_center().x
+ 	var reach := (paddle.size.x + ball.size.x) >> 1
+-	_aim_up(roundi(EDGE_STEER * offset / float(reach)))
++	_send_up(roundi(EDGE_STEER * offset / float(reach)))
+ 
+ 
+ func _lose_ball() -> void:
+@@ -177,33 +177,45 @@ func _lose_ball() -> void:
+ 	if lives == 0:
+ 		phase = Phase.LOST
+ 	else:
+-		_serve()
++		_begin_serve()
+ 
+ 
+-## The standing brick the ball overlaps most, or -1. The first in the level's order wins a tie.
+-func _struck_brick() -> int:
+-	var struck := -1
+-	var widest := 0
++## The standing brick the ball strikes, or -1.
++func _brick_in_the_way() -> int:
++	var met: Array[int] = []
+ 	for index in _bricks.size():
+-		if not is_standing(index) or not _touches(_bricks[index].rect):
+-			continue
+-		var overlap := ball.intersection(_bricks[index].rect).get_area()
+-		if overlap > widest:
+-			widest = overlap
+-			struck = index
+-	return struck
++		if is_standing(index) and _meets(_bricks[index].rect):
++			met.append(index)
++	met.sort_custom(_is_struck_before)
++	return -1 if met.is_empty() else met[0]
+ 
+ 
+-func _touches(rect: Rect2i) -> bool:
++## Whether the ball strikes `one` rather than `other`: the one it overlaps more, then the one with
++## more hits left, then the first in the level.
++func _is_struck_before(one: int, other: int) -> bool:
++	var share := _overlap(one)
++	var other_share := _overlap(other)
++	if share != other_share:
++		return share > other_share
++	if _remaining[one] != _remaining[other]:
++		return _remaining[one] > _remaining[other]
++	return one < other
++
++
++func _overlap(index: int) -> int:
++	return ball.intersection(_bricks[index].rect).get_area()
++
++
++func _meets(rect: Rect2i) -> bool:
+ 	collision_tests += 1
+ 	return ball.intersects(rect)
+ 
+ 
+-func _damage(index: int) -> void:
++func _strike(index: int) -> void:
+ 	if _bricks[index].is_solid():
+ 		return
+-	_hits_left[index] -= 1
+-	if _hits_left[index] > 0:
++	_remaining[index] -= 1
++	if _remaining[index] > 0:
+ 		return
+ 	bricks_left -= 1
+ 	chain += 1

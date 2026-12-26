@@ -1,0 +1,99 @@
+diff --git a/core/round.gd b/core/round.gd
+index ccd6c09..7310af7 100644
+--- a/core/round.gd
++++ b/core/round.gd
+@@ -50,6 +50,8 @@ var _serve_speed: int
+ var _speed: int
+ var _velocity := Vector2i.ZERO
+ var _random := RandomNumberGenerator.new()
++## Whether launch was held on the last step, so holding it on is no new press.
++var _was_launch_held := false
+ 
+ 
+ func _init(level: Level, seed_value: int) -> void:
+@@ -70,10 +72,13 @@ func step(held: int) -> void:
+ 	if is_over():
+ 		return
+ 	steps += 1
++	var is_launch_held :=  bool(held & Held.LAUNCH)
++	var is_launch_pressed := is_launch_held and not _was_launch_held
++	_was_launch_held = is_launch_held
+ 	_move_paddle(held)
+ 	if phase == Phase.SERVING:
+ 		_rest_ball_on_paddle()
+-		if held & Held.LAUNCH:
++		if is_launch_pressed:
+ 			_launch()
+ 		return
+ 	_move_ball_sideways()
+diff --git a/tests/core/round_test.gd b/tests/core/round_test.gd
+index e6ee612..b77029a 100644
+--- a/tests/core/round_test.gd
++++ b/tests/core/round_test.gd
+@@ -22,6 +22,49 @@ func test_a_serve_holds_the_ball_on_the_paddle_until_the_launch() -> void:
+ 	assert_lt(played.ball.position.y, rest_height)
+ 
+ 
++func test_a_launch_held_since_the_rally_serves_nothing_until_pressed_again() -> void:
++	var played := _served_again(Round.Held.LAUNCH)
++	_hold(played, Round.Held.LAUNCH, 200)
++	assert_eq(played.phase, Round.Phase.SERVING)
++	_hold(played, 0, 1)
++	assert_eq(played.phase, Round.Phase.SERVING, "letting go is no press")
++	_hold(played, Round.Held.LAUNCH, 1)
++	assert_eq(played.phase, Round.Phase.IN_PLAY)
++
++
++func test_a_press_on_the_step_that_loses_the_ball_launches_nothing() -> void:
++	var rehearsal := _served_again(0)
++	var played := _round([FULL_ROW])
++	for _step in rehearsal.steps - 1:
++		played.step(Autopilot.dodge(played))
++	_hold(played, Round.Held.LAUNCH, 10)
++	assert_eq(played.lives, Round.START_LIVES - 1)
++	assert_eq(played.phase, Round.Phase.SERVING)
++
++
++func test_the_paddle_s_controls_are_apart_from_the_launch() -> void:
++	var played := _served_again(Round.Held.LAUNCH)
++	var start := played.paddle.position.x
++	_hold(played, Round.Held.LAUNCH | Round.Held.RIGHT, 20)
++	_hold(played, Round.Held.LAUNCH | Round.Held.LEFT, 10)
++	assert_ne(played.paddle.position.x, start, "it moves while launch is held")
++	assert_almost_eq(played.ball.get_center().x, played.paddle.get_center().x, 1)
++	assert_eq(played.phase, Round.Phase.SERVING)
++	_hold(played, Round.Held.LEFT, 1)
++	_hold(played, Round.Held.LEFT | Round.Held.LAUNCH, 1)
++	assert_eq(played.phase, Round.Phase.IN_PLAY)
++
++
++func test_a_press_let_go_in_the_rally_launches_nothing() -> void:
++	var played := _round([FULL_ROW])
++	_hold(played, Round.Held.LAUNCH, 1)
++	_hold(played, 0, 10)
++	_hold(played, Round.Held.LAUNCH, 3)
++	_miss(played)
++	_hold(played, 0, 5)
++	assert_eq(played.phase, Round.Phase.SERVING)
++
++
+ func test_the_paddle_moves_both_ways_and_stops_at_the_walls() -> void:
+ 	var played := _round([FULL_ROW])
+ 	var start := played.paddle.position.x
+@@ -211,6 +254,16 @@ func _play_out(played: Round) -> void:
+ 		played.step(Autopilot.follow(played, sin(played.steps / 200.0) * 0.9))
+ 
+ 
++## A round whose first ball is lost with `held` held through the rally.
++func _served_again(held: int) -> Round:
++	var played := _round([FULL_ROW])
++	for _step in STEP_LIMIT:
++		if played.lives < Round.START_LIVES:
++			break
++		played.step(Autopilot.dodge(played) | held)
++	return played
++
++
+ func _miss(played: Round) -> void:
+ 	var lives := played.lives
+ 	for _step in STEP_LIMIT:

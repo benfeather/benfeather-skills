@@ -79,8 +79,7 @@ export async function writeFakeRuns(
           : { trigger: { maxTurns: run.maxTurns, stopped: true } }),
       }
       const opened = skills.map((skill) => ({ skill, file: 'SKILL.md', tool: 'sh' }))
-      const name = `${startedAt.replaceAll(':', '-')}-${harness}-${condition}`
-      await writeRun(join(runsDir, fixture.name, name), {
+      await writeRun(runsDir, {
         record,
         activation: run.activation ?? opened,
         transcript: run.transcript ?? '',

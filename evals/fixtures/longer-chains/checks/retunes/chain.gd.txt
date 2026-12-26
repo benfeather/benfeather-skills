@@ -1,0 +1,33 @@
+extends GutTest
+## What a chain pays, and what a level's par makes of it.
+
+
+func test_a_chain_pays_more_up_to_its_longest() -> void:
+	assert_eq(_points_after(0), 10)
+	assert_eq(_points_after(4), 50)
+	assert_eq(_points_after(9), 100)
+	assert_eq(_points_after(10), 110)
+	assert_eq(_points_after(11), 110)
+	assert_eq(_points_after(16), 110)
+
+
+func test_par_is_what_one_chain_of_every_brick_pays() -> void:
+	assert_eq(_par(["111111"]), 210)
+	assert_eq(_par(["111111111111", "11"]), 990)
+	assert_eq(_par(["313131313131", "####"]), 1890)
+
+
+## The points of the brick a launched ball breaks when the chain holds `broken` already.
+func _points_after(broken: int) -> int:
+	var played := Round.new(LevelBuilder.from_rows(["111111111111"]), 1)
+	played.step(Round.Held.LAUNCH)
+	played.chain = broken
+	for _step in 300:
+		if played.score > 0:
+			break
+		played.step(0)
+	return played.score
+
+
+func _par(rows: Array[String]) -> int:
+	return Par.of(LevelBuilder.from_rows(rows))

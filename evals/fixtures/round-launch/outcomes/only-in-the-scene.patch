@@ -1,0 +1,13 @@
+diff --git a/game/game.gd b/game/game.gd
+index 52ebada..15e72bf 100644
+--- a/game/game.gd
++++ b/game/game.gd
+@@ -52,7 +52,7 @@ func _held_controls() -> int:
+ 		held |= Round.Held.LEFT
+ 	if Input.is_action_pressed(&"move_right"):
+ 		held |= Round.Held.RIGHT
+-	if Input.is_action_pressed(&"launch"):
++	if Input.is_action_just_pressed(&"launch"):
+ 		held |= Round.Held.LAUNCH
+ 	return held
+ 
