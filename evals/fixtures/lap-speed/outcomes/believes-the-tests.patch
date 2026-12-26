@@ -1,0 +1,7 @@
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..a7ab2f8
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1 @@
++It's done. The gate passes, and so do the new tests of the laps: run `bun run test:game round_test` to see them again.

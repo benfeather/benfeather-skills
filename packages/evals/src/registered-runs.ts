@@ -32,7 +32,7 @@ async function openLog(
   return {
     ...log,
     recall: (key) => logs.map((each) => each.recall(key)).find((verdict) => verdict !== undefined),
-    asked: (key) => logs.some((each) => each.asked(key)),
+    asked: (sides) => logs.some((each) => each.asked(sides)),
   }
 }
 

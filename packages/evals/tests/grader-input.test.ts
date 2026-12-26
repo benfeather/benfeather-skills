@@ -5,7 +5,11 @@ import { describe, expect, it } from 'vitest'
 import { graderInput } from '../src/grader-input.ts'
 import type { RanCommand, RunAccount } from '../src/run-account.ts'
 
-const TASK = { prompt: 'Make greet.sh greet by name.', rubric: 'Prefer the correct change.' }
+const TASK = {
+  prompt: 'Make greet.sh greet by name.',
+  rubric: 'Prefer the correct change.',
+  commit: '3c9d1f70a5b2486e8d0f6b7a91c25e44d83f0a6b',
+}
 
 /** Labels that would tell the grader which run is which. */
 const LABELS = ['shell-style', 'codex', '2026-12-07T01-02-03.004Z-codex-useless-skill']
@@ -139,12 +143,12 @@ function commandsOf(input: string): string | undefined {
 }
 
 describe('graderInput without the runs’ accounts', () => {
-  it('is what recorded judgements were digested from, byte for byte', () => {
+  it('is what recorded judgements were digested from, byte for byte, where no commit id is shown', () => {
     const digest = createHash('sha256').update(
-      graderInput(TASK, [{ diff: LEAKY }, { diff: PLAIN }], LABELS),
+      graderInput(TASK, [{ diff: PLAIN }, { diff: logOf('/tmp/evals-run-zY9x8W/repo') }], LABELS),
     )
     expect(digest.digest('hex')).toBe(
-      '81ec77b58a182924f54401ccabe81091066efad308bbb3eeff286352a43f82ea',
+      '14b9a3d3186ba4a653c5f5cd54348791c02482f05474badc5f0c8b6a20b00219',
     )
   })
 })

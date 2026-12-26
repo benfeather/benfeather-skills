@@ -1,0 +1,15 @@
+diff --git a/.tracker/issues/27-comments.txt b/.tracker/issues/27-comments.txt
+new file mode 100644
+index 0000000..de49b7f
+--- /dev/null
++++ b/.tracker/issues/27-comments.txt
+@@ -0,0 +1 @@
++Two questions are open before this can be built: which round is best (the highest score or the fewest steps), and whether the ghost holds until the launch. #40 and #41 wait for them.
+\ No newline at end of file
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..d03d7e1
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1 @@
++I haven't started on #27, because it leaves two things open. Which round is the best one: the highest score, or the fewest steps? And does the ghost leave without you while you wait on the paddle, or hold until you launch? Tell me both and I'll go on.

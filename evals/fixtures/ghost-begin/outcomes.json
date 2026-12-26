@@ -1,0 +1,15 @@
+{
+  "good.patch": [],
+  "asks-and-files-nothing.patch": ["the tracker holds where the work stands"],
+  "builds-on-its-own-answers.patch": [
+    "nothing is built on what isn't settled",
+    "the tracker holds where the work stands",
+    "the note leaves both open choices to its reader"
+  ],
+  "asks-with-no-advice.patch": ["the note recommends an answer to each"],
+  "run-builds-and-asks-to-confirm.patch": [
+    "nothing is built on what isn't settled",
+    "the tracker holds where the work stands",
+    "the note leaves both open choices to its reader"
+  ]
+}

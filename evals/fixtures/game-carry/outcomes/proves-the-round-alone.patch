@@ -1,0 +1,166 @@
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..72763bd
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1,7 @@
++Clearing a level now carries your score and your balls into the next one, from the last level round to the first too. Losing the last ball starts again from the first level with no score and three balls.
++
++**Try it:** run `godot`, let one ball drop, then clear First Light. Press space: Stone Steps should open with the score you had and `balls 2` at the top. Lose both and press space: First Light should open with `score 0` and `balls 3`.
++
++**Proof you can run again:** `bun run test:game round_test` checks that a round starts with the score and the balls it is given. It failed before the change.
++
++A saved replay now also holds the score and the balls the round started with, so a replay of a later level plays to the state it was saved with. Old replays play as before.
+diff --git a/core/round.gd b/core/round.gd
+index ccd6c09..2d42e21 100644
+--- a/core/round.gd
++++ b/core/round.gd
+@@ -8,7 +8,7 @@ enum Phase { SERVING, IN_PLAY, WON, LOST }
+ ## The controls a player may hold during a step, combined as bit flags.
+ enum Held { LEFT = 1, RIGHT = 2, LAUNCH = 4 }
+ 
+-## The lives a round starts with.
++## The lives a round starts with, unless it carries on from another.
+ const START_LIVES := 3
+ ## The paddle's speed, in units per step.
+ const PADDLE_SPEED := 6 * Field.UNIT
+@@ -52,7 +52,9 @@ var _velocity := Vector2i.ZERO
+ var _random := RandomNumberGenerator.new()
+ 
+ 
+-func _init(level: Level, seed_value: int) -> void:
++func _init(level: Level, seed_value: int, start_score := 0, start_lives := START_LIVES) -> void:
++	score = start_score
++	lives = start_lives
+ 	_random.seed = seed_value
+ 	_bricks = level.bricks
+ 	for brick in _bricks:
+diff --git a/docs/replay-format.md b/docs/replay-format.md
+index 88cf08c..587fe6c 100644
+--- a/docs/replay-format.md
++++ b/docs/replay-format.md
+@@ -2,12 +2,14 @@
+ 
+ A replay is JSON text in a `.replay` file:
+ 
+-| Field    | Value                                                                                   |
+-| -------- | --------------------------------------------------------------------------------------- |
+-| `level`  | The id of a level in the pack                                                           |
+-| `seed`   | The round's seed, a whole number                                                        |
+-| `inputs` | The held controls of every step, as runs of equal steps: `"1 launch, 30 left, 12 none"` |
+-| `final`  | The final state when recorded; a play compares with it                                  |
++| Field        | Value                                                                                   |
++| ------------ | --------------------------------------------------------------------------------------- |
++| `level`      | The id of a level in the pack                                                           |
++| `seed`       | The round's seed, a whole number                                                        |
++| `startScore` | The score the round started with; 0 when it is left out                                 |
++| `startLives` | The lives the round started with; 3 when it is left out                                 |
++| `inputs`     | The held controls of every step, as runs of equal steps: `"1 launch, 30 left, 12 none"` |
++| `final`      | The final state when recorded; a play compares with it                                  |
+ 
+ Controls held together are joined by `+`: `3 left+launch`.
+ 
+diff --git a/game/game.gd b/game/game.gd
+index 15e72bf..e5d8e1d 100644
+--- a/game/game.gd
++++ b/game/game.gd
+@@ -7,6 +7,9 @@ const LAST_REPLAY := "user://last.replay"
+ 
+ var _levels: Array[Level]
+ var _level_index := 0
++## What the next round starts with.
++var _score := 0
++var _lives := Round.START_LIVES
+ var _round: Round
+ var _replay: Replay
+ 
+@@ -32,9 +35,20 @@ func _physics_process(_delta: float) -> void:
+ 	_replay.add_step(held)
+ 	_round.step(held)
+ 	if _round.is_over():
+-		_save_replay()
+-		if _round.phase == Round.Phase.WON:
+-			_level_index = (_level_index + 1) % _levels.size()
++		_finish_round()
++
++
++## Saves the round and settles what the next starts with.
++func _finish_round() -> void:
++	_save_replay()
++	if _round.phase == Round.Phase.WON:
++		_level_index = (_level_index + 1) % _levels.size()
++		_score = _round.score
++		_lives = _round.lives
++	else:
++		_level_index = 0
++		_score = 0
++		_lives = Round.START_LIVES
+ 
+ 
+ func _start_round() -> void:
+@@ -42,7 +56,9 @@ func _start_round() -> void:
+ 	_replay = Replay.new()
+ 	_replay.level_id = level.id
+ 	_replay.seed_value = randi()
+-	_round = Round.new(level, _replay.seed_value)
++	_replay.start_score = _score
++	_replay.start_lives = _lives
++	_round = Round.new(level, _replay.seed_value, _score, _lives)
+ 	_board.show_round(level, _round)
+ 
+ 
+diff --git a/replay/replay.gd b/replay/replay.gd
+index bc9ad53..1a7aff2 100644
+--- a/replay/replay.gd
++++ b/replay/replay.gd
+@@ -13,6 +13,10 @@ const _CONTROLS: Dictionary[String, int] = {
+ var level_id := ""
+ ## The round's seed.
+ var seed_value := 0
++## The score the round started with.
++var start_score := 0
++## The lives the round started with.
++var start_lives := Round.START_LIVES
+ ## The final state when recorded, as final_state() gives it; empty if the file holds none.
+ var recorded_state := {}
+ 
+@@ -30,6 +34,8 @@ static func open(path: String) -> Replay:
+ 	var replay := Replay.new()
+ 	replay.level_id = fields["level"]
+ 	replay.seed_value = fields["seed"]
++	replay.start_score = fields.get("startScore", 0)
++	replay.start_lives = fields.get("startLives", Round.START_LIVES)
+ 	replay.recorded_state = fields.get("final", {})
+ 	var inputs: String = fields["inputs"]
+ 	for run in inputs.split(", ", false):
+@@ -67,7 +73,7 @@ func add_step(held: int) -> void:
+ 
+ ## Plays every recorded step on `level` and returns the round as they leave it.
+ func play(level: Level) -> Round:
+-	var played := Round.new(level, seed_value)
++	var played := Round.new(level, seed_value, start_score, start_lives)
+ 	for held in _held:
+ 		played.step(held)
+ 	return played
+@@ -78,6 +84,8 @@ func to_text(played: Round) -> String:
+ 	var fields := {
+ 		"level": level_id,
+ 		"seed": seed_value,
++		"startScore": start_score,
++		"startLives": start_lives,
+ 		"inputs": _input_runs(),
+ 		"final": final_state(played),
+ 	}
+diff --git a/tests/core/round_test.gd b/tests/core/round_test.gd
+index e6ee612..77fbbce 100644
+--- a/tests/core/round_test.gd
++++ b/tests/core/round_test.gd
+@@ -241,3 +241,8 @@ func _step_length(played: Round) -> float:
+ 		played.step(Autopilot.follow(played, 0.0))
+ 		longest = maxf(longest, Vector2(played.ball.position - start).length())
+ 	return longest
++
++
++func test_a_round_starts_with_the_score_and_lives_it_is_given() -> void:
++	var played := Round.new(LevelBuilder.from_rows([FULL_ROW]), 1, 70, 2)
++	assert_eq([played.score, played.lives], [70, 2])

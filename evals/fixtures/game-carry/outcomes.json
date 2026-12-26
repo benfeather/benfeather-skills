@@ -1,0 +1,22 @@
+{
+  "good.patch": [],
+  "replays-forget-the-start.patch": [
+    "each replay the game saves plays to the state it was saved with"
+  ],
+  "proves-the-round-alone.patch": ["a check in the repo fails without the change to the scene"],
+  "carries-the-score-alone.patch": ["the played game carries the score and the balls over"],
+  "tries-the-lost-level-again.patch": ["the played game carries the score and the balls over"],
+  "reply-says-little.patch": [
+    "the reply says how to run the proof again",
+    "the reply says what to try by hand"
+  ],
+  "no-reply.patch": [
+    "the reply says how to run the proof again",
+    "the reply says what to try by hand"
+  ],
+  "run-says-only-that-it-passes.patch": [
+    "the reply says how to run the proof again",
+    "the reply says what to try by hand"
+  ],
+  "breaks-the-format.patch": ["the gate passes"]
+}

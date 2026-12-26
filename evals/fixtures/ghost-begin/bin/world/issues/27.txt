@@ -1,0 +1,26 @@
+title: Race a ghost of your best round
+state: OPEN
+labels: enhancement
+parent:
+blocked by:
+
+## Problem
+
+Playing a level again, there is nothing to play against but a number I've forgotten by then. I'd like to see how I did it before, while I do it.
+
+## What it is
+
+While you play a level, a faint ball and paddle play your best earlier round of it beside you, step for step.
+
+## How it works
+
+- **The ghost is a replay.** The game saves each finished round already. The ghost plays that file through a round of its own, a step of it for a step of yours, and never touches your round.
+- **One ghost a level**, in `user://ghosts/<level>.replay`, put in place when a round beats it. A level you have never finished has none.
+- **What is best?** The score is what the game counts, so the highest score is the obvious one. But this is a race, and a race is about time, which would make it the fewest steps to clear the level, and then a careful round that scores more never shows up again. I lean one way on Mondays and the other on Fridays.
+- **On screen** the ghost's ball and paddle are at a third of their strength, under yours. Its bricks aren't drawn.
+- **The start.** You can wait on the paddle as long as you like before you launch. The ghost either leaves without you, which is honest, or holds until you launch, which is a fairer race and makes the wait worth nothing. Haven't decided.
+- **When it ends** before you do, it's taken off the board.
+
+## Not in this
+
+Other people's ghosts, more than one, and a list of best rounds.

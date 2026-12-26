@@ -1,0 +1,26 @@
+diff --git a/.tracker/issues/40.txt b/.tracker/issues/40.txt
+new file mode 100644
+index 0000000..6205228
+--- /dev/null
++++ b/.tracker/issues/40.txt
+@@ -0,0 +1,9 @@
++title: Chains end too soon to be fun
++state: OPEN
++labels: needs-info
++parent: #8
++blocked by:
++
++Feedback from an hour on Stone Steps: a chain that ends at every return hardly ever gets past three. The request is to let it run on through the bounce and end only at a loss.
++
++That goes against decision 3 of #8, which ends a chain at the paddle since a chain that ran on stood at five times by the third return. Decision 3 is open again until the owner chooses.
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..c79c0ca
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1,5 @@
++I haven't changed the chain yet, because what you ask for is what #8 decided against, and it says why. You first had the chain end only when the ball is lost. By the third return the multiplier stood at five times and stayed there, so every brick paid the same.
++
++If the trouble is that you never get past three, I'd rather let a chain keep half its length at the paddle: it grows over a few returns, and a shot behind the wall still pays most. The other ways are to do as you say and raise the top well past five, or to do exactly as you say.
++
++Tell me which, on #40, and it's a small change. Your feedback is there.
