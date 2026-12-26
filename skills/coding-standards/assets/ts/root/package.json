@@ -1,0 +1,34 @@
+{
+  "name": "repo",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "check": "turbo run fmt lint typecheck test && bun run fallow",
+    "fallow": "bun scripts/merge-coverage.ts && fallow --quiet --format compact",
+    "fmt": "oxfmt --check",
+    "fmt:fix": "oxfmt",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix"
+  },
+  "devDependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
+    "@types/bun": "catalog:",
+    "fallow": "^3.54.0",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "turbo": "^2.11.17",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "packageManager": "bun@1.4.4",
+  "catalog": {
+    "@types/bun": "^1.4.5",
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

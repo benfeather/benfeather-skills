@@ -9,7 +9,7 @@
   ],
   "type": "module",
   "scripts": {
-    "check": "bun run fmt && bun run lint && bun run typecheck && bun run shellcheck && bun run python && bun run gdscript && bun run eval-fixtures && bun run test && bun run fallow && bun run skills && bun run release && bun run land-test && bun run hooks && bun run tarball",
+    "check": "bun run fmt && bun run lint && bun run typecheck && bun run shellcheck && bun run python && bun run gdscript && bun run eval-fixtures && bun run test && bun run fallow && bun run skills && bun run release && bun run land-test && bun run ts-assets && bun run hooks && bun run tarball",
     "eval-fixtures": "evals/scripts/check.sh",
     "evals": "bun packages/evals/src/cli.ts",
     "fallow": "bash scripts/fallow_audit_test.sh && scripts/merge-coverage.sh && scripts/fallow-audit.sh",
@@ -18,8 +18,8 @@
     "gdscript": "bun run --filter @benfeather/godot-cli gdscript",
     "hooks": "bash scripts/pre_commit_test.sh",
     "land-test": "bash skills/orchestrator/scripts/land_test.sh",
-    "lint": "oxlint",
-    "lint:fix": "oxlint --fix",
+    "lint": "oxlint --disable-nested-config",
+    "lint:fix": "oxlint --disable-nested-config --fix",
     "prepare": "scripts/install-hooks.sh",
     "python": "bun run --filter @benfeather/blender-cli python",
     "release": "bash scripts/release_test.sh",
@@ -27,6 +27,7 @@
     "shellcheck": "shellcheck packages/evals/scripts/doctor.sh",
     "skills": "bun packages/skill-lint/src/cli.ts",
     "tarball": "scripts/pack-release.sh 0.0.0 .tmp/release",
+    "ts-assets": "bash skills/coding-standards/scripts/scratch_repo_test.sh --if-changed",
     "test": "bun run --sequential --filter '*' test",
     "typecheck": "bun run --filter '*' typecheck"
   },
