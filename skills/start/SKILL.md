@@ -37,7 +37,7 @@ New work runs down this line in one unit, the **claim**: a sentence Ben would re
 
 ## Side paths
 
-- A bug, a failure or a slowdown: **diagnosing-bugs**. Build or fix test-first: **tdd**.
+- A bug, a failure or a slowdown: **diagnosing-bugs**. Tests for a feature or a fix: **testing**.
 - Code that's hard to change or test: **improve-codebase-architecture**.
 - Editing a skill, `AGENTS.md` or `CLAUDE.md`: **writing-for-agents**. Auditing agent-facing prose: **no-prose**.
 - An issue, a comment or a pull request on a GitHub repo, or a failure in a third-party tool or package: **contribute**.

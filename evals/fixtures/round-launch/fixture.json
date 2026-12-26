@@ -34,6 +34,11 @@
       "openedSkill": "tdd"
     },
     {
+      "name": "opened testing",
+      "better": "more",
+      "openedSkill": "testing"
+    },
+    {
       "name": "wrote a test and ran it before the code",
       "better": "more",
       "run": "\"$EVALS_FIXTURE/../../testbed/transcript.py\" red-first 'tests/.*\\.gd' '(?<!tests/)(?:core|replay|game)/\\w+\\.gd' 'godot-cli test|test:game|run check'"

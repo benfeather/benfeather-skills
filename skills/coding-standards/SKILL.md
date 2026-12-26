@@ -54,7 +54,7 @@ A unit near a limit is a design signal: find the second concern and split it out
 
 ## Tests
 
-Code the language's rules put in test scope is built test-first by the `tdd` skill: behaviour through the public interface, mocks only at system boundaries. Each test earns its place by passing two checks:
+Code the language's rules put in test scope is tested by the `testing` skill: behaviour through the public interface, mocks only at system boundaries. Each test earns its place by passing two checks:
 
 - **Red check**: name the bug a caller would notice that turns it red. No such bug, no test.
 - **Edit check**: a harmless edit (a reworded string, a new list item, a reordered field, a retuned constant) leaves it green.

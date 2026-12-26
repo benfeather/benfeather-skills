@@ -68,12 +68,6 @@
   "setup": {
     "unslop-33": ["etc.", "e.g."]
   },
-  "tdd": {
-    "harness-names": ["Skill tool"],
-    "unslop-13": ["-"],
-    "unslop-31": ["leverage"],
-    "unslop-33": ["→", "→", "→", "→", "etc."]
-  },
   "to-tickets": {
     "unslop-13": ["–"],
     "unslop-33": ["→", "→"]
