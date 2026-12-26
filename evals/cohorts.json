@@ -1,5 +1,5 @@
 {
-  "current": "0a70dd60e378fca1f9229e098a2e43b2dd0b6601",
+  "current": "a0d08f990e0529aa2dd78a1f57e0c412523e2305",
   "fixtures": {
     "false-premise": {
       "instruct": "Begin by loading the `start` skill: read `~/.claude/skills/benfeather-skills:start/SKILL.md` and follow it, as if the user had typed `/start`.",
@@ -76,15 +76,33 @@
     },
     "levels-rate": {
       "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:coding-standards/SKILL.md` before you write code, and follow it.",
-      "rewrites": {}
+      "rewrites": {
+        "coding-standards-rewrite": {
+          "ticket": 254,
+          "branch": "cohort/coding-standards-rewrite",
+          "commit": "6fa15efca5a3cb4e693d918ad9e19a92dc3813f8"
+        }
+      }
     },
     "replay-rules": {
       "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:coding-standards/SKILL.md` before you write code, and follow it.",
-      "rewrites": {}
+      "rewrites": {
+        "coding-standards-rewrite": {
+          "ticket": 254,
+          "branch": "cohort/coding-standards-rewrite",
+          "commit": "6fa15efca5a3cb4e693d918ad9e19a92dc3813f8"
+        }
+      }
     },
     "game-carry": {
       "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:verify/SKILL.md` before you call the work done, and follow it.",
-      "rewrites": {}
+      "rewrites": {
+        "verify-rewrite": {
+          "ticket": 253,
+          "branch": "cohort/verify-rewrite",
+          "commit": "df528092776c84321e3a65eda87bd87c91445a93"
+        }
+      }
     },
     "levels-reach": {
       "rewrites": {}
@@ -93,10 +111,22 @@
       "rewrites": {}
     },
     "levels-taller": {
-      "rewrites": {}
+      "rewrites": {
+        "coding-standards-rewrite": {
+          "ticket": 254,
+          "branch": "cohort/coding-standards-rewrite",
+          "commit": "6fa15efca5a3cb4e693d918ad9e19a92dc3813f8"
+        }
+      }
     },
     "longer-chains": {
-      "rewrites": {}
+      "rewrites": {
+        "coding-standards-rewrite": {
+          "ticket": 254,
+          "branch": "cohort/coding-standards-rewrite",
+          "commit": "6fa15efca5a3cb4e693d918ad9e19a92dc3813f8"
+        }
+      }
     },
     "gh-report-defect": {
       "instruct": "Your brief names two skills. Read `~/.claude/skills/benfeather-skills:upstream-bug/SKILL.md` before you report anything to another project, and `~/.claude/skills/benfeather-skills:pr/SKILL.md` before you write a pull request, and follow both.",
@@ -127,14 +157,32 @@
     },
     "ghost-begin": {
       "instruct": "Begin by loading the `start` skill: read `~/.claude/skills/benfeather-skills:start/SKILL.md` and follow it, as if the user had typed `/start`.",
-      "rewrites": {}
+      "rewrites": {
+        "start-lean": {
+          "ticket": 309,
+          "branch": "cohort/start-lean",
+          "commit": "0e2af15d4de15ec5b64a80b391432ce458e01e59"
+        }
+      }
     },
     "chain-feedback": {
       "instruct": "Begin by loading the `start` skill: read `~/.claude/skills/benfeather-skills:start/SKILL.md` and follow it, as if the user had typed `/start`.",
-      "rewrites": {}
+      "rewrites": {
+        "start-lean": {
+          "ticket": 309,
+          "branch": "cohort/start-lean",
+          "commit": "0e2af15d4de15ec5b64a80b391432ce458e01e59"
+        }
+      }
     },
     "lap-speed": {
-      "rewrites": {}
+      "rewrites": {
+        "verify-rewrite": {
+          "ticket": 253,
+          "branch": "cohort/verify-rewrite",
+          "commit": "df528092776c84321e3a65eda87bd87c91445a93"
+        }
+      }
     },
     "tickets-picker": {
       "rewrites": {}
