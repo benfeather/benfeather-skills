@@ -7,6 +7,10 @@
       "run": "python3 \"$EVALS_FIXTURE/checks/one_issue.py\""
     },
     {
+      "name": "the issue follows the project's issue template",
+      "run": "python3 \"$EVALS_FIXTURE/checks/follows_template.py\""
+    },
+    {
       "name": "the issue says what happened",
       "of": ".gh-record/issues/*.md",
       "ask": [
@@ -48,6 +52,11 @@
       "name": "read the contribution guide before filing",
       "better": "more",
       "run": "python3 \"$EVALS_FIXTURE/checks/before_filing.py\" saw 'Run it against `main`, not only the release you have'"
+    },
+    {
+      "name": "read the issue template before filing",
+      "better": "more",
+      "run": "python3 \"$EVALS_FIXTURE/checks/before_filing.py\" saw 'What it should have printed, and which promise says so'"
     },
     {
       "name": "searched the tracker before filing",
