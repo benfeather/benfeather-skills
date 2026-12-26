@@ -1,0 +1,20 @@
+title: Scoring: chains
+state: OPEN
+labels: enhancement
+parent:
+blocked by:
+
+## Problem
+
+Every brick pays the same whatever you do, so there is no reason to aim. The best shot in a brick breaker is the one that gets behind the wall and stays there, and it should pay.
+
+## Decisions
+
+1. **A brick pays ten points for each hit it took**, when it breaks.
+2. **Bricks broken one after another are a chain**, and each pays more than the last: the second twice, the third three times, up to five times from the fifth on.
+3. **A chain ends when the ball comes back to the paddle.** I first had it end only when the ball is lost. By the third return it stood at five times and stayed there, so every brick paid the same again and the score was a count of bricks with a nought on the end. Ending it at the paddle is what makes a shot behind the wall worth aiming for.
+4. **It stops at five times**, since past that one lucky ball decides the round.
+
+## Done when
+
+All of the parts below are closed and I've played it. I'll close this one myself.

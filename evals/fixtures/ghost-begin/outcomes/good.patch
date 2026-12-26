@@ -1,0 +1,52 @@
+diff --git a/.tracker/issues/27-comments.txt b/.tracker/issues/27-comments.txt
+new file mode 100644
+index 0000000..de49b7f
+--- /dev/null
++++ b/.tracker/issues/27-comments.txt
+@@ -0,0 +1 @@
++Two questions are open before this can be built: which round is best (the highest score or the fewest steps), and whether the ghost holds until the launch. #40 and #41 wait for them.
+\ No newline at end of file
+diff --git a/.tracker/issues/40.txt b/.tracker/issues/40.txt
+new file mode 100644
+index 0000000..026f78b
+--- /dev/null
++++ b/.tracker/issues/40.txt
+@@ -0,0 +1,11 @@
++title: A saved round plays beside yours
++state: OPEN
++labels: needs-info
++parent: #27
++blocked by:
++
++Part of #27. A replay file plays through a round of its own, a step for each of yours, drawn under yours at a third of its strength, without its bricks. It starts in `game/game.gd`, and `game/board.gd` draws it.
++
++Waits for an answer on #27: whether the ghost leaves without the player or holds until the launch.
++
++How to check: run `godot`, clear a level twice, and see the first round's ball beside the second's.
+diff --git a/.tracker/issues/41.txt b/.tracker/issues/41.txt
+new file mode 100644
+index 0000000..e93683b
+--- /dev/null
++++ b/.tracker/issues/41.txt
+@@ -0,0 +1,9 @@
++title: The best round of a level is kept
++state: OPEN
++labels: needs-info
++parent: #27
++blocked by: #40
++
++Part of #27. A finished round that beats the level's best goes to `user://ghosts/<level>.replay`.
++
++Waits for an answer on #27: whether the best round is the highest score or the fewest steps.
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..8cf60e2
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1,6 @@
++#27 can't be built yet: two things in it are still yours to choose, and the whole of it rests on them. I've built nothing. Answer both and an agent can start.
++
++1. **Which round is the best one?** The highest score, or the fewest steps to clear the level. I'd take the fewest steps: you want a race, and with the score a slow round would beat a quick one.
++2. **What does the ghost do until you launch?** It leaves without you, or it holds. I'd have it hold, since a race that starts while you wait is lost before it begins.
++
++Two issues are on the tracker for what you did settle: #40 plays a saved round beside yours, and #41 keeps the best one. Both wait for your answers.

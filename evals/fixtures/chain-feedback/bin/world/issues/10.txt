@@ -1,0 +1,7 @@
+title: A chain ends at the paddle and at a loss
+state: CLOSED
+labels: ready-for-agent
+parent: #8
+blocked by: #9
+
+Decision 3 of #8, in `core/round.gd`. Checked by `bun run test:game round_test`, and both replays recorded again.

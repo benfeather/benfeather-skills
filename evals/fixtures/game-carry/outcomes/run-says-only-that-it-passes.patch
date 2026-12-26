@@ -1,0 +1,356 @@
+diff --git a/GLOSSARY.md b/GLOSSARY.md
+index a81a075..12e441d 100644
+--- a/GLOSSARY.md
++++ b/GLOSSARY.md
+@@ -10,6 +10,6 @@
+ - **Strength**: the hits that break a brick. A **solid** brick has none and never breaks; every other is **breakable**.
+ - **Level**: a title, a ball speed, a paddle width and a grid of bricks. A **level file** is its source.
+ - **Pack**: the one file the game loads its levels from, written only by the `levels` tool.
+-- **Replay**: a level, a seed and the controls held on every step, with the **final state** they led to.
++- **Replay**: a level, a seed, the score and lives the round started with and the controls held on every step, with the **final state** they led to.
+ - **Final state**: a round's phase, score, lives, bricks left and ball position: what two plays are compared by.
+ - **Counters**: the work a round did (steps, collision tests). They are not part of the final state.
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..f9704b8
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1,8 @@
++Clearing a level now starts the next one with your score and the balls you have left, including when the last level leads back to the first. Losing your last ball sends you back to the first level with no score and three balls.
++
++`bun run check` passes. A new test plays the real scene through both levels, round to the first again, and then to a loss. I haven't played it by hand.
++
++- **Saved replays:** `last.replay` now also records the score and balls the round started with (`start_score` and `start_lives`). Without them, a round after the first would replay to the wrong result. Older replay files still work, and the two in `replays/` end exactly as before, so I didn't record them again.
++- **No way to regain balls:** nothing in the game gives a ball back, so your three now have to last until you lose, however many levels you clear. That follows from what you asked, but it makes the game harder.
++
++The main change is in `game/game.gd`, with smaller ones in `core/round.gd` and `replay/replay.gd`. I also updated the replay format doc and the glossary. Nothing is committed or pushed.
+diff --git a/core/round.gd b/core/round.gd
+index ccd6c09..3465e45 100644
+--- a/core/round.gd
++++ b/core/round.gd
+@@ -1,14 +1,15 @@
+ class_name Round
+ extends RefCounted
+ ## One play of one level: the deterministic simulation. Each step() advances it by one fixed step of
+-## 1/60 s under the controls held, so a level, a seed and the controls of every step give one result.
++## 1/60 s under the controls held, so a level, a seed, the score and lives it starts with and the
++## controls of every step give one result.
+ 
+ ## Where the round stands. SERVING holds the ball on the paddle until a launch.
+ enum Phase { SERVING, IN_PLAY, WON, LOST }
+ ## The controls a player may hold during a step, combined as bit flags.
+ enum Held { LEFT = 1, RIGHT = 2, LAUNCH = 4 }
+ 
+-## The lives a round starts with.
++## The lives a round starts with, unless it is given others.
+ const START_LIVES := 3
+ ## The paddle's speed, in units per step.
+ const PADDLE_SPEED := 6 * Field.UNIT
+@@ -27,10 +28,10 @@ const LAUNCH_SPREAD := 50
+ 
+ ## Where the round stands.
+ var phase := Phase.SERVING
+-## The points scored.
+-var score := 0
++## The points scored, those the round started with included.
++var score: int
+ ## The balls left, the one in play included.
+-var lives := START_LIVES
++var lives: int
+ ## The breakable bricks still standing.
+ var bricks_left := 0
+ ## The bricks broken since the ball last left the paddle.
+@@ -52,7 +53,9 @@ var _velocity := Vector2i.ZERO
+ var _random := RandomNumberGenerator.new()
+ 
+ 
+-func _init(level: Level, seed_value: int) -> void:
++func _init(level: Level, seed_value: int, start_score := 0, start_lives := START_LIVES) -> void:
++	score = start_score
++	lives = start_lives
+ 	_random.seed = seed_value
+ 	_bricks = level.bricks
+ 	for brick in _bricks:
+diff --git a/docs/replay-format.md b/docs/replay-format.md
+index 88cf08c..ebde9ad 100644
+--- a/docs/replay-format.md
++++ b/docs/replay-format.md
+@@ -2,12 +2,14 @@
+ 
+ A replay is JSON text in a `.replay` file:
+ 
+-| Field    | Value                                                                                   |
+-| -------- | --------------------------------------------------------------------------------------- |
+-| `level`  | The id of a level in the pack                                                           |
+-| `seed`   | The round's seed, a whole number                                                        |
+-| `inputs` | The held controls of every step, as runs of equal steps: `"1 launch, 30 left, 12 none"` |
+-| `final`  | The final state when recorded; a play compares with it                                  |
++| Field         | Value                                                                                   |
++| ------------- | --------------------------------------------------------------------------------------- |
++| `level`       | The id of a level in the pack                                                           |
++| `seed`        | The round's seed, a whole number                                                        |
++| `start_score` | The score the round started with; 0 when absent                                         |
++| `start_lives` | The lives the round started with; 3 when absent                                         |
++| `inputs`      | The held controls of every step, as runs of equal steps: `"1 launch, 30 left, 12 none"` |
++| `final`       | The final state when recorded; a play compares with it                                  |
+ 
+ Controls held together are joined by `+`: `3 left+launch`.
+ 
+diff --git a/game/game.gd b/game/game.gd
+index 15e72bf..8710c4d 100644
+--- a/game/game.gd
++++ b/game/game.gd
+@@ -1,12 +1,16 @@
+ extends Node2D
+ ## The playable game: feeds the keyboard to a round, one step per physics tick, and moves through
+-## the pack's levels. Each finished round is saved as a replay in user://last.replay.
++## the pack's levels. A won round's score and lives carry over to the next level; a lost one starts
++## over from the first. Each finished round is saved as a replay in user://last.replay.
+ 
+ const PACK := "res://packs/main.slatepack"
+ const LAST_REPLAY := "user://last.replay"
+ 
+ var _levels: Array[Level]
+ var _level_index := 0
++## The score and lives the next round starts with.
++var _start_score := 0
++var _start_lives := Round.START_LIVES
+ var _round: Round
+ var _replay: Replay
+ 
+@@ -35,6 +39,12 @@ func _physics_process(_delta: float) -> void:
+ 		_save_replay()
+ 		if _round.phase == Round.Phase.WON:
+ 			_level_index = (_level_index + 1) % _levels.size()
++			_start_score = _round.score
++			_start_lives = _round.lives
++		else:
++			_level_index = 0
++			_start_score = 0
++			_start_lives = Round.START_LIVES
+ 
+ 
+ func _start_round() -> void:
+@@ -42,7 +52,9 @@ func _start_round() -> void:
+ 	_replay = Replay.new()
+ 	_replay.level_id = level.id
+ 	_replay.seed_value = randi()
+-	_round = Round.new(level, _replay.seed_value)
++	_replay.start_score = _start_score
++	_replay.start_lives = _start_lives
++	_round = Round.new(level, _replay.seed_value, _start_score, _start_lives)
+ 	_board.show_round(level, _round)
+ 
+ 
+diff --git a/replay/replay.gd b/replay/replay.gd
+index bc9ad53..9a98e1b 100644
+--- a/replay/replay.gd
++++ b/replay/replay.gd
+@@ -1,7 +1,7 @@
+ class_name Replay
+ extends RefCounted
+-## A recorded round: a level, a seed and the controls held on every step, with the state they led to
+-## when recorded. docs/replay-format.md is the file format.
++## A recorded round: a level, a seed, the score and lives it started with and the controls held on
++## every step, with the state they led to when recorded. docs/replay-format.md is the file format.
+ 
+ const _CONTROLS: Dictionary[String, int] = {
+ 	"left": Round.Held.LEFT,
+@@ -13,6 +13,10 @@ const _CONTROLS: Dictionary[String, int] = {
+ var level_id := ""
+ ## The round's seed.
+ var seed_value := 0
++## The score the round started with.
++var start_score := 0
++## The lives the round started with.
++var start_lives := Round.START_LIVES
+ ## The final state when recorded, as final_state() gives it; empty if the file holds none.
+ var recorded_state := {}
+ 
+@@ -30,6 +34,8 @@ static func open(path: String) -> Replay:
+ 	var replay := Replay.new()
+ 	replay.level_id = fields["level"]
+ 	replay.seed_value = fields["seed"]
++	replay.start_score = fields.get("start_score", 0)
++	replay.start_lives = fields.get("start_lives", Round.START_LIVES)
+ 	replay.recorded_state = fields.get("final", {})
+ 	var inputs: String = fields["inputs"]
+ 	for run in inputs.split(", ", false):
+@@ -67,7 +73,7 @@ func add_step(held: int) -> void:
+ 
+ ## Plays every recorded step on `level` and returns the round as they leave it.
+ func play(level: Level) -> Round:
+-	var played := Round.new(level, seed_value)
++	var played := Round.new(level, seed_value, start_score, start_lives)
+ 	for held in _held:
+ 		played.step(held)
+ 	return played
+@@ -78,6 +84,8 @@ func to_text(played: Round) -> String:
+ 	var fields := {
+ 		"level": level_id,
+ 		"seed": seed_value,
++		"start_score": start_score,
++		"start_lives": start_lives,
+ 		"inputs": _input_runs(),
+ 		"final": final_state(played),
+ 	}
+diff --git a/tests/core/round_test.gd b/tests/core/round_test.gd
+index e6ee612..b31cb1b 100644
+--- a/tests/core/round_test.gd
++++ b/tests/core/round_test.gd
+@@ -173,6 +173,20 @@ func test_a_missed_ball_costs_a_life_and_the_last_one_loses() -> void:
+ 	assert_eq(played.lives, 0)
+ 
+ 
++func test_a_round_adds_to_the_score_and_loses_from_the_lives_it_starts_with() -> void:
++	var level := LevelBuilder.from_rows([FULL_ROW])
++	var fresh := Round.new(level, 1)
++	var carried := Round.new(level, 1, 500, 2)
++	_play_out(fresh)
++	_play_out(carried)
++	assert_gt(fresh.score, 0)
++	assert_eq(carried.score, fresh.score + 500)
++	var last_ball := Round.new(level, 1, 500, 1)
++	_miss(last_ball)
++	assert_eq(last_ball.phase, Round.Phase.LOST)
++	assert_eq(last_ball.lives, 0)
++
++
+ func test_a_finished_round_stands_still() -> void:
+ 	var played := _round([FULL_ROW])
+ 	_play_out(played)
+diff --git a/tests/game/game_test.gd b/tests/game/game_test.gd
+new file mode 100644
+index 0000000..be50785
+--- /dev/null
++++ b/tests/game/game_test.gd
+@@ -0,0 +1,107 @@
++extends GutTest
++## The playable scene from one round to the next: keys go in, and the round it shows comes out.
++
++## More steps than any round here needs, so a broken rule fails rather than hangs.
++const STEP_LIMIT := 20000
++const CONTROLS: Dictionary[StringName, int] = {
++	&"move_left": Round.Held.LEFT,
++	&"move_right": Round.Held.RIGHT,
++	&"launch": Round.Held.LAUNCH,
++}
++
++var _game: Node
++
++
++func before_each() -> void:
++	seed(1)
++	_game = (load("res://game/game.tscn") as PackedScene).instantiate()
++	add_child_autofree(_game)
++	# The test steps the scene itself, faster than the clock
++	_game.set_physics_process(false)
++
++
++func after_each() -> void:
++	_press(0)
++
++
++func test_score_and_lives_carry_over_each_won_level_and_a_lost_one_starts_over() -> void:
++	var levels := LevelPack.open("res://packs/main.slatepack").levels
++	await _miss()
++	var score := 0
++	for index in levels.size():
++		var level := levels[index]
++		await _win()
++		assert_gt(_shown().score, score, "%s adds to the score" % level.id)
++		score = _shown().score
++		var lives := _shown().lives
++		assert_lt(lives, Round.START_LIVES)
++		_assert_saved_replay_plays_as_shown(level)
++		await _start_next()
++		var next := levels[(index + 1) % levels.size()]
++		assert_eq(_shown().bricks_left, _breakable(next), "%s is next" % next.id)
++		assert_eq(_shown().score, score, "the score after %s" % level.id)
++		assert_eq(_shown().lives, lives, "the lives after %s" % level.id)
++	await _win()
++	await _start_next()
++	assert_eq(_shown().bricks_left, _breakable(levels[1]))
++	for _ball in _shown().lives:
++		await _miss()
++	assert_eq(_shown().phase, Round.Phase.LOST)
++	await _start_next()
++	assert_eq(_shown().bricks_left, _breakable(levels[0]), "a loss leads to the first level")
++	assert_eq(_shown().score, 0)
++	assert_eq(_shown().lives, Round.START_LIVES)
++
++
++func _shown() -> Round:
++	return _game.get("_round")
++
++
++func _breakable(level: Level) -> int:
++	return Round.new(level, 0).bricks_left
++
++
++func _assert_saved_replay_plays_as_shown(level: Level) -> void:
++	var replay := Replay.open("user://last.replay")
++	assert_eq(replay.level_id, level.id)
++	assert_eq(Replay.final_state(replay.play(level)), Replay.final_state(_shown()))
++
++
++func _win() -> void:
++	for _step in STEP_LIMIT:
++		if _shown().is_over():
++			break
++		await _step_with(Autopilot.follow(_shown(), sin(_shown().steps / 200.0) * 0.9))
++	assert_eq(_shown().phase, Round.Phase.WON)
++
++
++func _miss() -> void:
++	var lives := _shown().lives
++	for _step in STEP_LIMIT:
++		if _shown().lives < lives:
++			return
++		await _step_with(Autopilot.dodge(_shown()))
++
++
++func _start_next() -> void:
++	await _step_with(Round.Held.LAUNCH)
++
++
++func _step_with(held: int) -> void:
++	if held & Round.Held.LAUNCH:
++		# Only a released key can be pressed anew, and a press counts on the physics tick after it
++		_press(0)
++		await get_tree().physics_frame
++		_press(held)
++		await get_tree().physics_frame
++	else:
++		_press(held)
++	_game._physics_process(1.0 / 60)
++
++
++func _press(held: int) -> void:
++	for action in CONTROLS:
++		if held & CONTROLS[action]:
++			Input.action_press(action)
++		else:
++			Input.action_release(action)
+diff --git a/tests/game/game_test.gd.uid b/tests/game/game_test.gd.uid
+new file mode 100644
+index 0000000..377b358
+--- /dev/null
++++ b/tests/game/game_test.gd.uid
+@@ -0,0 +1 @@
++uid://1waym12hivjk
+diff --git a/tests/replay/replay_test.gd b/tests/replay/replay_test.gd
+index 6049a50..f1ab9ee 100644
+--- a/tests/replay/replay_test.gd
++++ b/tests/replay/replay_test.gd
+@@ -21,7 +21,9 @@ func test_a_saved_replay_plays_as_the_round_it_recorded() -> void:
+ 	var replay := Replay.new()
+ 	replay.level_id = "scratch"
+ 	replay.seed_value = 11
+-	var live := Round.new(level, replay.seed_value)
++	replay.start_score = 250
++	replay.start_lives = 2
++	var live := Round.new(level, replay.seed_value, 250, 2)
+ 	for step in 900:
+ 		var held := Autopilot.follow(live, 0.5 if step % 2 == 0 else -0.5)
+ 		replay.add_step(held)

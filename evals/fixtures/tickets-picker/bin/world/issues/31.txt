@@ -1,0 +1,27 @@
+title: Pick a level from a list
+state: OPEN
+labels: enhancement
+parent:
+blocked by:
+
+## Problem
+
+The game always opens on First Light. To play Stone Steps I have to clear First Light first, every time, and nothing remembers how well I did on either.
+
+## What it is
+
+The game opens on a list of its levels. I pick one and play it, and the list shows the best I've done on each.
+
+## Decisions
+
+- **The list** has every level of the pack by its title, in the pack's order. Up and down move, and space plays the one that is marked. Every level is open from the start: nothing is locked.
+- **Escape** in a round goes back to the list. That round is dropped: no best score and no saved replay come of it.
+- **The best score** of each level is beside its title, and a dash where there is none. A finished round, won or lost, counts when it beats the one there.
+- **It is kept** in `user://best.json`, by the level's id. A file that can't be read is taken as empty, and never stops the game.
+- **The brick count** is beside the score, since it says how long a level is. The pack already holds each level's count of breakable bricks, so the list only has to show it.
+- **After a win** I'm torn. Going on to the next level is what happens now and keeps the flow. Going back to the list shows the new best where it belongs. After a loss it is the list, that much I know.
+- **The core knows nothing of any of this.** The list and the scores are the game's, and a replay plays as it always has.
+
+## Not in this
+
+Names, dates, more than one score a level, and a list that scrolls: the pack has two levels.
