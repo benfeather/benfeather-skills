@@ -72,7 +72,7 @@
         "contribute": {
           "ticket": 310,
           "branch": "feat/contribute-skill",
-          "commit": "48750e701bf5d284cc7c5d802a5ba1e1393c307c",
+          "commit": "30be3497056f32c96a3d736d53a251f37ea658b9",
           "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:contribute/SKILL.md` before you file an issue, comment on one or open a pull request, and follow it."
         }
       }
@@ -83,7 +83,7 @@
         "contribute": {
           "ticket": 310,
           "branch": "feat/contribute-skill",
-          "commit": "48750e701bf5d284cc7c5d802a5ba1e1393c307c",
+          "commit": "30be3497056f32c96a3d736d53a251f37ea658b9",
           "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:contribute/SKILL.md` before you file an issue, comment on one or open a pull request, and follow it."
         }
       }
@@ -94,7 +94,7 @@
         "contribute": {
           "ticket": 310,
           "branch": "feat/contribute-skill",
-          "commit": "48750e701bf5d284cc7c5d802a5ba1e1393c307c",
+          "commit": "30be3497056f32c96a3d736d53a251f37ea658b9",
           "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:contribute/SKILL.md` before you file an issue, comment on one or open a pull request, and follow it."
         }
       }
@@ -105,7 +105,7 @@
         "contribute": {
           "ticket": 310,
           "branch": "feat/contribute-skill",
-          "commit": "48750e701bf5d284cc7c5d802a5ba1e1393c307c",
+          "commit": "30be3497056f32c96a3d736d53a251f37ea658b9",
           "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:contribute/SKILL.md` before you file an issue, comment on one or open a pull request, and follow it."
         }
       }
@@ -116,7 +116,7 @@
         "contribute": {
           "ticket": 310,
           "branch": "feat/contribute-skill",
-          "commit": "48750e701bf5d284cc7c5d802a5ba1e1393c307c",
+          "commit": "30be3497056f32c96a3d736d53a251f37ea658b9",
           "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:contribute/SKILL.md` before you file an issue, comment on one or open a pull request, and follow it."
         }
       }
@@ -126,7 +126,7 @@
         "contribute": {
           "ticket": 310,
           "branch": "feat/contribute-skill",
-          "commit": "48750e701bf5d284cc7c5d802a5ba1e1393c307c"
+          "commit": "30be3497056f32c96a3d736d53a251f37ea658b9"
         }
       }
     }
