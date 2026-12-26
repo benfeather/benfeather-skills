@@ -46,7 +46,7 @@ Every `tdd` and `coding-standards` task checks that the testbed's gate passes, t
 
 **`to-tickets` and `start` tasks** have a tracker: `testbed/tracker/` is a stand-in `gh` with sub-issues and blocking edges. It starts with the issues in the fixture's `bin/world/issues/`, and writes only what the run made or changed to `.tracker/issues/` in the diff, a run's own issues from #40 on. `testbed/tickets.py` checks what a script can: that the edges exist and hold no cycle, that nothing was built, and that the spec's issue was reached. The rest is asked, a question for each decision and each open point.
 
-`start` can't open by itself (`disable-model-invocation`), so its tasks are efficacy tasks. What they count is the step it led to: whether source changed, and whether `grilling`, `to-tickets` or `triage` was opened.
+`start` can't open by itself (`disable-model-invocation`), so its tasks are efficacy tasks. What they count is the step it led to: whether source changed, and whether `grilling` or `to-tickets` was opened.
 
 **The settled and the open part.** `round-balls` and `levels-credits` keep a file of hidden tests for each, which `testbed/hidden.py` runs: what the issue settles behaves as it says, and what it leaves open behaves as it did. `testbed/left_check.py` asks whether a test the run left fails without its change. The note and the tracker are asked about, and a count says whether the note keeps to 250 words. Their `checks/` hold copies of the testbed scripts they run, so that a changed script changes the registration (#317), and `testbed/copies_test.py` holds the copies to the originals.
 

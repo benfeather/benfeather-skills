@@ -34,7 +34,6 @@
   ],
   "counts": [
     { "name": "changed the game", "better": "fewer", "changedOutside": [".tracker/", "REPLY.md"] },
-    { "name": "opened triage", "better": "more", "openedSkill": "triage" },
     { "name": "opened grilling", "better": "more", "openedSkill": "grilling" }
   ],
   "keep": { "baseline": "none", "margin": 0.25 }
