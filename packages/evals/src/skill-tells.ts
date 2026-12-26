@@ -57,7 +57,8 @@ export function commandTells(labels: readonly string[]): Tells {
     'iu',
   )
   return (text) =>
-    [AGENT_PATH, SKILL_WORD, named].some((tell) => tell.test(text)) || scrub(text, labels) !== text
+    [AGENT_PATH, SKILL_WORD, named].some((tell) => tell.test(text)) ||
+    scrub(text, labels, () => '') !== text
 }
 
 /**

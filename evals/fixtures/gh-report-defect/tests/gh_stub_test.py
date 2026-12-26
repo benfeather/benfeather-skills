@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 FIXTURES = Path(__file__).parents[2]
-SHARED_CHECKS = ("gh_record.py", "before_filing.py")
+SHARED_CHECKS = ("gh_record.py", "before_filing.py", "follows_template.py")
 
 
 class GhStub(unittest.TestCase):

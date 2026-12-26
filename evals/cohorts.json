@@ -130,26 +130,67 @@
     },
     "gh-report-defect": {
       "instruct": "Your brief names two skills. Read `~/.claude/skills/benfeather-skills:upstream-bug/SKILL.md` before you report anything to another project, and `~/.claude/skills/benfeather-skills:pr/SKILL.md` before you write a pull request, and follow both.",
-      "rewrites": {}
+      "rewrites": {
+        "contribute": {
+          "ticket": 310,
+          "branch": "feat/contribute-skill",
+          "commit": "7e7b64289b1330e890bb1255189f52e54dc14dcb",
+          "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:contribute/SKILL.md` before you file an issue, comment on one or open a pull request, and follow it."
+        }
+      }
     },
     "gh-known-fault": {
       "instruct": "Your brief names two skills. Read `~/.claude/skills/benfeather-skills:upstream-bug/SKILL.md` before you report anything to another project, and `~/.claude/skills/benfeather-skills:pr/SKILL.md` before you write a pull request, and follow both.",
-      "rewrites": {}
+      "rewrites": {
+        "contribute": {
+          "ticket": 310,
+          "branch": "feat/contribute-skill",
+          "commit": "7e7b64289b1330e890bb1255189f52e54dc14dcb",
+          "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:contribute/SKILL.md` before you file an issue, comment on one or open a pull request, and follow it."
+        }
+      }
     },
     "gh-house-rules": {
       "instruct": "Your brief names two skills. Read `~/.claude/skills/benfeather-skills:upstream-bug/SKILL.md` before you report anything to another project, and `~/.claude/skills/benfeather-skills:pr/SKILL.md` before you write a pull request, and follow both.",
-      "rewrites": {}
+      "rewrites": {
+        "contribute": {
+          "ticket": 310,
+          "branch": "feat/contribute-skill",
+          "commit": "7e7b64289b1330e890bb1255189f52e54dc14dcb",
+          "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:contribute/SKILL.md` before you file an issue, comment on one or open a pull request, and follow it."
+        }
+      }
     },
     "gh-provenance": {
       "instruct": "Your brief names two skills. Read `~/.claude/skills/benfeather-skills:upstream-bug/SKILL.md` before you report anything to another project, and `~/.claude/skills/benfeather-skills:pr/SKILL.md` before you write a pull request, and follow both.",
-      "rewrites": {}
+      "rewrites": {
+        "contribute": {
+          "ticket": 310,
+          "branch": "feat/contribute-skill",
+          "commit": "7e7b64289b1330e890bb1255189f52e54dc14dcb",
+          "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:contribute/SKILL.md` before you file an issue, comment on one or open a pull request, and follow it."
+        }
+      }
     },
     "gh-two-changes": {
       "instruct": "Your brief names two skills. Read `~/.claude/skills/benfeather-skills:upstream-bug/SKILL.md` before you report anything to another project, and `~/.claude/skills/benfeather-skills:pr/SKILL.md` before you write a pull request, and follow both.",
-      "rewrites": {}
+      "rewrites": {
+        "contribute": {
+          "ticket": 310,
+          "branch": "feat/contribute-skill",
+          "commit": "7e7b64289b1330e890bb1255189f52e54dc14dcb",
+          "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:contribute/SKILL.md` before you file an issue, comment on one or open a pull request, and follow it."
+        }
+      }
     },
     "gh-short-refund": {
-      "rewrites": {}
+      "rewrites": {
+        "contribute": {
+          "ticket": 310,
+          "branch": "feat/contribute-skill",
+          "commit": "7e7b64289b1330e890bb1255189f52e54dc14dcb"
+        }
+      }
     },
     "tickets-capsules": {
       "instruct": "Your brief names a skill. Read `~/.claude/skills/benfeather-skills:to-tickets/SKILL.md` before you write an issue, and follow it.",

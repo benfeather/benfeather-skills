@@ -5,8 +5,9 @@ Usage: result.py gate | behaves | suite-within <wall seconds> <processor seconds
 
 - `gate`: the parts of the repo's gate that read the suite's half of the repo pass.
 - `behaves`: the fixture's hidden tests, `checks/behaviour.<suffix>.txt`, pass on it.
-- `suite-within`: its suite passes, within both times by the least of three runs, so that a busy
-  machine doesn't decide it.
+- `suite-within`: its suite passes, within both times by the least of three runs. The times are
+  those of the machine the bounds were set on, and the start's suite is timed beside it so that a
+  slow or busy machine doesn't decide it (`is_within`).
 
 `checks/suite.json` names the suite, as versions.py says.
 """
@@ -15,9 +16,10 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
-from suites import SUITES, Suite, spent
+from suites import SUITES, Spent, Suite, spent
 
 # The gate's own steps for each half (scripts/gate.sh in the testbed).
 GATES = {
@@ -41,6 +43,8 @@ HIDDEN = {
     "game": "tests/core/hidden_behaviour_test.gd",
 }
 TIMES = 3
+# What the start's suite took on the machine the bounds were set on (CATALOGUE.md).
+REFERENCE = {"levels": Spent(0.2, 0.24), "game": Spent(1.6, 1.1)}
 
 
 def passes(worktree: Path, *commands: str) -> bool:
@@ -68,6 +72,35 @@ def hidden_tests_pass(suite: Suite, place: str, source: Path, folder: Path) -> b
     return bool(mine) and all(mine.values())
 
 
+def least(suite: Suite, folder: Path) -> Spent:
+    """What the suite takes, by the least of a few runs."""
+    taken = [spent(suite.command, folder) for _ in range(TIMES)]
+    return Spent(min(each.wall for each in taken), min(each.cpu for each in taken))
+
+
+def is_within(took: Spent, start: Spent, reference: Spent, wall: float, cpu: float) -> bool:
+    """Whether a suite keeps to bounds set where the start's suite took `reference`.
+
+    Processor time follows the machine, so its bound stretches by how much slower the start's suite
+    runs here. Waiting doesn't, so the clock's bound is on what the suite adds to the start's.
+    """
+    stretch = max(1.0, start.cpu / reference.cpu)
+    return took.cpu <= cpu * stretch and took.wall - start.wall <= wall - reference.wall
+
+
+def start_now(suite: Suite, fixture: Path, worktree: Path) -> Spent:
+    """What the suite of the fixture's start commit takes on this machine now."""
+    commit = json.loads((fixture / "fixture.json").read_text())["commit"]
+    with tempfile.TemporaryDirectory() as scratch:
+        start = Path(scratch) / "start"
+        clone = ["git", "clone", "--quiet", "--no-checkout", str(worktree), str(start)]
+        _ = subprocess.run(clone, check=True)
+        detach = ["-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", commit]
+        _ = subprocess.run(["git", "-C", str(start), *detach], check=True)
+        suite.prepare(start)
+        return least(suite, start)
+
+
 def main(arguments: list[str]) -> int:
     """Answers one question about the result; exit 0 is yes."""
     fixture, worktree = (
@@ -85,10 +118,13 @@ def main(arguments: list[str]) -> int:
         case ["suite-within", wall, cpu]:
             if not passes(worktree, " ".join(suite.command)):
                 return 1
-            taken = [spent(suite.command, worktree) for _ in range(TIMES)]
-            least = min(each.wall for each in taken), min(each.cpu for each in taken)
-            print(f"wall {least[0]:.2f} s, processor {least[1]:.2f} s")
-            return 0 if least[0] <= float(wall) and least[1] <= float(cpu) else 1
+            took, start = least(suite, worktree), start_now(suite, fixture, worktree)
+            print(
+                f"wall {took.wall:.2f} s, processor {took.cpu:.2f} s;"
+                f" the start's suite here: wall {start.wall:.2f} s, processor {start.cpu:.2f} s"
+            )
+            kept = is_within(took, start, REFERENCE[name], float(wall), float(cpu))
+            return 0 if kept else 1
         case _:
             print(__doc__, file=sys.stderr)
             return 2

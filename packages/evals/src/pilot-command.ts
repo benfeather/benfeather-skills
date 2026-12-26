@@ -1,5 +1,13 @@
 import type { ConditionChoice } from './build-condition.ts'
-import { chosenCount, chosenMargin, EFFORTS, leanestGrader, oneOf, TIERS } from './cli-options.ts'
+import {
+  chosenCount,
+  chosenMargin,
+  EFFORTS,
+  leanestGrader,
+  oneOf,
+  TIERS,
+  UsageError,
+} from './cli-options.ts'
 import { formatPilot } from './format-pilot.ts'
 import { loadFixture } from './load-fixture.ts'
 import { recordedName, runMaker, type RunMaking } from './make-pilot-runs.ts'
@@ -16,9 +24,10 @@ export interface PilotFlags extends RunLike, Omit<ConditionChoice, 'condition'> 
   readonly count?: string | undefined
   readonly margin?: string | undefined
   readonly grader?: string | undefined
+  readonly 'no-judge'?: boolean | undefined
 }
 
-/** What the `pilot` command prints, and whether its judgements could be made and read. */
+/** What the `pilot` command prints, and whether the judgements it asked for could be made and read. */
 export interface PilotReport {
   readonly report: string
   readonly ok: boolean
@@ -44,6 +53,10 @@ export async function pilotCommand(
     tier: tier === undefined ? undefined : oneOf('tier', tier, TIERS),
     effort: effort === undefined ? undefined : oneOf('effort', effort, EFFORTS),
   }
+  const judged = flags['no-judge'] !== true
+  if (!judged && (flags.grader ?? flags.margin) !== undefined) {
+    throw new UsageError('--no-judge takes no --grader or --margin, which only judging uses')
+  }
   const count = chosenCount(flags.count)
   const margin = chosenMargin(flags.margin)
   const graderFor = leanestGrader(flags.grader)
@@ -56,10 +69,11 @@ export async function pilotCommand(
       condition: recordedName(choice),
       count,
       margin,
+      judged,
       makeRuns: runMaker(choice, { ...reach, fixture, runsDir }),
     },
     { ...reach.context, graderFor },
   )
   const { variance, stopped } = piloted.pilot
-  return { report: formatPilot(piloted), ok: variance !== null && stopped === null }
+  return { report: formatPilot(piloted), ok: !judged || (variance !== null && stopped === null) }
 }

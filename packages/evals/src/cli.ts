@@ -102,7 +102,7 @@ command exits 1. Rerun it later to ask only for the skipped and failed judgement
        skill-evals pilot --fixture <dir> --runs <dir> [--condition <name|dir>]
                          [--count <runs>] [--margin <margin>]
                          [--harness <harness>] [--tier <tier>] [--effort <effort>]
-                         [--grader <harness>:<model>]
+                         [--grader <harness>:<model>] [--no-judge]
 
 Admits a task before a cohort is paid for, from --count runs (default 6) of one
 condition (default none). Reads the condition's recorded runs, and makes only those
@@ -116,6 +116,9 @@ pilot-<condition>.json beside the runs, with that size as "recommended".
 Pilot no skills to admit the task, then the candidate condition: a cohort needs the
 larger size, which the second pilot prints with the condition that set it, from the
 pilots there of the same fixture, model, effort and margin.
+--no-judge is for a task decided by its checks and counts alone: it asks no grader about
+the runs, says whether they admit the task or flag it, and records no size. It writes over
+the condition's earlier pilot; the verdicts stay recorded, so pilot without it for the size.
 --harness, --tier and --effort choose among recorded runs of several, and set what
 new runs are made with (default claude, standard, medium) when none is recorded;
 otherwise new runs are like the recorded ones. --skills, --commit, --as, --plant and
@@ -163,6 +166,7 @@ const { values, positionals } = parseArgs({
     effort: { type: 'string' },
     count: { type: 'string' },
     margin: { type: 'string' },
+    'no-judge': { type: 'boolean', default: false },
     'new-runs': { type: 'string' },
     judgements: { type: 'string' },
     help: { type: 'boolean', default: false },

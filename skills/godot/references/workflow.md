@@ -34,4 +34,4 @@ Find the cause before changing code:
 4. **Read the engine source** for the version in use when the behaviour contradicts the docs: `github.com/godotengine/godot`, at the release tag.
 5. **Fix the cause** with a test or a check that failed before the fix.
 
-An engine or add-on bug gets a minimal reproduction and an entry in the project's notes, and goes upstream by the `upstream-bug` skill.
+An engine or add-on bug gets a minimal reproduction and an entry in the project's notes, and goes upstream by the `contribute` skill.

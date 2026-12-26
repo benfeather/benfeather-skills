@@ -40,8 +40,7 @@ New work runs down this line in one unit, the **claim**: a sentence Ben would re
 - A bug, a failure or a slowdown: **diagnosing-bugs**. Build or fix test-first: **tdd**.
 - Code that's hard to change or test: **improve-codebase-architecture**.
 - Editing a skill, `AGENTS.md` or `CLAUDE.md`: **writing-for-agents**. Auditing agent-facing prose: **no-prose**.
-- A failure in a third-party tool or package: **upstream-bug**.
-- A PR body: **pr**.
+- An issue, a comment or a pull request on a GitHub repo, or a failure in a third-party tool or package: **contribute**.
 - A session must end or a usage limit is near: **wrap-up**.
 
 ## Principles

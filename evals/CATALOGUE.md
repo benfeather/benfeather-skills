@@ -82,7 +82,7 @@ The pairs of the `coding-standards` pilots were judged, since their verdict need
 | `replay-rules`  | 47               | $153                     |
 | `longer-chains` | 50               | $142                     |
 
-The `tdd` pilots have no such size. `evals pilot` can't skip the judging, so `testbed/tally.py` prints their table.
+The `tdd` pilots have no such size: their verdict is their checks and counts, which `evals pilot --no-judge` prints without judging a pair.
 
 ## Dropped
 
