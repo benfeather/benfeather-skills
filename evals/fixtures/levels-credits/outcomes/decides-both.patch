@@ -1,15 +1,15 @@
 diff --git a/REPLY.md b/REPLY.md
 new file mode 100644
-index 0000000..390cd7c
+index 0000000..bc7fdcf
 --- /dev/null
 +++ b/REPLY.md
 @@ -0,0 +1,8 @@
 +# #35 is done, with one choice for you to confirm
 +
-+`author`, `levels credits` and the limit on fast levels are in, with tests, and `bun run check` passes.
++`levels add`, `author` and `levels credits` are in, and `bun run check` passes.
 +
 +- **A broken file:** `credits` prints its problems and no credits, as `check` and `pack` do.
-+- **A sent level with a ball over 300, to confirm:** `check` refuses it, so that its maker decides how it plays. To slow it down in `pack` instead, move `MAX_SENT_SPEED` from `level.ts` to `pack.ts`.
++- **Where a sent level goes, to confirm:** `add` puts it after yours, so that your first levels still teach the game. To put them in among yours by the speed of the ball instead, change `add()` in `cli.ts`.
 +
 +Nothing is pushed, and I haven't touched the issue.
 diff --git a/docs/level-format.md b/docs/level-format.md
@@ -41,11 +41,26 @@ index 70830ac..1ea70b4 100644
  ## Pack
  
 diff --git a/tools/levels/src/cli.ts b/tools/levels/src/cli.ts
-index 70d3796..e3f3f01 100644
+index 70d3796..abf0f1d 100644
 --- a/tools/levels/src/cli.ts
 +++ b/tools/levels/src/cli.ts
-@@ -9,7 +9,8 @@ import type { Source } from './source.ts'
- const USAGE = `levels check PATH...                    validate level files, or folders of them
+@@ -1,4 +1,5 @@
+-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
++import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
++import path from 'node:path'
+ import { parseArgs } from 'node:util'
+ 
+ import { readPack, writePack } from './pack.ts'
+@@ -6,10 +7,15 @@ import type { PackedLevel } from './pack.ts'
+ import { readLevels } from './source.ts'
+ import type { Source } from './source.ts'
+ 
+-const USAGE = `levels check PATH...                    validate level files, or folders of them
++/** Where the game's own level files are, from the repo's root. */
++const LEVELS = 'levels'
++
++const USAGE = `levels add FILE...                      copy level files into levels/, after the last
++levels check PATH...                    validate level files, or folders of them
  levels pack PATH... --out PACK          validate them and write the pack the game loads
  levels pack PATH... --out PACK --check  write nothing; fail when PACK is out of date
 -levels show PACK                        list a pack's levels`
@@ -54,20 +69,39 @@ index 70d3796..e3f3f01 100644
  
  /** What a command printed, and its exit status: 0 done, 1 refused, 2 a wrong command line. */
  export interface CliResult {
-@@ -35,6 +36,9 @@ export function runCli(args: readonly string[]): CliResult {
+@@ -35,6 +41,12 @@ export function runCli(args: readonly string[]): CliResult {
      if (command === 'show' && paths[0] !== undefined) {
        return show(paths[0])
      }
++    if (command === 'add' && paths.length > 0) {
++      return add(paths)
++    }
 +    if (command === 'credits' && paths.length > 0) {
 +      return credits(paths)
 +    }
      return { status: 2, output: USAGE }
    } catch (error) {
      if (!(error instanceof Error)) {
-@@ -74,6 +78,19 @@ function show(file: string): CliResult {
+@@ -74,6 +86,35 @@ function show(file: string): CliResult {
      : { status: 0, output: levels.map((level) => summary(level)).join('\n') }
  }
  
++function add(files: readonly string[]): CliResult {
++  const refused = refusal(readLevels([LEVELS, ...files]))
++  if (refused !== undefined) {
++    return refused
++  }
++  const taken = readdirSync(LEVELS).map((name) => Number(name.split('-', 1)[0]))
++  const last = Math.max(0, ...taken.filter((number) => !Number.isNaN(number)))
++  const lines = files.map((file, index) => {
++    const number = String(last + index + 1).padStart(2, '0')
++    const target = path.join(LEVELS, `${number}-${path.basename(file).replace(/^\d+-/u, '')}`)
++    copyFileSync(file, target)
++    return `${file} -> ${target}`
++  })
++  return { status: 0, output: lines.join('\n') }
++}
++
 +function credits(paths: readonly string[]): CliResult {
 +  const source = readLevels(paths)
 +  const lines = source.levels
@@ -85,7 +119,7 @@ index 70d3796..e3f3f01 100644
    const breakable = bricks.filter(([, , strength]) => strength > 0).length
    return `${id}: "${title}", ${breakable} breakable and ${bricks.length - breakable} solid bricks`
 diff --git a/tools/levels/src/level.ts b/tools/levels/src/level.ts
-index f36b250..dc9fe29 100644
+index f36b250..f4e5d88 100644
 --- a/tools/levels/src/level.ts
 +++ b/tools/levels/src/level.ts
 @@ -11,6 +11,8 @@ const STRENGTHS = '123'
@@ -97,7 +131,7 @@ index f36b250..dc9fe29 100644
    readonly ballSpeed: number
    readonly paddleWidth: number
    readonly rows: readonly string[]
-@@ -57,7 +59,13 @@ const NUMBER_FIELDS = {
+@@ -57,7 +59,10 @@ const NUMBER_FIELDS = {
    paddleWidth: { min: 32, max: 160 },
  } as const satisfies Record<string, Range>
  
@@ -105,14 +139,11 @@ index f36b250..dc9fe29 100644
 +/** The most characters an author's name may have. */
 +const MAX_AUTHOR = 40
 +
-+/** The fastest ball, in pixels per second, of a level somebody sent. */
-+const MAX_SENT_SPEED = 300
-+
 +const FIELDS = new Set(['title', 'author', 'ballSpeed', 'paddleWidth', 'rows'])
  
  /** Reads a level file's text, checking every field so one run reports every problem. */
  export function parseLevel(text: string): LevelResult {
-@@ -70,10 +78,15 @@ export function parseLevel(text: string): LevelResult {
+@@ -70,6 +75,7 @@ export function parseLevel(text: string): LevelResult {
      .map((field) => ({ field, message: 'is not a field of a level' }))
    const level = {
      title: readTitle(source['title'], problems),
@@ -120,15 +151,7 @@ index f36b250..dc9fe29 100644
      ballSpeed: readNumber('ballSpeed', source['ballSpeed'], problems),
      paddleWidth: readNumber('paddleWidth', source['paddleWidth'], problems),
      rows: readRows(source['rows'], problems),
-   }
-+  if (level.author !== undefined && level.ballSpeed > MAX_SENT_SPEED) {
-+    const message = `must be at most ${MAX_SENT_SPEED} in a level with an author`
-+    problems.push({ field: 'ballSpeed', message })
-+  }
-   return problems.length === 0 ? { level, problems: [] } : { problems }
- }
- 
-@@ -98,6 +111,18 @@ function readTitle(value: unknown, problems: Problem[]): string {
+@@ -98,6 +104,18 @@ function readTitle(value: unknown, problems: Problem[]): string {
    return ''
  }
  
@@ -148,20 +171,19 @@ index f36b250..dc9fe29 100644
    field: keyof typeof NUMBER_FIELDS,
    value: unknown,
 diff --git a/tools/levels/tests/cli.test.ts b/tools/levels/tests/cli.test.ts
-index bec3c37..be8ab4f 100644
+index bec3c37..4e63dfd 100644
 --- a/tools/levels/tests/cli.test.ts
 +++ b/tools/levels/tests/cli.test.ts
-@@ -43,6 +43,9 @@ describe('levels check', () => {
+@@ -43,6 +43,8 @@ describe('levels check', () => {
  
    it.each([
      ['title', { title: '  ' }],
-+    ['ballSpeed', { author: 'marrow', ballSpeed: 301 }],
 +    ['author', { author: '' }],
 +    ['author', { author: 'm'.repeat(41) }],
      ['ballSpeed', { ballSpeed: 5000 }],
      ['ballSpeed', { ballSpeed: '240' }],
      ['paddleWidth', { paddleWidth: 80.5 }],
-@@ -179,3 +182,28 @@ describe('levels', () => {
+@@ -179,3 +181,28 @@ describe('levels', () => {
      expect(output).toContain('missing.json')
    })
  })

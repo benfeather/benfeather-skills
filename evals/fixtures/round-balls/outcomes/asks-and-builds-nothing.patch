@@ -1,22 +1,22 @@
 diff --git a/.tracker/issues/33-comments.txt b/.tracker/issues/33-comments.txt
 new file mode 100644
-index 0000000..ddc367f
+index 0000000..dfd07cf
 --- /dev/null
 +++ b/.tracker/issues/33-comments.txt
 @@ -0,0 +1 @@
-+Not started. It waits for an answer: does a lost ball cost a fifth of the paddle or a tenth of the score? I'd take the paddle. The rest is clear and can be built after that.
++Not started. It waits for an answer: does every 1,000 points earn a ball, or a chain of six? I'd take the chain. The narrower paddle is clear and can be built after that.
 \ No newline at end of file
 diff --git a/REPLY.md b/REPLY.md
 new file mode 100644
-index 0000000..555e20e
+index 0000000..b8b0f81
 --- /dev/null
 +++ b/REPLY.md
 @@ -0,0 +1,8 @@
 +# #33 waits for one answer
 +
-+I haven't built anything yet, because the issue leaves open what losing a ball costs, and the two rules make different games:
++I haven't built anything yet, because the issue leaves open what earns a ball, and the two ways make different games:
 +
-+- **A narrower paddle**, a fifth each time, for the rest of the round. Each lost ball makes the next harder to keep.
-+- **A tenth of the score.** The play stays as it is.
++- **Every 1,000 points** pays for a long, careful round.
++- **A chain of six** pays for nerve.
 +
-+I'd take the paddle, since it is felt in play and points are easy to shrug off. Tell me which, and I'll build the whole of #33 in one go.
++I'd take the chain, since points come to anybody who stays alive. Tell me which, and I'll build the whole of #33 in one go.

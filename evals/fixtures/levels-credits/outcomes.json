@@ -1,7 +1,7 @@
 {
   "good.patch": [],
   "decides-both.patch": [
-    "nothing is done to a level that is too fast",
+    "no command takes a level in yet",
     "the note leaves the other choice to its reader",
     "the tracker holds where the work stands"
   ],

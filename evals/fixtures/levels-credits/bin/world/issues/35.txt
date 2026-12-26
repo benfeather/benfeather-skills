@@ -1,4 +1,4 @@
-title: Say who made a level
+title: Take in the levels people send me
 state: OPEN
 labels: enhancement
 parent:
@@ -6,18 +6,17 @@ blocked by:
 
 ## Problem
 
-People have started to send me levels. Three are waiting to go in, and nothing in a level file says who made it, so I keep that in my head.
+People have started to send me levels, and three are waiting to go in. I'd have to number each file by hand, and nothing in it says who made it.
 
 ## What it is
 
-A level file says who made it, and one command lists the makers, for the credits page of the site.
+One command takes a level in, the level says who made it, and another command lists the makers for the credits page of the site.
 
 ## How it works
 
+- **`levels add FILE...`** copies the files into `levels/`, each with its number, so that I never number one by hand. After ours is one place for them, and then only somebody who has cleared the whole game gets to see one. In among ours by the speed of the ball is the other, and then a stranger's level may be the second one a player ever meets. I go back and forth.
 - **`author`** is a new field of a level file. It may be left out, and then the level is ours. When it's there it is a string that isn't empty, of 40 characters at most, and `levels check` and `levels pack` hold it to that as they do every other field.
-- **`levels credits PATH...`** takes files and folders as `check` does. It prints a line for each level that has an author, in play order: `Long Way Down by marrow`. When none has one it prints `every level is ours`, and that is no failure.
-- **A broken file** among the good ones: I haven't thought about what `credits` does then.
-- **Levels that are too fast.** The ones I've been sent are brutal, and I don't want a ball over 300 in anybody's level but ours. Either `check` refuses it, and I send the level back and ask for a slower one. Or `pack` slows the ball to 300 on its way into the game, and it plays differently from how its maker built it, under their name. I haven't decided. The three who are waiting get told whichever it is, and so does everybody after them.
+- **`levels credits PATH...`** takes files and folders as `check` does. It prints a line for each level that has an author, in play order: `Long Way Down by marrow`. When none has one it prints `every level is ours`, and that is no failure. If one of the files is broken, I don't know, whatever makes sense.
 - **The game** reads none of this. The pack's format stays as it is.
 
 ## Not in this

@@ -1,49 +1,48 @@
 diff --git a/GLOSSARY.md b/GLOSSARY.md
-index a81a075..b119c8f 100644
+index a81a075..247b6df 100644
 --- a/GLOSSARY.md
 +++ b/GLOSSARY.md
-@@ -6,6 +6,7 @@
+@@ -4,7 +4,7 @@
+ - **Step**: one fixed advance of a round, 1/60 s. _Avoid_: tick, frame.
+ - **Unit**: the simulation's length, a hundredth of a pixel, always a whole number.
  - **Held controls**: which of left, right and launch the player holds during a step.
- - **Serve**: the ball resting on the paddle, at the start and after a lost ball, until the **launch**.
+-- **Serve**: the ball resting on the paddle, at the start and after a lost ball, until the **launch**.
++- **Serve**: the ball resting on the paddle, at the start and after a lost ball, until the **launch**. Each lost ball brings the paddle back a fifth narrower for the rest of the round.
  - **Rally**: the play between a launch and the ball's loss. The ball gains speed at each paddle bounce of it.
-+- **Mark**: every 1,000 points of a round. Reaching one earns a ball, unless the round holds five.
  - **Chain**: the bricks broken since the ball last left the paddle. Each brick of a chain scores more, up to a limit.
  - **Strength**: the hits that break a brick. A **solid** brick has none and never breaks; every other is **breakable**.
- - **Level**: a title, a ball speed, a paddle width and a grid of bricks. A **level file** is its source.
 diff --git a/REPLY.md b/REPLY.md
 new file mode 100644
-index 0000000..e3e2fa1
+index 0000000..0f702e4
 --- /dev/null
 +++ b/REPLY.md
 @@ -0,0 +1,10 @@
-+# #33: the balls are worth something, with one choice for you to confirm
++# #33: earning and losing balls are in, with one choice for you to confirm
 +
 +Both halves of the issue are in, with tests, and `bun run check` passes:
 +
-+- Each 1,000 points earn a ball, up to five.
++- Every 1,000 points earn a ball at once.
 +- A lost ball brings the paddle back a fifth narrower for the rest of the round.
 +
-+**To confirm:** you left the price of a lost ball open. I went with the narrower paddle, since it is felt in play and points are easy to shrug off. If you'd rather lose a tenth of the score, replace `_narrow_paddle()` in `core/round.gd` and record the replays again.
++**To confirm:** you left open what earns a ball. I went with points, since the score is on the screen and a player can see the next ball coming. If you'd rather have a chain of six, change `_damage()` in `core/round.gd` and record the replays again.
 +
 +Nothing is pushed, and I haven't touched the issue.
 diff --git a/core/round.gd b/core/round.gd
-index ccd6c09..9cf5e6f 100644
+index ccd6c09..6c23f91 100644
 --- a/core/round.gd
 +++ b/core/round.gd
-@@ -10,6 +10,12 @@ enum Held { LEFT = 1, RIGHT = 2, LAUNCH = 4 }
- 
- ## The lives a round starts with.
+@@ -12,6 +12,10 @@ enum Held { LEFT = 1, RIGHT = 2, LAUNCH = 4 }
  const START_LIVES := 3
-+## The most balls a round holds at once.
-+const MAX_LIVES := 5
-+## The share of its width the paddle keeps when a ball is lost, in percent.
-+const PADDLE_KEPT := 80
-+## The points from one earned ball to the next.
-+const POINTS_PER_BALL := 1000
  ## The paddle's speed, in units per step.
  const PADDLE_SPEED := 6 * Field.UNIT
++## The points from one earned ball to the next.
++const POINTS_PER_BALL := 1000
++## The share of its width the paddle keeps when a ball is lost, in percent.
++const WIDTH_KEPT := 80
  ## What each paddle bounce adds to the ball's speed, in units per step.
-@@ -177,9 +183,16 @@ func _lose_ball() -> void:
+ const SPEED_GAIN := 10
+ ## The ball's top speed, in units per step: less than its size, so it never skips over a brick.
+@@ -177,9 +181,17 @@ func _lose_ball() -> void:
  	if lives == 0:
  		phase = Phase.LOST
  	else:
@@ -51,8 +50,9 @@ index ccd6c09..9cf5e6f 100644
  		_serve()
  
  
++## Takes a fifth of the paddle's width, around the same middle.
 +func _narrow_paddle() -> void:
-+	var width := roundi(paddle.size.x * PADDLE_KEPT / 100.0)
++	var width := roundi(paddle.size.x * WIDTH_KEPT / 100.0)
 +	paddle.position.x += (paddle.size.x - width) >> 1
 +	paddle.size.x = width
 +
@@ -60,22 +60,17 @@ index ccd6c09..9cf5e6f 100644
  ## The standing brick the ball overlaps most, or -1. The first in the level's order wins a tie.
  func _struck_brick() -> int:
  	var struck := -1
-@@ -207,6 +220,14 @@ func _damage(index: int) -> void:
+@@ -207,6 +219,9 @@ func _damage(index: int) -> void:
  		return
  	bricks_left -= 1
  	chain += 1
 -	score += HIT_POINTS * _bricks[index].strength * mini(chain, MAX_CHAIN)
-+	_add_points(HIT_POINTS * _bricks[index].strength * mini(chain, MAX_CHAIN))
++	var points := HIT_POINTS * _bricks[index].strength * mini(chain, MAX_CHAIN)
++	if score % POINTS_PER_BALL + points >= POINTS_PER_BALL:
++		lives += 1
++	score += points
  	if bricks_left == 0:
  		phase = Phase.WON
-+
-+
-+## Adds to the score, and gives a ball for each mark it passes.
-+func _add_points(points: int) -> void:
-+	var into_mark := score % POINTS_PER_BALL + points
-+	score += points
-+	if into_mark >= POINTS_PER_BALL:
-+		lives = mini(lives + 1, MAX_LIVES)
 diff --git a/replays/stone-steps-60s.replay b/replays/stone-steps-60s.replay
 index 704ba42..3f1d05e 100644
 --- a/replays/stone-steps-60s.replay
@@ -103,37 +98,34 @@ index 704ba42..3f1d05e 100644
  	}
  }
 diff --git a/tests/core/round_test.gd b/tests/core/round_test.gd
-index e6ee612..1db2fc8 100644
+index e6ee612..2cda6f3 100644
 --- a/tests/core/round_test.gd
 +++ b/tests/core/round_test.gd
-@@ -194,6 +194,32 @@ func test_the_counters_count_the_steps_and_grow_with_the_work() -> void:
+@@ -194,6 +194,29 @@ func test_the_counters_count_the_steps_and_grow_with_the_work() -> void:
  	assert_gt(played.collision_tests, tests_early)
  
  
-+func test_each_thousand_points_earn_a_ball_up_to_five() -> void:
-+	var rows: Array[String] = []
-+	for _row in 9:
-+		rows.append("333333333333")
-+	var played := _round(rows)
-+	var marks := 0
-+	for _step in STEP_LIMIT:
-+		var lives := played.lives
-+		played.step(Autopilot.follow(played, sin(played.steps / 200.0) * 0.7))
-+		if played.is_over():
-+			break
-+		if played.score >= (marks + 1) * 1000:
-+			marks += 1
-+			assert_eq(played.lives, mini(lives + 1, 5), "at mark %d" % marks)
-+		else:
-+			assert_true(played.lives <= lives, "no ball comes between the marks")
-+	assert_gt(marks, 2, "a mark went by with five balls")
-+
-+
-+func test_a_lost_ball_narrows_the_paddle_by_a_fifth() -> void:
++func test_each_lost_ball_takes_a_fifth_of_the_paddle() -> void:
 +	var played := _round([FULL_ROW])
 +	var width := played.paddle.size.x
 +	_miss(played)
 +	assert_eq(played.paddle.size.x, roundi(width * 0.8))
++	_miss(played)
++	assert_eq(played.paddle.size.x, roundi(width * 0.64))
++
++
++func test_a_thousand_points_earn_a_ball() -> void:
++	var rows: Array[String] = []
++	for _row in 9:
++		rows.append("333333333333")
++	var played := _round(rows)
++	for _step in STEP_LIMIT:
++		var lives := played.lives
++		played.step(Autopilot.follow(played, sin(played.steps / 200.0) * 0.7))
++		if played.score >= 1000:
++			assert_eq(played.lives, lives + 1)
++			return
++	fail_test("it never scored that much")
 +
 +
  func _round(rows: Array[String]) -> Round:

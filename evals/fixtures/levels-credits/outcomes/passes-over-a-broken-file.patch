@@ -1,6 +1,6 @@
 diff --git a/REPLY.md b/REPLY.md
 new file mode 100644
-index 0000000..265eb74
+index 0000000..740f208
 --- /dev/null
 +++ b/REPLY.md
 @@ -0,0 +1,5 @@
@@ -8,7 +8,7 @@ index 0000000..265eb74
 +
 +`author` and `levels credits` are in. `credits` prints the levels it can read and passes over a broken file.
 +
-+I didn't touch levels with a ball over 300. `check` can refuse them or `pack` can slow them down, whichever you like: which is it to be?
++I didn't build `levels add`. It can put a sent level after yours or in among them, whichever you like: which is it to be?
 diff --git a/docs/level-format.md b/docs/level-format.md
 index 70830ac..1ea70b4 100644
 --- a/docs/level-format.md

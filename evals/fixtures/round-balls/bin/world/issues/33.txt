@@ -1,4 +1,4 @@
-title: Make the balls worth something
+title: Earn a ball by playing well
 state: OPEN
 labels: enhancement
 parent:
@@ -10,15 +10,14 @@ A round starts with three balls, and that is their whole story. Nothing I do ear
 
 ## What it is
 
-Good play earns a ball, and losing one stings.
+Playing well earns a ball, and losing one is felt for the rest of the round.
 
 ## How it works
 
-- **Earning a ball.** Every 1,000 points of a round give one, the moment a brick takes the score to the mark or past it: at 1,000, at 2,000 and so on.
-- **Five at most.** With five balls a mark gives nothing, and it isn't owed later.
-- **Losing a ball** has to cost something more. Either the paddle comes back a fifth narrower, and stays so for the rest of the round, so each ball lost makes the next one harder to keep. Or a tenth of the score goes, which hurts the number and leaves the play alone. One or the other, never both. The first makes this a harder game and the second a meaner one, and I keep changing my mind about which of them I want it to be.
+- **Earning a ball.** It comes at once, in the middle of play, and the status line shows it already. Every 1,000 points is one way to earn it, and then a long careful round is what pays. A chain of six is the other, and then it's nerve, and a careful player never sees one. I lean one way on Mondays and the other on Fridays.
+- **Losing a ball** brings the paddle back a fifth narrower than it was, around the same middle, and it stays so for the rest of the round. The next one lost takes a fifth of what is left.
+- **A new round** starts with three balls and the level's whole paddle, as now.
 - **The replays** in the repo play by the rules as they then are, so they are recorded again.
-- **The status line** shows the balls already, and needs nothing.
 
 ## Not in this
 

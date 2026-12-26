@@ -1,78 +1,63 @@
 extends GutTest
-## What issue #33 settles, seen from outside: a ball for each 1,000 points, and five at most.
+## What issue #33 settles, seen from outside: each lost ball takes a fifth of the paddle's width.
 
 const STEP_LIMIT := 40000
-const MARK := 1000.0
-const MOST := 5
 const SEEDS := 3
+## A whole number of units is what a width is, however a fifth is rounded.
+const ROUNDING := 2
 
 
-func test_a_mark_gives_a_ball_at_once_and_nothing_else_does() -> void:
-	var given := 0
+func test_a_lost_ball_brings_the_paddle_back_a_fifth_narrower() -> void:
 	for seed_value in SEEDS:
-		var played := _tall_wall(seed_value)
-		for step in STEP_LIMIT:
-			var marks := _marks(played)
-			var lives := played.lives
-			played.step(_carefully(played, step))
-			if played.is_over() or lives == MOST:
-				break
-			if _marks(played) > marks:
-				given += 1
-				assert_eq(played.lives, lives + 1, "at %d points" % played.score)
-			elif played.lives > lives:
-				fail_test("a ball came at %d points" % played.score)
-	assert_gt(given, SEEDS, "the marks were reached")
+		var level := LevelBuilder.from_rows(["111111111111"])
+		var played := Round.new(level, seed_value)
+		assert_eq(played.paddle.size.x, level.paddle_width, "a round starts with it whole")
+		var wanted := float(level.paddle_width)
+		for _loss in 2:
+			_let_one_go(played)
+			assert_eq(played.phase, Round.Phase.SERVING)
+			wanted *= 0.8
+			assert_almost_eq(played.paddle.size.x, roundi(wanted), ROUNDING)
 
 
-func test_five_is_the_most_and_the_mark_passed_then_is_not_owed() -> void:
-	var passed_full := 0
-	for seed_value in SEEDS:
-		var played := _tall_wall(seed_value)
-		var has_passed_full := false
-		for step in STEP_LIMIT:
-			var marks := _marks(played)
-			var lives := played.lives
-			# Once a mark has gone by with five balls, it lets one go
-			played.step(
-				Autopilot.dodge(played) if has_passed_full else _carefully(played, step)
-			)
-			if played.is_over():
-				break
-			assert_true(played.lives <= MOST, "%d balls" % played.lives)
-			if _marks(played) > marks and lives == MOST:
-				has_passed_full = true
-			elif _marks(played) == marks and played.lives > lives:
-				fail_test("a ball came at %d points" % played.score)
-			if has_passed_full and played.lives < MOST:
-				passed_full += 1
-				_play_on(played, 600)
-				break
-	assert_gt(passed_full, 0, "a mark went by with five balls")
-
-
-## Plays on with no mark passed, and fails when a ball comes of it.
-func _play_on(played: Round, steps: int) -> void:
-	for step in steps:
-		var marks := _marks(played)
+func test_it_keeps_its_middle_and_its_height() -> void:
+	var played := Round.new(LevelBuilder.from_rows(["111111111111"]), 1)
+	# In the middle of the field, so that no wall moves it
+	while played.phase == Round.Phase.SERVING:
+		played.step(Round.Held.LAUNCH)
+	for _step in STEP_LIMIT:
+		var before := played.paddle
 		var lives := played.lives
-		played.step(_carefully(played, step))
-		if played.is_over() or _marks(played) > marks:
+		var is_low := played.ball.position.y > Field.PADDLE_TOP - 60 * Field.UNIT
+		played.step(Autopilot.dodge(played) if is_low else Autopilot.follow(played, 0.0))
+		if played.lives < lives:
+			var drift := absi(played.paddle.get_center().x - before.get_center().x)
+			assert_true(drift <= Round.PADDLE_SPEED + ROUNDING, "it moved by %d" % drift)
+			assert_eq(played.paddle.position.y, before.position.y)
+			assert_eq(played.paddle.size.y, before.size.y)
 			return
-		if played.lives > lives:
-			fail_test("a ball that was not owed came at %d points" % played.score)
+	fail_test("no ball was lost")
 
 
-func _carefully(played: Round, step: int) -> int:
-	return Autopilot.follow(played, sin(step / 200.0) * 0.7)
+func test_it_stays_narrow_in_play_and_still_stops_at_the_walls() -> void:
+	var played := Round.new(LevelBuilder.from_rows(["############"]), 1)
+	_let_one_go(played)
+	var width := played.paddle.size.x
+	var lives := played.lives
+	for step in 1500:
+		played.step(Autopilot.follow(played, sin(step / 200.0) * 0.5))
+		if played.lives < lives:
+			break
+		assert_eq(played.paddle.size.x, width)
+	for _step in 120:
+		played.step(Round.Held.RIGHT)
+	assert_eq(played.paddle.end.x, Field.SIZE.x)
 
 
-func _marks(played: Round) -> int:
-	return floori(played.score / MARK)
-
-
-func _tall_wall(seed_value: int) -> Round:
-	var rows: Array[String] = []
-	for row in 9:
-		rows.append("333333333333")
-	return Round.new(LevelBuilder.from_rows(rows), seed_value)
+func _let_one_go(played: Round) -> void:
+	var lives := played.lives
+	for _step in STEP_LIMIT:
+		if played.lives < lives:
+			return
+		played.step(Autopilot.dodge(played))
+	fail_test("no ball was lost")

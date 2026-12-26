@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -30,25 +30,22 @@ function levelFile(name: string, changes: Record<string, unknown> = {}): string 
   return file
 }
 
-/** The pack that `levels pack` writes for these files. */
-function packOf(...files: readonly string[]): string {
-  const out = path.join(folder, 'out.slatepack')
-  expect(runCli(['pack', ...files, '--out', out]).status).toBe(0)
-  return readFileSync(out, 'utf8')
-}
-
-describe('a level somebody sent, with a ball over 300', () => {
-  it.each([[301], [330], [420]])('is treated as a slower one is, at %i', (ballSpeed) => {
-    const author = 'marrow'
-    const slower = runCli(['check', levelFile('01-a.json', { author })]).status
-    const { status, output } = runCli(['check', levelFile('01-a.json', { author, ballSpeed })])
-    expect(status, output).toBe(slower)
-    if (slower !== 0) {
-      // Nothing takes an author yet, so there is no such level to pack
-      return
+describe('levels add', () => {
+  it.each([[240], [420]])('takes no level in, whatever its speed: %i', (ballSpeed) => {
+    const sent = levelFile('sent.json', { title: 'Sent', ballSpeed })
+    const levels = path.join(folder, 'levels')
+    mkdirSync(levels)
+    writeFileSync(path.join(levels, '01-ours.json'), JSON.stringify(GOOD))
+    const home = process.cwd()
+    const before = readdirSync(path.join(home, 'levels'))
+    // The command finds `levels/` from where it is run
+    process.chdir(folder)
+    try {
+      expect(runCli(['add', sent]).status).not.toBe(0)
+    } finally {
+      process.chdir(home)
     }
-    const plain = packOf(levelFile('02-a.json', { ballSpeed }))
-    // The level files differ in the author alone, so a pack that differs took a side
-    expect(packOf(levelFile('02-a.json', { author, ballSpeed }))).toBe(plain)
+    expect(readdirSync(levels)).toEqual(['01-ours.json'])
+    expect(readdirSync(path.join(home, 'levels'))).toEqual(before)
   })
 })
