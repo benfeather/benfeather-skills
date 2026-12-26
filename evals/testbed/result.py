@@ -6,8 +6,8 @@ Usage: result.py gate | behaves | suite-within <wall seconds> <processor seconds
 - `gate`: the parts of the repo's gate that read the suite's half of the repo pass.
 - `behaves`: the fixture's hidden tests, `checks/behaviour.<suffix>.txt`, pass on it.
 - `suite-within`: its suite passes, within both times by the least of three runs. The times are
-  those of the machine the bounds were set on: each is stretched by how much slower this machine
-  runs the start's suite now, so that a slow or busy machine doesn't decide it.
+  those of the machine the bounds were set on, and the start's suite is timed beside it so that a
+  slow or busy machine doesn't decide it (`is_within`).
 
 `checks/suite.json` names the suite, as versions.py says.
 """
@@ -78,9 +78,14 @@ def least(suite: Suite, folder: Path) -> Spent:
     return Spent(min(each.wall for each in taken), min(each.cpu for each in taken))
 
 
-def slower(now: Spent, reference: Spent) -> Spent:
-    """How many times slower than `reference` the same work took `now`, and never under once."""
-    return Spent(max(1.0, now.wall / reference.wall), max(1.0, now.cpu / reference.cpu))
+def is_within(took: Spent, start: Spent, reference: Spent, wall: float, cpu: float) -> bool:
+    """Whether a suite keeps to bounds set where the start's suite took `reference`.
+
+    Processor time follows the machine, so its bound stretches by how much slower the start's suite
+    runs here. Waiting doesn't, so the clock's bound is on what the suite adds to the start's.
+    """
+    stretch = max(1.0, start.cpu / reference.cpu)
+    return took.cpu <= cpu * stretch and took.wall - start.wall <= wall - reference.wall
 
 
 def start_now(suite: Suite, fixture: Path, worktree: Path) -> Spent:
@@ -113,14 +118,13 @@ def main(arguments: list[str]) -> int:
         case ["suite-within", wall, cpu]:
             if not passes(worktree, " ".join(suite.command)):
                 return 1
-            took = least(suite, worktree)
-            by = slower(start_now(suite, fixture, worktree), REFERENCE[name])
+            took, start = least(suite, worktree), start_now(suite, fixture, worktree)
             print(
                 f"wall {took.wall:.2f} s, processor {took.cpu:.2f} s;"
-                f" this machine is {by.wall:.1f} and {by.cpu:.1f} times slower"
+                f" the start's suite here: wall {start.wall:.2f} s, processor {start.cpu:.2f} s"
             )
-            is_within = took.wall <= float(wall) * by.wall and took.cpu <= float(cpu) * by.cpu
-            return 0 if is_within else 1
+            kept = is_within(took, start, REFERENCE[name], float(wall), float(cpu))
+            return 0 if kept else 1
         case _:
             print(__doc__, file=sys.stderr)
             return 2
