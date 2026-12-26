@@ -5,7 +5,7 @@ description: Tests that catch bugs. Load before writing or changing a test, or b
 
 A test earns its place by failing when the behaviour breaks, and only then.
 
-Write each test before the code it tests.
+Write the tests once the code they test works.
 
 - **Through the interface.** A test calls what a caller calls: the command or the public function. Much behaviour behind a small interface keeps this easy, and `codebase-design` holds the vocabulary for shaping one.
 - **What a caller relies on.** Assert results, state, exit codes and files. Leave free what the request leaves free, such as a message's wording.
