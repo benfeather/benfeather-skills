@@ -18,25 +18,25 @@ function spendText(spend: Spend): string {
 
 /**
  * Lists how often each check passed and each counted behaviour happened, and flags a task on which
- * neither can show a difference.
+ * neither can show a difference. Where no grader judged the runs, they alone admit it otherwise.
  *
  * @param pilot - The pilot.
  * @returns The lines.
  */
 function checkLines(pilot: Pilot): string[] {
-  const { checks, counts, flagged } = pilot
+  const { checks, counts, flagged, grader } = pilot
+  const admission = flagged
+    ? '**Flagged:** every run passes every check and no behaviour count varies, so by these runs neither can show a difference on this task.'
+    : grader === null
+      ? '**Admitted:** a check fails on some run or a behaviour count varies, so either can show a difference on this task.'
+      : null
   return [
     '| check | passed |',
     '| --- | --- |',
     ...checks.map(({ name, passed, runs }) => `| ${name} | ${passed} of ${runs} |`),
     ...(counts.length === 0 ? [] : ['', '| behaviour | runs that did it |', '| --- | --- |']),
     ...counts.map((count) => `| ${count.name} | ${occurrences(count)} |`),
-    ...(flagged
-      ? [
-          '',
-          '**Flagged:** every run passes every check and no behaviour count varies, so by these runs neither can show a difference on this task.',
-        ]
-      : []),
+    ...(admission === null ? [] : ['', admission]),
   ]
 }
 
@@ -100,21 +100,16 @@ function sampleLine(piloted: Piloted): string {
 }
 
 /**
- * Formats a pilot for a reader.
+ * Formats what judging the runs gave: what stopped it, which runs it left out and the sizes.
  *
- * @param piloted - The pilot, and how many runs it made.
- * @returns Its report, as Markdown.
+ * @param piloted - The pilot, and those beside it.
+ * @returns The lines, ending in an empty one; none when the runs weren't judged.
  */
-export function formatPilot(piloted: Piloted): string {
-  const { pilot, made, file } = piloted
-  const { fixture, condition, harness, model, effort, runs, grader, leftOut, stopped } = pilot
+function judgingLines(piloted: Piloted): string[] {
+  const { pilot } = piloted
+  const { grader, leftOut, stopped } = pilot
+  if (grader === null) return []
   return [
-    `# ${fixture}: pilot of ${condition}`,
-    '',
-    `${runs.length} runs of ${harness} ${model} at ${effort} effort, ${made} made now; each pair judged once by ${grader}.`,
-    '',
-    ...checkLines(pilot),
-    '',
     ...(stopped === null ? [] : [`**Grader stopped:** ${stopped}`, '']),
     ...(leftOut.length === 0
       ? []
@@ -123,6 +118,27 @@ export function formatPilot(piloted: Piloted): string {
     '',
     sampleLine(piloted),
     '',
+  ]
+}
+
+/**
+ * Formats a pilot for a reader.
+ *
+ * @param piloted - The pilot, and how many runs it made.
+ * @returns Its report, as Markdown.
+ */
+export function formatPilot(piloted: Piloted): string {
+  const { pilot, made, file } = piloted
+  const { fixture, condition, harness, model, effort, runs, grader } = pilot
+  const judged = grader === null ? 'none judged' : `each pair judged once by ${grader}`
+  return [
+    `# ${fixture}: pilot of ${condition}`,
+    '',
+    `${runs.length} runs of ${harness} ${model} at ${effort} effort, ${made} made now; ${judged}.`,
+    '',
+    ...checkLines(pilot),
+    '',
+    ...judgingLines(piloted),
     `Cost: ${spendText(pilot.cost)}.`,
     ...(pilot.forecast === null
       ? []

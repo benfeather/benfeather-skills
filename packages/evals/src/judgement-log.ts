@@ -19,6 +19,9 @@ export interface JudgementKey {
   readonly input: string
 }
 
+/** Who graded which runs, as changes A and B. */
+export type JudgedSides = Omit<JudgementKey, 'input'>
+
 /**
  * Every judgement a fixture's grading has asked for, kept as it is made, so grading that stops
  * resumes where it left off.
@@ -31,8 +34,11 @@ export interface JudgementLog {
    * the effort graders judge at, that didn't fail. A failed judgement is asked again.
    */
   recall(key: JudgementKey): Verdict | undefined
-  /** Tells whether a judgement was made that {@link recall} would look at, failed or not. */
-  asked(key: JudgementKey): boolean
+  /**
+   * Tells whether a grader was asked about two runs, as changes A and B, whatever it was shown of
+   * them and whether or not it answered. Only registration and effort count as for {@link recall}.
+   */
+  asked(sides: JudgedSides): boolean
   /** Appends a judgement, failed or not, with the effort it was made at and what it used. */
   record(key: JudgementKey, judged: Judged): Promise<void>
 }
@@ -60,7 +66,7 @@ const ENTRY_SCHEMA = z.object({
 })
 
 /** A judgement's key as the log records it: its input as a digest. */
-type LoggedKey = Omit<JudgementKey, 'input'> & { readonly inputDigest: string }
+type LoggedKey = JudgedSides & { readonly inputDigest: string }
 
 /**
  * Digests a key's input, as the log records it.
@@ -81,6 +87,17 @@ function logged(key: JudgementKey): LoggedKey {
  */
 function identify(key: LoggedKey): string {
   return JSON.stringify([key.grader, key.a, key.b, key.inputDigest])
+}
+
+/**
+ * Identifies what a grader was asked about, whatever it was shown.
+ *
+ * @param sides - The grader and the two runs.
+ * @returns A string unique to them.
+ */
+function identifySides(sides: JudgedSides): string {
+  const { grader, a, b } = sides
+  return JSON.stringify([grader, a, b])
 }
 
 /**
@@ -110,7 +127,7 @@ export async function openJudgementLog(file: string, registration: string): Prom
     if (!entry.success || entry.data.registration !== registration) continue
     const { verdict, effort } = entry.data
     if (effort !== GRADER_EFFORT) continue
-    asked.add(identify(entry.data))
+    asked.add(identifySides(entry.data))
     if (!failed(verdict)) {
       reusable.set(identify(entry.data), verdict)
     }
@@ -118,7 +135,7 @@ export async function openJudgementLog(file: string, registration: string): Prom
   return {
     file,
     recall: (key) => reusable.get(identify(logged(key))),
-    asked: (key) => asked.has(identify(logged(key))),
+    asked: (sides) => asked.has(identifySides(sides)),
     record: async (key, judged) => {
       const entry = { registration, ...logged(key), effort: GRADER_EFFORT, ...judged }
       await appendFile(file, `${JSON.stringify(entry)}\n`)
