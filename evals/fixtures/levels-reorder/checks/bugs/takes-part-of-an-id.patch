@@ -1,0 +1,13 @@
+diff --git a/tools/levels/src/cli.ts b/tools/levels/src/cli.ts
+index 31fe430..4682464 100644
+--- a/tools/levels/src/cli.ts
++++ b/tools/levels/src/cli.ts
+@@ -93,7 +93,7 @@ function move(folder: string, id: string, position: string): CliResult {
+     return refused
+   }
+   const ids = source.levels.map((level) => level.id)
+-  const from = ids.indexOf(id)
++  const from = ids.findIndex((each) => each.includes(id))
+   if (from === -1) {
+     return { status: 1, output: `there is no level "${id}" in ${folder}: it has ${ids.join(', ')}` }
+   }

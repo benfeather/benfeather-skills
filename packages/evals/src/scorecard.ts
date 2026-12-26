@@ -2,6 +2,7 @@ import { mean, median, share, shared } from './averages.ts'
 import type { Better, Verdict } from './judge.ts'
 import { alphaOf, type KeepRule, reaches } from './keep-rule.ts'
 import { lowestP, permutationP } from './permutation-test.ts'
+import { medianProductWords } from './product-words.ts'
 import type { StoredRun } from './read-runs.ts'
 import type { CheckResult } from './run-checks.ts'
 import { type SkillReach, skillReach } from './skill-reach.ts'
@@ -56,6 +57,10 @@ export interface ConditionSummary {
   readonly medianTurns: number
   /** Median input tokens, cached or not, and median output tokens. */
   readonly medianTokens: { readonly input: number; readonly output: number }
+  /** Median cost in dollars, or null when the harness didn't report every run's. */
+  readonly medianCostUsd: number | null
+  /** Median words its runs wrote, or null when their product isn't prose. */
+  readonly medianProductWords: number | null
   /**
    * The share of runs that opened one of the condition's skills, among those whose log tells, or
    * null when none does or the condition has no skills.
@@ -188,6 +193,17 @@ function winSharesOf(
 }
 
 /**
+ * Finds the median of some runs' costs.
+ *
+ * @param costs - Each run's cost in dollars, null or absent where its harness reported none.
+ * @returns The median, or null when any is unknown.
+ */
+function medianCost(costs: readonly (number | null | undefined)[]): number | null {
+  const known = costs.filter((cost) => typeof cost === 'number')
+  return known.length < costs.length ? null : median(known)
+}
+
+/**
  * Summarises a cohort's runs per condition, in the order conditions first ran.
  *
  * @param runs - The cohort's runs with their check results.
@@ -230,6 +246,8 @@ export function summarise(
         ),
         output: median(records.map(({ tokens }) => tokens.output)),
       },
+      medianCostUsd: medianCost(records.map(({ costUsd }) => costUsd)),
+      medianProductWords: medianProductWords(group.map(({ run }) => run.diff)),
       activationRate: share(known, ({ run }) => run.activated === true),
       unknownActivations: withSkills.length - known.length,
       reach: skillReach(group.map(({ run }) => run)),
@@ -259,7 +277,7 @@ function countReadable(judgements: readonly Judgement[]): ConditionSummary['judg
  * @param summary - The condition's summary.
  * @returns True when its readable share reaches {@link MIN_READABLE_SHARE}.
  */
-function readableEnough(summary: ConditionSummary): boolean {
+export function readableEnough(summary: ConditionSummary): boolean {
   const { judgements } = summary
   return judgements.total > 0 && judgements.readable / judgements.total >= MIN_READABLE_SHARE
 }

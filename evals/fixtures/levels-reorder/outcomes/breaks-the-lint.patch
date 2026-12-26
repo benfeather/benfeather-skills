@@ -1,0 +1,269 @@
+diff --git a/tools/levels/src/cli.ts b/tools/levels/src/cli.ts
+index 70d3796..ba4d85f 100644
+--- a/tools/levels/src/cli.ts
++++ b/tools/levels/src/cli.ts
+@@ -1,6 +1,7 @@
+ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+ import { parseArgs } from 'node:util'
+ 
++import { applyRenames, planMove } from './move.ts'
+ import { readPack, writePack } from './pack.ts'
+ import type { PackedLevel } from './pack.ts'
+ import { readLevels } from './source.ts'
+@@ -9,7 +10,8 @@ import type { Source } from './source.ts'
+ const USAGE = `levels check PATH...                    validate level files, or folders of them
+ levels pack PATH... --out PACK          validate them and write the pack the game loads
+ levels pack PATH... --out PACK --check  write nothing; fail when PACK is out of date
+-levels show PACK                        list a pack's levels`
++levels show PACK                        list a pack's levels
++levels move FOLDER ID POSITION          give a level another place in the play order`
+ 
+ /** What a command printed, and its exit status: 0 done, 1 refused, 2 a wrong command line. */
+ export interface CliResult {
+@@ -20,6 +22,9 @@ export interface CliResult {
+ /** Runs one `levels` command line. */
+ export function runCli(args: readonly string[]): CliResult {
+   try {
++    if (args[0] === 'move') {
++      return move(args.slice(1))
++    }
+     const { positionals, values } = parseArgs({
+       args: [...args],
+       allowPositionals: true,
+@@ -74,6 +79,26 @@ function show(file: string): CliResult {
+     : { status: 0, output: levels.map((level) => summary(level)).join('\n') }
+ }
+ 
++function move(args: readonly string[]): CliResult {
++  const [folder, id, position, ...rest] = args
++  // Its arguments aren't parsed for flags, so a position of -1 is a wrong position
++  const isUsage = rest.length > 0 || args.some((arg) => arg.startsWith('--'))
++  if (isUsage || folder === undefined || id === undefined || position === undefined) {
++    return { status: 2, output: USAGE }
++  }
++  const refused = refusal(readLevels([folder]))
++  if (refused !== undefined) {
++    return refused
++  }
++  const { renames, refusal: reason } = planMove(folder, id, position)
++  if (renames === undefined) {
++    return { status: 1, output: reason }
++  }
++  applyRenames(folder, renames)
++  const lines = renames.map(({ from, to }) => `${from} -> ${to}`)
++  return { status: 0, output: lines.length === 0 ? 'nothing to move' : lines.join('\n') }
++}
++
+ function summary({ id, title, bricks }: PackedLevel): string {
+   const breakable = bricks.filter(([, , strength]) => strength > 0).length
+   return `${id}: "${title}", ${breakable} breakable and ${bricks.length - breakable} solid bricks`
+diff --git a/tools/levels/src/move.ts b/tools/levels/src/move.ts
+new file mode 100644
+index 0000000..4237deb
+--- /dev/null
++++ b/tools/levels/src/move.ts
+@@ -0,0 +1,51 @@
++import { renameSync, statSync } from 'node:fs'
++import path from 'node:path'
++
++import { levelFiles, levelId } from './source.ts'
++
++/** The fewest digits of the number that orders a level file. */
++const MIN_DIGITS = 2
++
++/** One level file's new name, without its folder. */
++export interface Rename {
++  readonly from: string
++  readonly to: string
++}
++
++/** The renames that give `id` the place `position` in a folder's play order, or why there are none. */
++export type Move =
++  | { readonly renames: readonly Rename[]; readonly refusal?: never }
++  | { readonly renames?: never; readonly refusal: string }
++
++/** Plans a move without making it. `position` is the text of a place counted from 1. */
++export function planMove(folder: string, id: string, position: string): Move {
++  if (!statSync(folder).isDirectory()) {
++    return { refusal: `${folder}: is not a folder` }
++  }
++  const files = levelFiles(folder).map((file) => path.basename(file))
++  const moved = files.find((file) => levelId(file) === id)
++  if (moved === undefined) {
++    return { refusal: `${folder}: no level has the id "${id}"` }
++  }
++  const place = /^\d+$/u.test(position) ? Number(position) : 0
++  if (place < 1 || place > files.length) {
++    return { refusal: `the position must be from 1 to ${files.length}, not "${position}"` }
++  }
++  const order = files.filter((file) => file !== moved).toSpliced(place - 1, 0, moved)
++  const digits = Math.max(MIN_DIGITS, String(order.length).length)
++  const renames = order
++    .map((from, index) => ({
++      from,
++      to: `${String(index + 1).padStart(digits, '0')}-${levelId(from)}.json`,
++    }))
++    .filter(({ from, to }) => from !== to)
++  const unused: any = 1
++  return { renames }
++}
++
++/** Renames a folder's level files. Each keeps its id, and ids differ, so none lands on another. */
++export function applyRenames(folder: string, renames: readonly Rename[]): void {
++  for (const { from, to } of renames) {
++    renameSync(path.join(folder, from), path.join(folder, to))
++  }
++}
+diff --git a/tools/levels/src/source.ts b/tools/levels/src/source.ts
+index 5df257f..de9e38e 100644
+--- a/tools/levels/src/source.ts
++++ b/tools/levels/src/source.ts
+@@ -36,7 +36,8 @@ export function readLevels(paths: readonly string[]): Source {
+   return { levels, problems }
+ }
+ 
+-function levelFiles(name: string): string[] {
++/** The level files a path stands for: itself, or a folder's `.json` files in play order. */
++export function levelFiles(name: string): string[] {
+   if (!statSync(name).isDirectory()) {
+     return [name]
+   }
+@@ -47,6 +48,6 @@ function levelFiles(name: string): string[] {
+ }
+ 
+ /** A level's id: its file's name, without the number that orders it. */
+-function levelId(file: string): string {
++export function levelId(file: string): string {
+   return path.basename(file, '.json').replace(/^\d+-/u, '')
+ }
+diff --git a/tools/levels/tests/cli.test.ts b/tools/levels/tests/cli.test.ts
+index bec3c37..792eb22 100644
+--- a/tools/levels/tests/cli.test.ts
++++ b/tools/levels/tests/cli.test.ts
+@@ -1,4 +1,4 @@
+-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
++import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+ import { tmpdir } from 'node:os'
+ import path from 'node:path'
+ 
+@@ -159,6 +159,111 @@ describe('levels show', () => {
+   })
+ })
+ 
++describe('levels move', () => {
++  /** Writes a level file per name, moves one, and returns the result and the folder's files. */
++  function moved(names: readonly string[], id: string, position: string) {
++    for (const name of names) {
++      levelFile(name, { title: name })
++    }
++    const { status, output } = runCli(['move', folder, id, position])
++    return { status, lines: output.split('\n'), files: readdirSync(folder).toSorted() }
++  }
++
++  const FOUR = ['01-a.json', '02-b.json', '03-c.json', '04-d.json']
++
++  it('moves a level later, and closes the place it left', () => {
++    const { status, lines, files } = moved(FOUR, 'a', '3')
++    expect(status).toBe(0)
++    expect(lines).toEqual([
++      '02-b.json -> 01-b.json',
++      '03-c.json -> 02-c.json',
++      '01-a.json -> 03-a.json',
++    ])
++    expect(files).toEqual(['01-b.json', '02-c.json', '03-a.json', '04-d.json'])
++  })
++
++  it('moves a level earlier', () => {
++    expect(moved(FOUR, 'd', '2').files).toEqual([
++      '01-a.json',
++      '02-d.json',
++      '03-b.json',
++      '04-c.json',
++    ])
++  })
++
++  it('reaches the last place', () => {
++    expect(moved(FOUR, 'a', '4').files).toEqual([
++      '01-b.json',
++      '02-c.json',
++      '03-d.json',
++      '04-a.json',
++    ])
++  })
++
++  it('closes gaps, even around a level already in its place', () => {
++    expect(moved(['05-a.json', '07-b.json', 'c.json'], 'a', '1').files).toEqual([
++      '01-a.json',
++      '02-b.json',
++      '03-c.json',
++    ])
++  })
++
++  it('starts from the order the files play in, whatever their numbers', () => {
++    const names = ['1-a.json', '10-c.json', '2-b.json']
++    expect(moved(names, 'b', '1').files).toEqual(['01-b.json', '02-a.json', '03-c.json'])
++  })
++
++  it('gives every file the digits the largest number needs', () => {
++    const names = Array.from({ length: 100 }, (_, index) => `${100 + index}-l${index}.json`)
++    const { files } = moved(names, 'l0', '100')
++    expect([files[0], files[99]]).toEqual(['001-l1.json', '100-l0.json'])
++  })
++
++  it('leaves the contents and the other files alone', () => {
++    textFile('01-notes.txt', 'notes')
++    const spaced = JSON.stringify(GOOD, undefined, 3)
++    textFile('09-spaced.json', spaced)
++    const { files } = moved(['02-a.json'], 'spaced', '1')
++    expect(files).toEqual(['01-notes.txt', '01-spaced.json', '02-a.json'])
++    expect(readFileSync(path.join(folder, '01-spaced.json'), 'utf8')).toBe(spaced)
++  })
++
++  it('says when nothing needs renaming', () => {
++    expect(moved(FOUR, 'b', '2')).toEqual({ status: 0, lines: ['nothing to move'], files: FOUR })
++  })
++
++  it.each([
++    ['e', '1'],
++    ['', '1'],
++    ['a', '0'],
++    ['a', '5'],
++    ['a', '-1'],
++    ['a', '2.5'],
++    ['a', '2nd'],
++  ])('refuses to move %j to %j, and renames nothing', (id, position) => {
++    const { status, files } = moved(FOUR, id, position)
++    expect(status).toBe(1)
++    expect(files).toEqual(FOUR)
++  })
++
++  it('refuses a level file in place of a folder', () => {
++    const file = levelFile('02-a.json')
++    expect(runCli(['move', file, 'a', '1']).status).toBe(1)
++    expect(readdirSync(folder)).toEqual(['02-a.json'])
++  })
++
++  it('refuses part of an id', () => {
++    expect(moved(['01-stone.json', '02-stone-steps.json'], 'steps', '1').status).toBe(1)
++  })
++
++  it('refuses a folder where any level is wrong, and renames nothing', () => {
++    levelFile('09-bad.json', { title: '' })
++    const { status, files } = moved(FOUR, 'd', '1')
++    expect(status).toBe(1)
++    expect(files).toEqual([...FOUR, '09-bad.json'])
++  })
++})
++
+ describe('levels', () => {
+   it.each([
+     [[]],
+@@ -166,6 +271,8 @@ describe('levels', () => {
+     [['pack', 'levels']],
+     [['show']],
+     [['sort', 'levels']],
++    [['move', 'levels', 'first-light']],
++    [['move', 'levels', 'first-light', '1', '--check']],
+     [['check', 'levels', '--fast']],
+   ])('answers the wrong command line %j with its usage', (args) => {
+     const { status, output } = runCli(args)

@@ -19,6 +19,9 @@ export interface JudgementKey {
   readonly input: string
 }
 
+/** Who graded which runs, as changes A and B. */
+export type JudgedSides = Omit<JudgementKey, 'input'>
+
 /**
  * Every judgement a fixture's grading has asked for, kept as it is made, so grading that stops
  * resumes where it left off.
@@ -31,6 +34,11 @@ export interface JudgementLog {
    * the effort graders judge at, that didn't fail. A failed judgement is asked again.
    */
   recall(key: JudgementKey): Verdict | undefined
+  /**
+   * Tells whether a grader was asked about two runs, as changes A and B, whatever it was shown of
+   * them and whether or not it answered. Only registration and effort count as for {@link recall}.
+   */
+  asked(sides: JudgedSides): boolean
   /** Appends a judgement, failed or not, with the effort it was made at and what it used. */
   record(key: JudgementKey, judged: Judged): Promise<void>
 }
@@ -58,7 +66,7 @@ const ENTRY_SCHEMA = z.object({
 })
 
 /** A judgement's key as the log records it: its input as a digest. */
-type LoggedKey = Omit<JudgementKey, 'input'> & { readonly inputDigest: string }
+type LoggedKey = JudgedSides & { readonly inputDigest: string }
 
 /**
  * Digests a key's input, as the log records it.
@@ -82,6 +90,27 @@ function identify(key: LoggedKey): string {
 }
 
 /**
+ * Identifies what a grader was asked about, whatever it was shown.
+ *
+ * @param sides - The grader and the two runs.
+ * @returns A string unique to them.
+ */
+function identifySides(sides: JudgedSides): string {
+  const { grader, a, b } = sides
+  return JSON.stringify([grader, a, b])
+}
+
+/**
+ * Tells whether a judgement failed: its grader gave no answer, so it is asked again.
+ *
+ * @param verdict - Its verdict.
+ * @returns True when it did.
+ */
+function failed(verdict: Verdict): boolean {
+  return verdict.better === null && verdict.unreadable === 'failed'
+}
+
+/**
  * Opens a fixture's judgement log, reading what it holds; a missing file holds nothing, and a
  * line cut short by a crash is skipped.
  *
@@ -92,18 +121,21 @@ function identify(key: LoggedKey): string {
 export async function openJudgementLog(file: string, registration: string): Promise<JudgementLog> {
   const text = await readFile(file, 'utf8').catch(() => '')
   const reusable = new Map<string, Verdict>()
+  const asked = new Set<string>()
   for (const line of parseJsonLines(text)) {
     const entry = ENTRY_SCHEMA.safeParse(line)
     if (!entry.success || entry.data.registration !== registration) continue
     const { verdict, effort } = entry.data
     if (effort !== GRADER_EFFORT) continue
-    if (verdict.better !== null || verdict.unreadable !== 'failed') {
+    asked.add(identifySides(entry.data))
+    if (!failed(verdict)) {
       reusable.set(identify(entry.data), verdict)
     }
   }
   return {
     file,
     recall: (key) => reusable.get(identify(logged(key))),
+    asked: (sides) => asked.has(identifySides(sides)),
     record: async (key, judged) => {
       const entry = { registration, ...logged(key), effort: GRADER_EFFORT, ...judged }
       await appendFile(file, `${JSON.stringify(entry)}\n`)
@@ -131,5 +163,20 @@ export async function judgementCosts(
     if (!success || data.grader !== grader || !wanted.has(JSON.stringify([data.a, data.b])))
       return []
     return [data.usage?.costUsd ?? null]
+  })
+}
+
+/**
+ * Lists what every judgement in a log that got an answer cost, whoever graded it. One that failed
+ * is left out: a usage limit refuses it for nothing.
+ *
+ * @param file - The log's file; a missing one holds nothing.
+ * @returns Each one's cost in dollars, or null when its CLI reported none.
+ */
+export async function answeredCosts(file: string): Promise<(number | null)[]> {
+  const text = await readFile(file, 'utf8').catch(() => '')
+  return parseJsonLines(text).flatMap((line) => {
+    const { success, data } = ENTRY_SCHEMA.safeParse(line)
+    return !success || failed(data.verdict) ? [] : [data.usage?.costUsd ?? null]
   })
 }

@@ -1,0 +1,13 @@
+diff --git a/tools/levels/src/cli.ts b/tools/levels/src/cli.ts
+index 31fe430..16f94b2 100644
+--- a/tools/levels/src/cli.ts
++++ b/tools/levels/src/cli.ts
+@@ -97,7 +97,7 @@ function move(folder: string, id: string, position: string): CliResult {
+   if (from === -1) {
+     return { status: 1, output: `there is no level "${id}" in ${folder}: it has ${ids.join(', ')}` }
+   }
+-  const to = ids.findIndex((_, index) => String(index + 1) === position)
++  const to = ids.findIndex((_, index) => index + 1 === Number.parseInt(position, 10))
+   if (to === -1) {
+     return { status: 1, output: `${position} is not a position from 1 to ${ids.length}` }
+   }

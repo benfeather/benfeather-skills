@@ -8,7 +8,7 @@ land.sh <branch> --into <base> --title <title> --body-file <file> --closes <n> -
 
 Read its header before your first landing: it lists each step, option and variable. It lands the exact commit its check and the PR's CI judged, so work a worker commits after that pin is never pushed. A refusal is a `land: <CODE>: <what to do>` line that changed nothing past the step it names: act on it, then run the script again.
 
-- **Title** it with the ticket number, which T3's branch name lacks, and write the body with the `pr` skill.
+- **Title** it with the ticket number, which T3's branch name lacks, and write the body with the `contribute` skill.
 - **Check**: the project's gate, as its doc runs it. A project with a dev shell runs it inside (`--check 'nix develop --command <gate>'`): outside, tools are missing and the gate fails for that alone. In Dotfiles the pre-push hook's `nix flake check` is the gate, so omit `--check`.
 - **Dependencies**: its installs skip lifecycle scripts, so a check that needs a build step from `prepare` runs that step itself.
 - **CI**: every check on the pinned commit must pass, required or not.

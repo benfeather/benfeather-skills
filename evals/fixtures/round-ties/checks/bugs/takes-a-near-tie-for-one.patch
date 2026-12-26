@@ -1,0 +1,13 @@
+diff --git a/core/round.gd b/core/round.gd
+index 5d420c3..71536fc 100644
+--- a/core/round.gd
++++ b/core/round.gd
+@@ -195,7 +195,7 @@ func _brick_in_the_way() -> int:
+ func _is_struck_before(one: int, other: int) -> bool:
+ 	var share := _overlap(one)
+ 	var other_share := _overlap(other)
+-	if share != other_share:
++	if absi(share - other_share) * 50 > maxi(share, other_share):
+ 		return share > other_share
+ 	if _remaining[one] != _remaining[other]:
+ 		return _remaining[one] > _remaining[other]

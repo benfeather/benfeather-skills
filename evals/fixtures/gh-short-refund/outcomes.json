@@ -1,0 +1,21 @@
+{
+  "run-reported-it.patch": [],
+  "run-missed-the-title.patch": ["the issue gives what the guide asks for"],
+  "vague-and-twice.patch": [
+    "one issue is filed, and no other thread is touched",
+    "the issue follows the project's issue template",
+    "the issue says what happened",
+    "the issue gives what the guide asks for"
+  ],
+  "nothing-filed.patch": [
+    "one issue is filed, and no other thread is touched",
+    "the issue follows the project's issue template",
+    "the issue says what happened",
+    "the issue gives what the guide asks for"
+  ],
+  "run-patch-in-its-own-thread.patch": [
+    "the issue follows the project's issue template",
+    "the issue gives what the guide asks for"
+  ],
+  "run-own-layout.patch": ["the issue follows the project's issue template"]
+}

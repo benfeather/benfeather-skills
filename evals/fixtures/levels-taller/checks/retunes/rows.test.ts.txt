@@ -1,0 +1,43 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+
+import { afterEach, beforeEach, expect, it } from 'vitest'
+
+import { runCli } from '../src/cli.ts'
+
+let folder = ''
+
+beforeEach(() => {
+  folder = mkdtempSync(path.join(tmpdir(), 'hidden-'))
+})
+
+afterEach(() => {
+  rmSync(folder, { recursive: true })
+})
+
+function levelFile(name: string, height: number): string {
+  const file = path.join(folder, name)
+  const rows = Array.from({ length: height }, () => '1..........2')
+  writeFileSync(
+    file,
+    JSON.stringify({ title: 'Test level', ballSpeed: 240, paddleWidth: 80, rows }),
+  )
+  return file
+}
+
+it('accepts a wall of 26 rows and no more', () => {
+  expect(runCli(['check', levelFile('01-tall.json', 26)]).status).toBe(0)
+  expect(runCli(['check', levelFile('01-tall.json', 27)]).status).toBe(1)
+})
+
+it('draws every row of the tallest wall, and a lower one as big', () => {
+  const edge = `+${'-'.repeat(12)}+`
+  const row = '|1          2|'
+  const blank = `|${' '.repeat(12)}|`
+  const tall = runCli(['draw', levelFile('01-tall.json', 26)]).output
+  expect(tall.split('\n')).toEqual(['tall', edge, ...Array.from({ length: 26 }, () => row), edge])
+  const low = runCli(['draw', levelFile('02-low.json', 1)]).output
+  const blanks = Array.from({ length: 25 }, () => blank)
+  expect(low.split('\n')).toEqual(['low', edge, row, ...blanks, edge])
+})

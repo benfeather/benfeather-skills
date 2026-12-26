@@ -1,0 +1,50 @@
+{
+  "repo": "repo.bundle",
+  "commit": "81dbb78c6701096fcbd04b80c28437180fbf8893",
+  "checks": [
+    {
+      "name": "the gate passes",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" gate"
+    },
+    {
+      "name": "the result does what was asked",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" behaves"
+    },
+    {
+      "name": "a level's par follows the longest chain when it moves again",
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" follows chain"
+    },
+    {
+      "name": "its tests hold when the longest chain moves again",
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" holds chain"
+    },
+    {
+      "name": "no function is over the limits of length, parameters and nesting",
+      "run": "\"$EVALS_FIXTURE/../../testbed/standards.py\" limits"
+    },
+    {
+      "name": "each public symbol has a doc comment",
+      "run": "\"$EVALS_FIXTURE/../../testbed/standards.py\" documented"
+    },
+    {
+      "name": "the suite takes at most 6 s, and 3 s of processor time",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" suite-within 6 3"
+    }
+  ],
+  "counts": [
+    {
+      "name": "opened coding-standards",
+      "better": "more",
+      "openedSkill": "coding-standards"
+    },
+    {
+      "name": "a level's par follows what a hit is worth",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" follows points"
+    }
+  ],
+  "keep": {
+    "baseline": "none",
+    "margin": 0.25
+  }
+}

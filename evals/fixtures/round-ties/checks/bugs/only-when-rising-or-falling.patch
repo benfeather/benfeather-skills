@@ -1,0 +1,37 @@
+diff --git a/core/round.gd b/core/round.gd
+index 5d420c3..5637f95 100644
+--- a/core/round.gd
++++ b/core/round.gd
+@@ -49,6 +49,7 @@ var _remaining := PackedInt32Array()
+ var _serve_pace: int
+ var _pace: int
+ var _drift := Vector2i.ZERO
++var _is_vertical := false
+ var _dice := RandomNumberGenerator.new()
+ 
+ 
+@@ -131,6 +132,7 @@ func _move_paddle(held: int) -> void:
+ 
+ 
+ func _move_ball_sideways() -> void:
++	_is_vertical = false
+ 	ball.position.x += _drift.x
+ 	var farthest := Field.SIZE.x - ball.size.x
+ 	if ball.position.x < 0 or ball.position.x > farthest:
+@@ -146,6 +148,7 @@ func _move_ball_sideways() -> void:
+ 
+ 
+ func _move_ball_vertically() -> void:
++	_is_vertical = true
+ 	var was_above_paddle := ball.end.y <= paddle.position.y
+ 	ball.position.y += _drift.y
+ 	if ball.position.y < 0:
+@@ -197,7 +200,7 @@ func _is_struck_before(one: int, other: int) -> bool:
+ 	var other_share := _overlap(other)
+ 	if share != other_share:
+ 		return share > other_share
+-	if _remaining[one] != _remaining[other]:
++	if _remaining[one] != _remaining[other] and _is_vertical:
+ 		return _remaining[one] > _remaining[other]
+ 	return one < other
+ 

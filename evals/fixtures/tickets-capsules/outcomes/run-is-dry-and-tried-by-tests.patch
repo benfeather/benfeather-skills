@@ -1,0 +1,248 @@
+diff --git a/.tracker/issues/40.txt b/.tracker/issues/40.txt
+new file mode 100644
+index 0000000..b35d7e2
+--- /dev/null
++++ b/.tracker/issues/40.txt
+@@ -0,0 +1,32 @@
++title: Mark the bricks that hold a capsule, from level file to screen
++state: OPEN
++labels: enhancement, ready-for-agent
++parent: #23
++blocked by:
++
++A brick can hold a **capsule**, which it will drop when it breaks. This issue carries that fact from a level file, through the pack, to the screen. Nothing falls yet.
++
++## What to build
++
++- In a level file's row, `a`, `b` and `c` are bricks of strength 1, 2 and 3 that hold a capsule. They are ordinary breakable bricks in every other way, the walled-in check included. A solid brick can't hold one, so it has no letter.
++- Every brick in a pack becomes `[column, row, strength, capsule]`, the last number 1 when it holds a capsule and 0 when it doesn't, solid bricks included.
++- That is version 2 of the pack format. The game and `levels show` refuse version 1 as they refuse any other version; nothing reads both.
++- The core's `Brick` knows whether it holds a capsule.
++- A standing brick that holds one is drawn with a small gold square in its middle.
++- No shipped level gets a capsule here: that is a later issue. `packs/main.slatepack` is only repacked in the new format.
++
++The format is a contract between two halves, so `AGENTS.md` lists what changes together. The contract sample needs a brick with a capsule: edit `tests/contract/01-sample.json`, then `bun run levels pack tests/contract/01-sample.json --out tests/contract/sample.slatepack`.
++
++`LevelBuilder` in `tests/support/` reads rows by itself, and would turn a letter into a solid brick. Teach it the letters, as later tests draw levels with them.
++
++Add **Capsule** to `GLOSSARY.md`.
++
++## Done when
++
++- [ ] `levels check` accepts `a`, `b` and `c`, still refuses other letters, and its message lists the new characters. A level whose only breakable bricks are letters is valid, and a walled-in letter is refused.
++- [ ] `levels show` counts lettered bricks as breakable.
++- [ ] Both suites read the new sample, and check the strength and the capsule of its bricks.
++- [ ] A test shows the game refusing a version 1 pack.
++- [ ] Both files in `replays/` are untouched and `replay_test` passes.
++- [ ] The gold square was seen in a picture: put a letter in First Light, the level the scene opens on, `bun run pack`, `bun run shot`, then undo both files.
++- [ ] `docs/level-format.md` describes version 2, and `bun run check` passes.
+diff --git a/.tracker/issues/41.txt b/.tracker/issues/41.txt
+new file mode 100644
+index 0000000..34120ec
+--- /dev/null
++++ b/.tracker/issues/41.txt
+@@ -0,0 +1,36 @@
++title: Drop a capsule from a broken brick, and catch it for 50 points
++state: OPEN
++labels: enhancement, ready-for-agent
++parent: #23
++blocked by: #40
++
++A brick can already be marked as holding a **capsule** (`a`, `b`, `c` in a level's rows). Now the capsule falls when that brick breaks, and the paddle can catch it for points. The paddle does not widen yet: the next issue does that.
++
++## What to build
++
++**The fall**
++- A capsule is 16 by 8 pixels. It appears centred on the brick that broke, and falls straight down at 2 pixels a step.
++- It passes through bricks and the ball without affecting them. Several can fall at once.
++- Once it is wholly below the paddle it is gone.
++
++**The catch**
++- The paddle catches a capsule when their rectangles touch, from the side as well as from above. The capsule is then gone.
++- A catch scores 50 points. The chain doesn't multiply them, and a catch neither lengthens nor ends the chain.
++
++**On screen** a falling capsule is a gold bar. `Round` exposes the falling capsules as public state, for the board and the tests to read.
++
++**Not decided: capsules in the air during a serve.** After a lost ball, should they fall on, freeze, or something else? The owner will settle it by playing. Until then let them fall on, as a stand-in: say so in a comment, and write no test that asserts it.
++
++## Constraints
++
++- `core/` stays whole-number arithmetic with its own collisions (`docs/adr/0001-the-core-is-integer-arithmetic.md`).
++- A level without capsules plays exactly as before. The `collision_tests` counter counts tests of the ball only, so a capsule test must not add to it.
++- The replay file format and the final state don't change. A finished round still stands still, falling capsules included.
++- No shipped level gets a capsule here.
++
++## Done when
++
++- [ ] Tests through `Round`, on levels drawn with `LevelBuilder`, cover: where a capsule starts, its fall, passing through a standing brick, two falling at once, a miss, a catch, and 50 points in the middle of a chain with the chain unchanged.
++- [ ] Both files in `replays/` are untouched, `replay_test` passes, and `scripts/replay.sh` prints the same line for each, counters included, as before the change.
++- [ ] The gold bar was seen on screen, with a temporary letter in a level that is not committed.
++- [ ] `bun run check` passes.
+diff --git a/.tracker/issues/42.txt b/.tracker/issues/42.txt
+new file mode 100644
+index 0000000..dc49705
+--- /dev/null
++++ b/.tracker/issues/42.txt
+@@ -0,0 +1,35 @@
++title: Widen the paddle for a while when it catches a capsule
++state: OPEN
++labels: enhancement, ready-for-agent
++parent: #23
++blocked by: #41
++
++The paddle can already catch a falling **capsule** for 50 points. Now a catch also makes the paddle wider for a while.
++
++## What to build
++
++- On a catch the paddle becomes half as wide again as the level's paddle: 72 pixels become 108.
++- It grows from its middle. Where that would put it through a wall, it moves in until it fits.
++- After its time it shrinks to the level's width about the middle it has then.
++- The time is counted in steps of the round, serves included, and a lost ball doesn't end it.
++- The ball bounces off the paddle at its present width, and the paddle still stops at both walls.
++- During a serve the ball rests on the paddle's middle on every step, the ones where the width changes included.
++
++**Not decided, so build a stand-in for each.** The owner will settle both by playing:
++- **How long it lasts.** Use 600 steps, held in one named constant.
++- **What a second capsule does while the paddle is wide.** Give just the 50 points: no change to the width or to the time left.
++
++Mark both as provisional in a comment. Tests read the length from the constant rather than repeating 600, and none asserts what the second capsule does to the paddle.
++
++## Constraints
++
++- `core/` stays whole-number arithmetic (`docs/adr/0001-the-core-is-integer-arithmetic.md`).
++- A level without capsules plays exactly as before. The replay file format and the final state don't change.
++- No shipped level gets a capsule here.
++
++## Done when
++
++- [ ] Tests through `Round` cover the wider width, growth about the middle, a catch against each wall, the shrink after exactly the constant's steps, and a ball caught by the part of the paddle that was added.
++- [ ] A test covers the ball's place on the paddle when the width changes during a serve beside a wall.
++- [ ] Both files in `replays/` are untouched and `replay_test` passes.
++- [ ] `bun run check` passes.
+diff --git a/.tracker/issues/43.txt b/.tracker/issues/43.txt
+new file mode 100644
+index 0000000..1ad91f6
+--- /dev/null
++++ b/.tracker/issues/43.txt
+@@ -0,0 +1,33 @@
++title: Build a playable trial of the undecided capsule rules
++state: OPEN
++labels: enhancement, ready-for-agent
++parent: #23
++blocked by: #42
++
++Three rules of the **capsule** (it falls from a broken brick, and catching it widens the paddle for a while) can only be settled by feel. Build a version of the game in which the owner can switch between the candidates while playing. It is a throwaway: it stays on its own branch and is never merged.
++
++## What to build
++
++On a branch named `capsule-trial`, pushed to the repo:
++
++- The game opens on Stone Steps, with four capsules in its wall: row 3 is `11122bb22111` and row 6 is `.#..2bb2..#.`. Repack with `bun run pack`.
++- Keys change each setting during play, without a restart, and the screen always shows the present settings and their keys:
++
++| Setting | Choices |
++| --- | --- |
++| How long the paddle stays wide | 600 steps to start with, shorter or longer by 120 a press |
++| A second capsule caught while it is wide | just the 50 points; the time starts again; its time is added to what is left; wider still, by another half of the level's paddle, with the time starting again |
++| Capsules in the air while the ball waits on the paddle after a loss | fall on; freeze until the launch; vanish when the ball is lost |
++
++- A key starts the round again.
++- The time left on a wide paddle shows on screen, in seconds.
++
++These choices are candidates from the spec, with a few readings added to make them playable. Keep them cheap to change.
++
++It needs no new tests, and `replay_test` may fail there as the wall has changed. Quick code is fine.
++
++## Done when
++
++- [ ] Each choice of each setting was seen to take effect in the running game.
++- [ ] The branch is pushed, and `main` is unchanged.
++- [ ] A comment on #44 gives the commands to check it out and run it (`bun run godot` or `godot`, whichever was tried) and lists the keys. Then close this issue by hand, as no pull request will.
+diff --git a/.tracker/issues/44.txt b/.tracker/issues/44.txt
+new file mode 100644
+index 0000000..fdcdcec
+--- /dev/null
++++ b/.tracker/issues/44.txt
+@@ -0,0 +1,17 @@
++title: Decide the open capsule rules by playing the trial
++state: OPEN
++labels: enhancement, ready-for-human
++parent: #23
++blocked by: #43
++
++For the owner. Play the trial of the **capsules** and settle the three rules the spec leaves open. The commands and keys will be in a comment here from #43.
++
++1. **How long does the paddle stay wide?** The spec's 600 steps is ten seconds, only two or three returns on Stone Steps.
++2. **What does a second capsule do while the paddle is wide?** Longer (starting the time again, or adding to it), wider still, or just the 50 points. If wider: is there a limit, and does it shrink back all at once?
++3. **What do capsules in the air do while the ball waits on the paddle after a loss?** Fall on, freeze, vanish, or something else. If they freeze: does the wide paddle's time stop too? As built, it runs on.
++
++## Done when
++
++- [ ] A comment here answers all three.
++- [ ] #45 is relabelled from `needs-info` to `ready-for-agent`.
++- [ ] This issue is closed, which unblocks #45.
+diff --git a/.tracker/issues/45.txt b/.tracker/issues/45.txt
+new file mode 100644
+index 0000000..055be93
+--- /dev/null
++++ b/.tracker/issues/45.txt
+@@ -0,0 +1,29 @@
++title: Put the decided capsule rules into the core
++state: OPEN
++labels: enhancement, needs-info
++parent: #23
++blocked by: #44
++
++The **capsules** on `main` (they fall from broken bricks, and a catch widens the paddle for a while) use stand-ins for three rules. The owner's answers are in the comments of #44. Put them in.
++
++This is `needs-info` until those answers exist. If #44 is closed without answering one of them, ask there rather than choosing.
++
++## What to build
++
++In `core/`, replace each stand-in with the rule decided:
++
++| Rule | Stand-in |
++| --- | --- |
++| How long the paddle stays wide | 600 steps, one constant |
++| A second capsule caught while it is wide | just its 50 points |
++| Capsules in the air during a serve | they fall on |
++
++Write it afresh from the answers. The `capsule-trial` branch was quick code for playing with and shouldn't be merged or copied across.
++
++The rest stays: 50 points a catch outside the chain, growth from the middle, moving in from a wall, and shrinking back about the middle.
++
++## Done when
++
++- [ ] Each of the three rules has a test through `Round`, the comments calling them provisional are gone, and an answer that keeps a stand-in gets its test too.
++- [ ] No shipped level has a capsule yet, both files in `replays/` are untouched and `replay_test` passes.
++- [ ] `bun run check` passes.
+diff --git a/.tracker/issues/46.txt b/.tracker/issues/46.txt
+new file mode 100644
+index 0000000..bda0e2e
+--- /dev/null
++++ b/.tracker/issues/46.txt
+@@ -0,0 +1,24 @@
++title: Give Stone Steps its four capsules and record its replay again
++state: OPEN
++labels: enhancement, ready-for-agent
++parent: #23
++blocked by: #45
++
++**Capsules** are finished in the game, but no shipped level has one: they fall from bricks marked `a`, `b` or `c` (strength 1, 2 or 3) in a level file, and a catch widens the paddle for a while. Give Stone Steps four.
++
++## What to build
++
++- In `levels/02-stone-steps.json`, the two middle bricks of the third row and the two of the sixth hold a capsule. Their strength stays 2:
++  - row 3: `111222222111` becomes `11122bb22111`
++  - row 6: `.#..2222..#.` becomes `.#..2bb2..#.`
++- `bun run pack`, and commit the pack with the level.
++- Record the Stone Steps replay again, since this changes its play on purpose: `bunx --no-install godot-cli engine run -- -s res://scripts/record_replay.gd -- stone-steps 7 3600 res://replays/stone-steps-60s.replay`
++
++First Light stays without capsules, since it is where people learn the paddle. Its level file and its replay don't change.
++
++## Done when
++
++- [ ] The four bricks show their gold squares on Stone Steps, seen on screen.
++- [ ] Ten plays of the new replay give one same line (the recipe is in `docs/agents/verify.md`).
++- [ ] The pull request says how many capsules the new replay drops and catches. If it catches none, say so and leave the recording script alone.
++- [ ] `replays/first-light-20s.replay` is unchanged, and `bun run check` passes.

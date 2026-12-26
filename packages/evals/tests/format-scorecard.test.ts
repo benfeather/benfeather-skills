@@ -25,6 +25,8 @@ function summary(condition: string, meanScore: number | null): ConditionSummary 
     checks: [],
     medianTurns: 4,
     medianTokens: { input: 1000, output: 100 },
+    medianCostUsd: 0.1,
+    medianProductWords: null,
     activationRate: condition === 'none' ? null : 1,
     unknownActivations: 0,
     reach:

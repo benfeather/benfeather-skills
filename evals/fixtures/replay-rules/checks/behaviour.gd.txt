@@ -1,0 +1,135 @@
+extends GutTest
+## A replay played by the rules its file names.
+
+const ROWS: Array[String] = ["111111111111", "111111111111", "111111111111"]
+
+
+func test_a_rule_left_out_is_the_games_own() -> void:
+	var fallen := _played({"max_chain": 2}, "1 launch, 400 none")
+	assert_eq(fallen.lives, 2)
+	var start := _played({"lives": 9}, "1 none").paddle.position.x
+	assert_eq(_played({"lives": 9}, "7 left").paddle.position.x, start - 7 * 600)
+	assert_eq(_first_points({"lives": 9}), 10)
+
+
+func test_a_round_has_the_lives_named() -> void:
+	assert_eq(_played({"lives": 1}, "1 launch, 400 none").phase, Round.Phase.LOST)
+	assert_eq(_played({"lives": 5}, "1 launch, 400 none").lives, 4)
+	assert_eq(_played({"lives": 5}, "1 none").lives, 5)
+
+
+func test_the_paddle_moves_at_the_speed_named() -> void:
+	var start := _played({}, "1 none").paddle.position.x
+	assert_eq(_played({"paddle_speed": 250}, "7 right").paddle.position.x, start + 7 * 250)
+	assert_eq(_played({"paddle_speed": 900}, "1 launch, 7 left").paddle.position.x, start - 7 * 900)
+
+
+func test_the_ball_gains_the_speed_named_at_the_paddle() -> void:
+	var inputs := _rally(190)
+	var slow := _played({"speed_gain": 1}, inputs)
+	var fast := _played({"speed_gain": 200}, inputs)
+	var level := LevelBuilder.from_rows(ROWS)
+	assert_eq(slow.lives, fast.lives, "neither fell")
+	assert_almost_eq(_step_length(slow), float(level.ball_speed), 5.0)
+	assert_almost_eq(_step_length(fast), float(level.ball_speed + 200), 5.0)
+
+
+func test_a_hit_and_a_chain_score_as_named() -> void:
+	assert_eq(_first_points({"hit_points": 7}), 7)
+	var level := LevelBuilder.from_rows(["11........11", "111111111111"])
+	var flat := _opened({"max_chain": 1, "hit_points": 3}, _rally(900)).play(level)
+	var broken := 16 - flat.bricks_left
+	assert_gt(broken, 1)
+	assert_eq(flat.score, 3 * broken)
+
+
+func test_a_replay_without_rules_is_as_before() -> void:
+	var level := LevelBuilder.from_rows(ROWS)
+	var recorded := Replay.new()
+	recorded.level_id = "scratch"
+	recorded.seed_value = 4
+	recorded.add_step(Round.Held.LAUNCH)
+	var live := Round.new(level, 4)
+	live.step(Round.Held.LAUNCH)
+	var text := recorded.to_text(live)
+	assert_does_not_have(JSON.parse_string(text), "rules")
+	assert_eq(_read(text).to_text(live), text)
+
+
+func test_the_rules_named_are_written_back() -> void:
+	var named := {"lives": 3, "max_chain": 8, "paddle_speed": 250}
+	var opened := _opened(named, "1 launch, 90 left")
+	var played := opened.play(LevelBuilder.from_rows(ROWS))
+	var text := opened.to_text(played)
+	var fields: Dictionary = JSON.parse_string(text)
+	var written: Dictionary = fields["rules"]
+	assert_eq(written.size(), named.size())
+	for rule: String in named:
+		assert_eq(written.get(rule), float(named[rule]), rule)
+	assert_false("8.0" in text, "a whole number is written as one")
+	var again := _read(text).play(LevelBuilder.from_rows(ROWS))
+	assert_eq(Replay.final_state(again), Replay.final_state(played))
+
+
+func test_a_wrong_rule_is_refused_with_an_error() -> void:
+	for wrong: Variant in [
+		{"gravity": 3},
+		{"lives": 3, "START_LIVES": 3},
+		{"lives": 0},
+		{"speed_gain": -10},
+		{"max_chain": 2.5},
+		{"hit_points": "10"},
+		{"lives": null},
+		["lives"],
+		5,
+	]:
+		assert_null(_opened(wrong), str(wrong))
+	for each: GutTrackedError in get_errors():
+		each.handled = true
+	assert_gt(get_errors().size(), 8, "each is logged")
+
+
+func _played(rules: Dictionary, inputs: String) -> Round:
+	return _opened(rules, inputs).play(LevelBuilder.from_rows(ROWS))
+
+
+func _opened(rules: Variant, inputs := "1 launch") -> Replay:
+	return _read(
+		JSON.stringify({"level": "scratch", "seed": 2, "rules": rules, "inputs": inputs})
+	)
+
+
+func _read(text: String) -> Replay:
+	var path := "res://.tmp/hidden.replay"
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+	return Replay.open(path)
+
+
+## The controls of a play that keeps the ball up, recorded by a round of the game's own rules.
+func _rally(steps: int) -> String:
+	var level := LevelBuilder.from_rows(ROWS)
+	var live := Round.new(level, 2)
+	var recorded := Replay.new()
+	for _step in steps:
+		var held := Autopilot.follow(live, 0.3)
+		recorded.add_step(held)
+		live.step(held)
+	var fields: Dictionary = JSON.parse_string(recorded.to_text(live))
+	return fields["inputs"]
+
+
+## The points of the first brick that a launched ball breaks.
+func _first_points(rules: Dictionary) -> int:
+	for steps in range(60, 200):
+		var played := _played(rules, "1 launch, %d none" % steps)
+		if played.score > 0:
+			return played.score
+	return 0
+
+
+func _step_length(played: Round) -> float:
+	var start := played.ball.position
+	played.step(0)
+	return Vector2(played.ball.position - start).length()

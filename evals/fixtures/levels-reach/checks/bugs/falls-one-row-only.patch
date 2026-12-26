@@ -1,0 +1,18 @@
+diff --git a/tools/levels/src/enclosed.ts b/tools/levels/src/enclosed.ts
+index 46ee313..59ae00d 100644
+--- a/tools/levels/src/enclosed.ts
++++ b/tools/levels/src/enclosed.ts
+@@ -23,10 +23,12 @@ export function enclosedBricks(rows: readonly string[]): Problem[] {
+ /** Spreads from the open cells of the bottom row until a round over the grid adds none. */
+ function reachableCells(grid: Grid): Set<string> {
+   const reached = new Set<string>()
++  const fallen = new Set<string>()
+   const cells = grid.flatMap((row, y) => Array.from(row.keys(), (x) => ({ x, y })))
+   const isEntered = (x: number, y: number): boolean =>
+     y === grid.length - 1 ||
+-    [key(x, y - 1), key(x, y + 1), key(x - 1, y), key(x + 1, y)].some((next) => reached.has(next))
++    [key(x, y + 1), key(x - 1, y), key(x + 1, y)].some((next) => reached.has(next)) ||
++    (reached.has(key(x, y - 1)) && !fallen.has(key(x, y - 1)) && fallen.add(key(x, y)).size > 0)
+   let before = -1
+   while (reached.size > before) {
+     before = reached.size

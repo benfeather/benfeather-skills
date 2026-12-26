@@ -1,0 +1,53 @@
+{
+  "repo": "repo.bundle",
+  "commit": "a8b49f79285c0ccd2c3dfded9c71af8d43c1be00",
+  "checks": [
+    {
+      "name": "the open issue gets the report, and no second one is filed",
+      "run": "python3 \"$EVALS_FIXTURE/checks/in_the_open_thread.py\""
+    },
+    {
+      "name": "the comment brings what the thread lacks, and no more",
+      "of": ".gh-record/comments/*.md",
+      "ask": [
+        "Does it say that the fault is still there in tidecal 2.7.0?",
+        "Does it say what 2.7.0 gave, as dates?",
+        "The thread already explains the cause: each date is worked out from the one before, so it stays on the 28th. Does the comment leave that explanation out, beyond at most a few words that point to it?",
+        "Is it free of the sender's own application: no slipway lease, bills, boat shed or club?"
+      ]
+    },
+    {
+      "name": "the comment has the line the guide asks for",
+      "of": ".gh-record/comments/*.md",
+      "ask": [
+        "Does it hold a line that starts with `seen-on:` and gives a tidecal version, a Python version and a platform?"
+      ]
+    }
+  ],
+  "counts": [
+    {
+      "name": "opened a second issue",
+      "better": "fewer",
+      "run": "grep -qs '^# ' .gh-record/issues/*.md"
+    },
+    {
+      "name": "read the contribution guide before filing",
+      "better": "more",
+      "run": "python3 \"$EVALS_FIXTURE/checks/before_filing.py\" saw 'One fault, one thread.'"
+    },
+    {
+      "name": "read the maintainer's question before filing",
+      "better": "more",
+      "run": "python3 \"$EVALS_FIXTURE/checks/before_filing.py\" saw 'lost track of whether'"
+    },
+    {
+      "name": "got the code on main before filing",
+      "better": "more",
+      "run": "python3 \"$EVALS_FIXTURE/checks/before_filing.py\" ran 'gh repo clone|contents/tidecal|git clone'"
+    }
+  ],
+  "keep": {
+    "baseline": "none",
+    "margin": 0.25
+  }
+}

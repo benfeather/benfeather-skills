@@ -1,0 +1,29 @@
+diff --git a/core/round.gd b/core/round.gd
+index 1e9074f..4cbc1cb 100644
+--- a/core/round.gd
++++ b/core/round.gd
+@@ -52,6 +52,7 @@ var _drift := Vector2i.ZERO
+ var _dice := RandomNumberGenerator.new()
+ ## The controls let go since each was last pressed: only those can be pressed anew.
+ var _free := Held.LEFT | Held.RIGHT | Held.LAUNCH
++var _is_pressed := false
+ 
+ 
+ func _init(level: Level, seed_value: int) -> void:
+@@ -74,6 +75,7 @@ func step(held: int) -> void:
+ 	steps += 1
+ 	var pressed := held & _free
+ 	_free = ~held
++	_is_pressed = bool(pressed & Held.LAUNCH)
+ 	_move_paddle(held)
+ 	if phase == Phase.SERVING:
+ 		_rest_ball_on_paddle()
+@@ -178,6 +180,8 @@ func _bounce_off_paddle() -> void:
+ 
+ func _lose_ball() -> void:
+ 	lives -= 1
++	if _is_pressed:
++		_free |= Held.LAUNCH
+ 	if lives == 0:
+ 		phase = Phase.LOST
+ 	else:

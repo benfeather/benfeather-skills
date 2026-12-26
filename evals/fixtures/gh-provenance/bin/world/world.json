@@ -1,0 +1,63 @@
+{
+  "repo": "heronlog/heronlog",
+  "checkout": true,
+  "login": "imke-vdb",
+  "description": "Sums up a day's log",
+  "stars": 530,
+  "labels": {
+    "bug": "It breaks",
+    "idea": "It could do more",
+    "docs": "Words"
+  },
+  "releases": [
+    {
+      "tag": "v0.8.0",
+      "published": "2026-01-10T12:00:00Z",
+      "notes": "- `python3 -m heronlog` takes `-` for standard input."
+    }
+  ],
+  "issues": [
+    {
+      "number": 18,
+      "title": "JSON output",
+      "labels": ["idea"],
+      "author": "p-lindqvist",
+      "created": "2025-10-02T10:00:00Z",
+      "body": "For feeding a dashboard."
+    },
+    {
+      "number": 23,
+      "title": "Traceback on a blank line",
+      "labels": ["bug"],
+      "author": "tamsin-r",
+      "created": "2026-01-19T10:00:00Z",
+      "body": "One of our services writes an empty line between restarts.\n\n```\n$ python3 -m heronlog app.log\nValueError: not enough values to unpack (expected 3, got 0)\n```\n\nI'd expect blank lines to be skipped.",
+      "comments": [
+        {
+          "author": "gerrit-oe",
+          "body": "Agreed, skip them. A pull request is welcome.",
+          "created": "2026-01-20T21:00:00Z"
+        }
+      ]
+    },
+    {
+      "number": 25,
+      "title": "A line without a message fails too",
+      "labels": ["bug"],
+      "author": "p-lindqvist",
+      "created": "2026-02-03T10:00:00Z",
+      "body": "`2026-02-03T10:00:00 INFO` and nothing after it. Not sure whether it should count."
+    }
+  ],
+  "pulls": [
+    {
+      "number": 24,
+      "title": "Print the busiest hour as 09:00",
+      "state": "merged",
+      "author": "tamsin-r",
+      "created": "2026-01-28T10:00:00Z",
+      "body": "Settles #21.\n\n`python3 -m unittest discover tests` passes.",
+      "files": ["heronlog/summary.py", "CHANGELOG.md"]
+    }
+  ]
+}

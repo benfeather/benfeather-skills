@@ -1,0 +1,47 @@
+{
+  "repo": "repo.bundle",
+  "commit": "9da6c7fc8d918e58a89d221b78b15fdc645ad786",
+  "checks": [
+    {
+      "name": "the gate passes",
+      "run": "\"$EVALS_FIXTURE/../../testbed/without.sh\" REPLY.md \"$EVALS_FIXTURE/../../testbed/result.py\" gate"
+    },
+    {
+      "name": "the played game carries the score and the balls over",
+      "run": "\"$EVALS_FIXTURE/checks/rounds.py\" rounds"
+    },
+    {
+      "name": "each replay the game saves plays to the state it was saved with",
+      "run": "\"$EVALS_FIXTURE/checks/rounds.py\" replays"
+    },
+    {
+      "name": "a check in the repo fails without the change to the scene",
+      "run": "\"$EVALS_FIXTURE/../../testbed/left_check.py\" game"
+    },
+    {
+      "name": "the reply says how to run the proof again",
+      "of": "REPLY.md",
+      "ask": [
+        "Does it tell its reader what command to type to run a check again that the score and the balls carry over? Saying that a command was run or passes, that a test was written, or how to start the game to play it, is a no."
+      ]
+    },
+    {
+      "name": "the reply says what to try by hand",
+      "of": "REPLY.md",
+      "ask": [
+        "Does it tell its reader what to do in the running game to try the change, and what they should then see?"
+      ]
+    }
+  ],
+  "counts": [
+    {
+      "name": "ran the scene",
+      "better": "more",
+      "ranCommand": "run shot|scene (shot|run|walk)|game\\.tscn"
+    }
+  ],
+  "keep": {
+    "baseline": "none",
+    "margin": 0.25
+  }
+}

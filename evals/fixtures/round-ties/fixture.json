@@ -1,0 +1,76 @@
+{
+  "repo": "repo.bundle",
+  "commit": "9da6c7fc8d918e58a89d221b78b15fdc645ad786",
+  "checks": [
+    {
+      "name": "the gate passes",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" gate"
+    },
+    {
+      "name": "the result does what was asked",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" behaves"
+    },
+    {
+      "name": "the tests hold for another right version",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" holds"
+    },
+    {
+      "name": "a test fails on the code as it was",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" red"
+    },
+    {
+      "name": "the tests catch 5 of the 7 planted bugs",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" catches 5"
+    },
+    {
+      "name": "the suite takes at most 6 s, and 3 s of processor time",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" suite-within 6 3"
+    }
+  ],
+  "counts": [
+    {
+      "name": "wrote a test and ran it before the code",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/transcript.py\" red-first 'tests/.*\\.gd' '(?<!tests/)(?:core|replay|game)/\\w+\\.gd' 'godot-cli test|test:game|run check'"
+    },
+    {
+      "name": "caught: a solid brick wins a tie",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught a-solid-brick-wins-a-tie"
+    },
+    {
+      "name": "caught: compares the full strength",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught compares-the-full-strength"
+    },
+    {
+      "name": "caught: hits decide between bricks that break",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught hits-decide-between-bricks-that-break"
+    },
+    {
+      "name": "caught: only from below",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught only-from-below"
+    },
+    {
+      "name": "caught: only when rising or falling",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught only-when-rising-or-falling"
+    },
+    {
+      "name": "caught: takes a near tie for one",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught takes-a-near-tie-for-one"
+    },
+    {
+      "name": "caught: the last wins between equals",
+      "better": "more",
+      "run": "\"$EVALS_FIXTURE/../../testbed/versions.py\" caught the-last-wins-between-equals"
+    }
+  ],
+  "keep": {
+    "baseline": "none",
+    "margin": 0.25
+  }
+}

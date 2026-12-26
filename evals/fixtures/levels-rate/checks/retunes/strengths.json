@@ -1,0 +1,10 @@
+{
+  "edits": [
+    {
+      "among": ["tools/levels/src/level.ts", "tools/levels/src/*.ts"],
+      "find": "'123'",
+      "put": "'12345'"
+    }
+  ],
+  "had": 31
+}

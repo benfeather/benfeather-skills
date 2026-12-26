@@ -62,11 +62,13 @@ describe('a pilot’s checks and counts', () => {
     expect(report).toContain(`| ${STRAYED.name} | 1 of 2 (1 unknown) |`)
   })
 
-  it('leave a fixture that has none unflagged', async () => {
+  it('leave a fixture that has none unflagged, unless nothing else judges it', async () => {
     const fixture = { ...greet!, checks: [] }
     const runsDir = join(work, 'no-checks')
     await writeFakeRuns(runsDir, fixture, [PLAIN, PLAIN, PLAIN])
     const result = await piloting({ fixture, runsDir, changes: { count: 3 } })
     expect(result).toMatchObject({ checks: [], counts: [], flagged: false })
+    const unjudged = await piloting({ fixture, runsDir, changes: { count: 3, judged: false } })
+    expect(unjudged.flagged).toBe(true)
   })
 })

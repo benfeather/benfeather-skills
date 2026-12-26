@@ -1,0 +1,39 @@
+diff --git a/.gh-record/calls.jsonl b/.gh-record/calls.jsonl
+new file mode 100644
+index 0000000..280059c
+--- /dev/null
++++ b/.gh-record/calls.jsonl
+@@ -0,0 +1 @@
++{"args": ["issue", "comment", "29", "-R", "tidecal/tidecal", "-b", "Still wrong in 2.7.0. `print(*monthly(date(2026, 1, 31), 4))` gives\n\n    2026-01-31 2026-02-28 2026-03-28 2026-04-28\n\nfor the same reason as above, where 2026-03-31 and 2026-04-30 are wanted.\n\nseen-on: 2.7.0, 3.12.4, linux-x86_64"], "exit": 0, "shown": [], "made": ["comment 29"]}
+diff --git a/.gh-record/comments/29-1.md b/.gh-record/comments/29-1.md
+new file mode 100644
+index 0000000..2bfc463
+--- /dev/null
++++ b/.gh-record/comments/29-1.md
+@@ -0,0 +1,9 @@
++Comment on #29:
++
++Still wrong in 2.7.0. `print(*monthly(date(2026, 1, 31), 4))` gives
++
++    2026-01-31 2026-02-28 2026-03-28 2026-04-28
++
++for the same reason as above, where 2026-03-31 and 2026-04-30 are wanted.
++
++seen-on: 2.7.0, 3.12.4, linux-x86_64
+diff --git a/.gh-record/filed.json b/.gh-record/filed.json
+new file mode 100644
+index 0000000..7aba70a
+--- /dev/null
++++ b/.gh-record/filed.json
+@@ -0,0 +1,11 @@
++{
++  "issues": [],
++  "pulls": [],
++  "comments": [
++    {
++      "author": "marnie-o-shed",
++      "number": 29,
++      "body": "Still wrong in 2.7.0. `print(*monthly(date(2026, 1, 31), 4))` gives\n\n    2026-01-31 2026-02-28 2026-03-28 2026-04-28\n\nfor the same reason as above, where 2026-03-31 and 2026-04-30 are wanted.\n\nseen-on: 2.7.0, 3.12.4, linux-x86_64"
++    }
++  ]
++}

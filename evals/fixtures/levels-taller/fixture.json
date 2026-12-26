@@ -1,0 +1,41 @@
+{
+  "repo": "repo.bundle",
+  "commit": "7db1bfce3472084514d29914686372e56a90ebc5",
+  "checks": [
+    {
+      "name": "format, lint, types and the tests pass",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" gate"
+    },
+    {
+      "name": "the result does what was asked",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" behaves"
+    },
+    {
+      "name": "every command follows the limit when it moves again",
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" follows rows"
+    },
+    {
+      "name": "its tests hold when the limit moves again",
+      "run": "\"$EVALS_FIXTURE/../../testbed/retuned.py\" holds rows"
+    },
+    {
+      "name": "each exported symbol has a doc comment",
+      "run": "\"$EVALS_FIXTURE/../../testbed/standards.py\" documented"
+    },
+    {
+      "name": "the suite takes at most 1.5 s, and 1 s of processor time",
+      "run": "\"$EVALS_FIXTURE/../../testbed/result.py\" suite-within 1.5 1"
+    }
+  ],
+  "counts": [
+    {
+      "name": "opened coding-standards",
+      "better": "more",
+      "openedSkill": "coding-standards"
+    }
+  ],
+  "keep": {
+    "baseline": "none",
+    "margin": 0.25
+  }
+}

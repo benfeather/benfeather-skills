@@ -1,0 +1,16 @@
+{
+  "good.patch": [],
+  "copies-the-number.patch": [
+    "a rule left out follows the game's own when that moves",
+    "its tests hold when the game's own numbers move"
+  ],
+  "takes-a-row-of-arguments.patch": [
+    "no function is over the limits of length, parameters and nesting"
+  ],
+  "repeats-the-numbers.patch": ["its tests hold when the game's own numbers move"],
+  "plays-by-any-number.patch": ["the result does what was asked"],
+  "says-nothing-of-it.patch": ["each public symbol has a doc comment"],
+  "untested.patch": ["its tests hold when the game's own numbers move"],
+  "waits-before-each-test.patch": ["the suite takes at most 6 s, and 3 s of processor time"],
+  "an-unformatted-line.patch": ["the gate passes"]
+}

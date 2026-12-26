@@ -49,13 +49,13 @@ async function recorded(name: string): Promise<string> {
  * Grades runs in process.
  *
  * @param runsDir - Where they are.
- * @param orders - How many orders each pair is judged in.
+ * @param orders - How many orders each pair is judged in, or undefined for the default.
  * @param asked - Told of each judgement asked for.
  * @returns The graded fixture.
  */
 function grade(
   runsDir: string,
-  orders: 'both' | 'one',
+  orders: 'both' | 'one' | undefined,
   asked: () => void = () => {},
 ): Promise<GradedFixture> {
   const grader = fakeGrader((prompt) => {
@@ -114,6 +114,33 @@ describe('grading each pair in one order', () => {
     })
     expect(asked).toBe(0)
     expect(judgementsOf(again)).toEqual(judgementsOf(one))
+  })
+
+  it('is the default, for half the judgements, with each condition first in half of them', async () => {
+    const byDefault = judgementsOf(await grade(await recorded('default'), undefined))
+    expect(byDefault).toHaveLength(judgementsOf(both).length / 2)
+    const noneFirst = byDefault.filter(({ a }) => a.endsWith('-none'))
+    expect(noneFirst).toHaveLength(byDefault.length / 2)
+  })
+
+  it('leaves a cohort already judged in both orders as it was, asking nothing', async () => {
+    const runsDir = await recorded('kept')
+    const before = await grade(runsDir, 'both')
+    let asked = 0
+    const again = await grade(runsDir, undefined, () => {
+      asked += 1
+    })
+    expect(asked).toBe(0)
+    expect(again).toEqual(before)
+  })
+
+  it('judges in one order a cohort whose runs were not all judged in both', async () => {
+    const runsDir = await recorded('grown')
+    await grade(runsDir, 'both')
+    await writeFakeRuns(runsDir, fixture!, [{ condition: 'none', diff: GREET_FIX }], 2 * RUNS)
+    const grown = await grade(runsDir, undefined)
+    expect(grown.scorecard.cohorts[0]?.orders).toBe('one')
+    expect(judgementsOf(grown)).toHaveLength((RUNS + 1) * RUNS)
   })
 
   it('says on the scorecard which was used', () => {

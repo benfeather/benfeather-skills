@@ -1,0 +1,10 @@
+{
+  "edits": [
+    {
+      "among": ["tools/levels/src/level.ts", "tools/levels/src/*.ts"],
+      "find": "(MAX_ROWS\\s*=\\s*)(?:16|20)\\b",
+      "put": "\\g<1>26"
+    }
+  ],
+  "had": 33
+}

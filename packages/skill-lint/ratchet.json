@@ -62,10 +62,6 @@
   "orchestrator": {
     "unslop-26": ["harness"]
   },
-  "pr": {
-    "unslop-13": ["-"],
-    "unslop-33": ["etc."]
-  },
   "prototype": {
     "unslop-33": ["→", "→", "→", "→", "etc.", "e.g.", "e.g.", "e.g.", "e.g.", "e.g.", "e.g."]
   },

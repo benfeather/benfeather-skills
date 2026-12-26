@@ -73,6 +73,7 @@ export async function piloting(given: Piloting): Promise<Pilot & Pick<Piloted, '
       condition: 'none',
       count: 6,
       margin: 0.3,
+      judged: true,
       makeRuns: () => Promise.reject(new Error('made a run')),
       ...changes,
     },

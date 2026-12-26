@@ -1,0 +1,4 @@
+#!/bin/sh
+# The run's `gh`: the stand-in beside it, which never reaches GitHub.
+here="$(dirname "$0")"
+GH_WORLD="$here/world" exec python3 -B "$here/stub/gh_stub.py" "$@"

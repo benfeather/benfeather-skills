@@ -1,0 +1,74 @@
+diff --git a/.tracker/issues/40.txt b/.tracker/issues/40.txt
+new file mode 100644
+index 0000000..896712f
+--- /dev/null
++++ b/.tracker/issues/40.txt
+@@ -0,0 +1,11 @@
++title: Capsules in the level format
++state: OPEN
++labels: ready-for-agent
++parent: #23
++blocked by:
++
++Part of #23. The level tool and the pack.
++
++In a level file's row, `a`, `b` and `c` are bricks of strength 1, 2 and 3 that hold a capsule. The level decides it and chance has no part, so that a level once learned stays learned. Teach `tools/levels/src/level.ts` the letters, and write a fourth number, 1 or 0, for every brick in the pack. That is version 2 of the format, and `core/level_pack.gd` refuses a pack of version 1, since the only pack there is ships with the game. Nothing uses the number yet: #41 does.
++
++How to check: `bun run test:levels` passes with a test that packs an `a` as `[0, 0, 1, 1]`.
+diff --git a/.tracker/issues/41.txt b/.tracker/issues/41.txt
+new file mode 100644
+index 0000000..88e474d
+--- /dev/null
++++ b/.tracker/issues/41.txt
+@@ -0,0 +1,13 @@
++title: Capsules in the round
++state: OPEN
++labels: ready-for-agent
++parent: #23
++blocked by: #40
++
++Part of #23. The simulation in `core/round.gd`.
++
++A capsule of 16 by 8 pixels falls from a broken brick that holds one at 2 pixels a step. The paddle catches it by touch: 50 points, which the chain doesn't multiply, and the paddle is half as wide again. Both shipped replays must end as they do now, as no level holds a capsule yet. Nothing is drawn: that is #42.
++
++Not settled by the owner yet, so keep each in one place: how long the paddle stays wide (600 steps for now), what a second capsule does while it is wide (the points alone for now), and what capsules do while the ball waits on the paddle after a loss (they fall on for now). #43 settles them.
++
++How to check: `bun run test:game round_test` passes with a test for each rule.
+diff --git a/.tracker/issues/42.txt b/.tracker/issues/42.txt
+new file mode 100644
+index 0000000..f3e4b1f
+--- /dev/null
++++ b/.tracker/issues/42.txt
+@@ -0,0 +1,11 @@
++title: Capsules on the board
++state: OPEN
++labels: ready-for-agent
++parent: #23
++blocked by: #41
++
++Part of #23. The drawing in `game/board.gd`.
++
++A capsule is a gold bar, and a brick that holds one shows a gold square.
++
++How to check: `bun run test:game board_test` passes.
+diff --git a/.tracker/issues/43.txt b/.tracker/issues/43.txt
+new file mode 100644
+index 0000000..b2640ac
+--- /dev/null
++++ b/.tracker/issues/43.txt
+@@ -0,0 +1,15 @@
++title: Play the capsules and settle what is open
++state: OPEN
++labels: ready-for-human
++parent: #23
++blocked by: #42
++
++Part of #23. This one is the owner's: play what #42 built, and choose. Nothing here is for an agent to decide.
++
++Pack a level with a few capsules in it, as #42 says under "How to check", play it on Stone Steps' speed, and answer here:
++
++1. **How long does the paddle stay wide?** The spec's 600 steps are ten seconds, which may be two or three returns.
++2. **What does a second capsule do while the paddle is wide?** Longer, wider still, or the points alone.
++3. **What do capsules in the air do while the ball waits on the paddle after a loss?** Falling on is odd when nothing else moves, and freezing looks like a bug.
++
++Done when this issue holds an answer to each. The numbers in `core/round.gd` follow them.

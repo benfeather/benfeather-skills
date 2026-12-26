@@ -17,6 +17,8 @@ export interface FakeRun {
   readonly turns?: number
   /** What its agent cost in dollars; not reported by default. */
   readonly costUsd?: number
+  /** How its agent exited; 0 by default. */
+  readonly exitCode?: number
   /** Its user-level instructions; none by default. */
   readonly instructions?: string
   /** Its activation log; by default it opened each of its skills. */
@@ -66,7 +68,7 @@ export async function writeFakeRuns(
         startedAt,
         durationMs: 1,
         machine: { name: 'test-machine', cores: 4, load: { start: [0, 0, 0], end: [0, 0, 0] } },
-        exitCode: 0,
+        exitCode: run.exitCode ?? 0,
         completed: true,
         turns,
         costUsd: run.costUsd ?? null,
@@ -77,8 +79,7 @@ export async function writeFakeRuns(
           : { trigger: { maxTurns: run.maxTurns, stopped: true } }),
       }
       const opened = skills.map((skill) => ({ skill, file: 'SKILL.md', tool: 'sh' }))
-      const name = `${startedAt.replaceAll(':', '-')}-${harness}-${condition}`
-      await writeRun(join(runsDir, fixture.name, name), {
+      await writeRun(runsDir, {
         record,
         activation: run.activation ?? opened,
         transcript: run.transcript ?? '',

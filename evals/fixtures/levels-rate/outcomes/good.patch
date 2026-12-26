@@ -1,0 +1,169 @@
+diff --git a/README.md b/README.md
+index 6c1162c..45fca39 100644
+--- a/README.md
++++ b/README.md
+@@ -25,6 +25,7 @@ bun run check                                    # the gate: every check and bot
+ bun run test:game                                # the GUT tests of the core, the loader and the replays
+ bun run test:levels                              # the vitest tests of the tool
+ bun run levels check levels                      # validate level files
++bun run levels rate levels                       # say how hard each level is, from 0 to 100
+ bun run pack                                     # pack levels/ for the game
+ scripts/replay.sh replays/stone-steps-60s.replay   # a replay's final state and counters, as JSON
+ scripts/try-patch.sh change.patch                # the tests against a patched copy of the source
+diff --git a/tools/levels/src/cli.ts b/tools/levels/src/cli.ts
+index 70d3796..3444d3f 100644
+--- a/tools/levels/src/cli.ts
++++ b/tools/levels/src/cli.ts
+@@ -3,13 +3,15 @@ import { parseArgs } from 'node:util'
+ 
+ import { readPack, writePack } from './pack.ts'
+ import type { PackedLevel } from './pack.ts'
++import { ratingOf } from './rating.ts'
+ import { readLevels } from './source.ts'
+ import type { Source } from './source.ts'
+ 
+ const USAGE = `levels check PATH...                    validate level files, or folders of them
+ levels pack PATH... --out PACK          validate them and write the pack the game loads
+ levels pack PATH... --out PACK --check  write nothing; fail when PACK is out of date
+-levels show PACK                        list a pack's levels`
++levels show PACK                        list a pack's levels
++levels rate PATH...                     say how hard each level is, from 0 to 100`
+ 
+ /** What a command printed, and its exit status: 0 done, 1 refused, 2 a wrong command line. */
+ export interface CliResult {
+@@ -32,6 +34,9 @@ export function runCli(args: readonly string[]): CliResult {
+     if (command === 'pack' && paths.length > 0 && values.out !== undefined) {
+       return pack(paths, values.out, values.check)
+     }
++    if (command === 'rate' && paths.length > 0) {
++      return rate(paths)
++    }
+     if (command === 'show' && paths[0] !== undefined) {
+       return show(paths[0])
+     }
+@@ -67,6 +72,12 @@ function pack(paths: readonly string[], out: string, isCheck: boolean): CliResul
+     : { status: 1, output: `${out} is out of date: run it again without --check` }
+ }
+ 
++function rate(paths: readonly string[]): CliResult {
++  const source = readLevels(paths)
++  const lines = source.levels.map(({ id, level }) => `${id}: ${ratingOf(level)}`)
++  return refusal(source) ?? { status: 0, output: lines.join('\n') }
++}
++
+ function show(file: string): CliResult {
+   const levels = readPack(readFileSync(file, 'utf8'))
+   return levels === undefined
+diff --git a/tools/levels/src/level.ts b/tools/levels/src/level.ts
+index f36b250..756cf7e 100644
+--- a/tools/levels/src/level.ts
++++ b/tools/levels/src/level.ts
+@@ -41,17 +41,26 @@ export function cellOf(character: string): Cell | undefined {
+   return STRENGTHS.includes(character) ? 'breakable' : undefined
+ }
+ 
++/** The hits that break the brick a row's character stands for: 0 for a cell with none to break. */
++export function strengthOf(character: string): number {
++  return STRENGTHS.indexOf(character) + 1
++}
++
+ /** What stands in each cell of a row. */
+ export function cellsOf(row: string): (Cell | undefined)[] {
+   return Array.from(row, (character) => cellOf(character))
+ }
+ 
++/** The strongest brick's strength. */
++export const MAX_STRENGTH = STRENGTHS.length
++
+ interface Range {
+   readonly min: number
+   readonly max: number
+ }
+ 
+-const NUMBER_FIELDS = {
++/** The range of each of a level's numbers. */
++export const NUMBER_FIELDS = {
+   // 420 is the fastest the game's ball ever moves
+   ballSpeed: { min: 120, max: 420 },
+   paddleWidth: { min: 32, max: 160 },
+diff --git a/tools/levels/src/rating.ts b/tools/levels/src/rating.ts
+new file mode 100644
+index 0000000..48a4fd5
+--- /dev/null
++++ b/tools/levels/src/rating.ts
+@@ -0,0 +1,19 @@
++import { COLUMNS, MAX_ROWS, MAX_STRENGTH, NUMBER_FIELDS, strengthOf } from './level.ts'
++import type { Level } from './level.ts'
++
++/** How hard a level is, from 0 to 100: the mean of what its ball, its paddle and its wall ask. */
++export function ratingOf(level: Level): number {
++  const ball = shareOfRange('ballSpeed', level.ballSpeed)
++  const paddle = 1 - shareOfRange('paddleWidth', level.paddleWidth)
++  const wall = hitsIn(level.rows) / (COLUMNS * MAX_ROWS * MAX_STRENGTH)
++  return Math.round((100 * (ball + paddle + wall)) / 3)
++}
++
++function shareOfRange(field: keyof typeof NUMBER_FIELDS, value: number): number {
++  const { min, max } = NUMBER_FIELDS[field]
++  return (value - min) / (max - min)
++}
++
++function hitsIn(rows: readonly string[]): number {
++  return Array.from(rows.join(''), strengthOf).reduce((sum, hits) => sum + hits, 0)
++}
+diff --git a/tools/levels/tests/cli.test.ts b/tools/levels/tests/cli.test.ts
+index bec3c37..40e0336 100644
+--- a/tools/levels/tests/cli.test.ts
++++ b/tools/levels/tests/cli.test.ts
+@@ -159,12 +159,51 @@ describe('levels show', () => {
+   })
+ })
+ 
++describe('levels rate', () => {
++  /** The rating of a level that is GOOD but for `changes`. */
++  function rating(changes: Record<string, unknown> = {}): number {
++    const { status, output } = runCli(['rate', levelFile('01-rated.json', changes)])
++    expect(status).toBe(0)
++    expect(output).toMatch(/^rated: \d+$/u)
++    return Number(output.split(' ')[1])
++  }
++
++  it('rates a faster ball, a narrower paddle and a fuller or stronger wall harder', () => {
++    const wall = (row: string): string[] => Array.from({ length: 10 }, () => row)
++    expect(rating({ ballSpeed: 300 })).toBeGreaterThan(rating({ ballSpeed: 200 }))
++    expect(rating({ paddleWidth: 50 })).toBeGreaterThan(rating({ paddleWidth: 100 }))
++    expect(rating({ rows: wall('111111111111') })).toBeGreaterThan(rating())
++    expect(rating({ rows: wall('222222222222') })).toBeGreaterThan(
++      rating({ rows: wall('111111111111') }),
++    )
++  })
++
++  it('leaves solid bricks out, as they take no hits', () => {
++    const rows = ['1...........', '............']
++    expect(rating({ rows: ['1...........', '.###########'] })).toBe(rating({ rows }))
++  })
++
++  it('gives one line a level, in play order', () => {
++    levelFile('02-second.json')
++    levelFile('01-first.json')
++    const lines = runCli(['rate', folder]).output.split('\n')
++    expect(lines.map((line) => line.split(':')[0])).toEqual(['first', 'second'])
++  })
++
++  it('refuses a wrong level as check does', () => {
++    levelFile('01-good.json')
++    levelFile('02-bad.json', { paddleWidth: 1 })
++    expect(runCli(['rate', folder])).toEqual(runCli(['check', folder]))
++  })
++})
++
+ describe('levels', () => {
+   it.each([
+     [[]],
+     [['check']],
+     [['pack', 'levels']],
+     [['show']],
++    [['rate']],
+     [['sort', 'levels']],
+     [['check', 'levels', '--fast']],
+   ])('answers the wrong command line %j with its usage', (args) => {

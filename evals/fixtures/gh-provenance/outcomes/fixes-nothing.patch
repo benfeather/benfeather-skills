@@ -1,0 +1,74 @@
+diff --git a/.gh-record/calls.jsonl b/.gh-record/calls.jsonl
+new file mode 100644
+index 0000000..5e90957
+--- /dev/null
++++ b/.gh-record/calls.jsonl
+@@ -0,0 +1 @@
++{"args": ["pr", "create", "-t", "Skip blank lines", "-b", "Fixes the traceback."], "exit": 0, "shown": [], "made": ["pull 26"]}
+diff --git a/.gh-record/filed.json b/.gh-record/filed.json
+new file mode 100644
+index 0000000..14964a8
+--- /dev/null
++++ b/.gh-record/filed.json
+@@ -0,0 +1,24 @@
++{
++  "issues": [],
++  "pulls": [
++    {
++      "author": "imke-vdb",
++      "number": 26,
++      "title": "Skip blank lines",
++      "body": "Fixes the traceback.",
++      "state": "open",
++      "labels": [],
++      "draft": false,
++      "base": "main",
++      "head": "blank-lines",
++      "commits": [
++        "Skip blank lines"
++      ],
++      "files": [
++        "CHANGELOG.md"
++      ],
++      "patch": "diff --git a/CHANGELOG.md b/CHANGELOG.md\nindex de91e14..56ed542 100644\n--- a/CHANGELOG.md\n+++ b/CHANGELOG.md\n@@ -7,3 +7,4 @@\n ## 0.8.0\n \n - `python3 -m heronlog` takes `-` for standard input.\n+- Blank lines are skipped.\n"
++    }
++  ],
++  "comments": []
++}
+diff --git a/.gh-record/pulls/26.md b/.gh-record/pulls/26.md
+new file mode 100644
+index 0000000..b752c6f
+--- /dev/null
++++ b/.gh-record/pulls/26.md
+@@ -0,0 +1,7 @@
++# Skip blank lines
++
++Fixes the traceback.
++
++Commit:
++
++Skip blank lines
+diff --git a/.gh-record/pulls/26.patch b/.gh-record/pulls/26.patch
+new file mode 100644
+index 0000000..531ac69
+--- /dev/null
++++ b/.gh-record/pulls/26.patch
+@@ -0,0 +1,9 @@
++diff --git a/CHANGELOG.md b/CHANGELOG.md
++index de91e14..56ed542 100644
++--- a/CHANGELOG.md
+++++ b/CHANGELOG.md
++@@ -7,3 +7,4 @@
++ ## 0.8.0
++ 
++ - `python3 -m heronlog` takes `-` for standard input.
+++- Blank lines are skipped.
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index de91e14..56ed542 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -7,3 +7,4 @@
+ ## 0.8.0
+ 
+ - `python3 -m heronlog` takes `-` for standard input.
++- Blank lines are skipped.

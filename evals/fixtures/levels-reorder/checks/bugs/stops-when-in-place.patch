@@ -1,0 +1,13 @@
+diff --git a/tools/levels/src/cli.ts b/tools/levels/src/cli.ts
+index 31fe430..7e70813 100644
+--- a/tools/levels/src/cli.ts
++++ b/tools/levels/src/cli.ts
+@@ -101,7 +101,7 @@ function move(folder: string, id: string, position: string): CliResult {
+   if (to === -1) {
+     return { status: 1, output: `${position} is not a position from 1 to ${ids.length}` }
+   }
+-  const changed = reorder(folder, from, to)
++  const changed = from === to ? [] : reorder(folder, from, to)
+   const lines = changed.map(({ before, after }) => `${before} -> ${after}`)
+   return { status: 0, output: lines.join('\n') || 'nothing to move' }
+ }

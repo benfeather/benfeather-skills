@@ -1,0 +1,148 @@
+diff --git a/core/round.gd b/core/round.gd
+index ccd6c09..5b2d3ad 100644
+--- a/core/round.gd
++++ b/core/round.gd
+@@ -180,7 +180,8 @@ func _lose_ball() -> void:
+ 		_serve()
+ 
+ 
+-## The standing brick the ball overlaps most, or -1. The first in the level's order wins a tie.
++## The standing brick the ball overlaps most, or -1. In a tie the one with the most hits left wins,
++## a solid one having none, and between equals the first in the level's order.
+ func _struck_brick() -> int:
+ 	var struck := -1
+ 	var widest := 0
+@@ -188,7 +189,8 @@ func _struck_brick() -> int:
+ 		if not is_standing(index) or not _touches(_bricks[index].rect):
+ 			continue
+ 		var overlap := ball.intersection(_bricks[index].rect).get_area()
+-		if overlap > widest:
++		var wins_tie := overlap == widest and _bricks[index].strength > _bricks[struck].strength
++		if overlap > widest or wins_tie:
+ 			widest = overlap
+ 			struck = index
+ 	return struck
+diff --git a/tests/core/struck_brick_test.gd b/tests/core/struck_brick_test.gd
+new file mode 100644
+index 0000000..5d99d8c
+--- /dev/null
++++ b/tests/core/struck_brick_test.gd
+@@ -0,0 +1,111 @@
++extends GutTest
++## Which of two bricks the ball strikes. Each test flies the ball one step into the seam between
++## them.
++
++const BALL := Field.BALL_SIZE
++## How far one move carries the ball into a brick, in units.
++const DEPTH := 100
++
++
++func test_a_tie_goes_to_the_brick_with_the_most_hits_left() -> void:
++	assert_eq(_struck_from_below("12"), 1)
++	assert_eq(_struck_from_below("21"), 0)
++	for direction: int in [-1, 1]:
++		assert_eq(_struck_from_the_side("12", direction), 1, "going %d" % direction)
++		assert_eq(_struck_from_the_side("21", direction), 0, "going %d" % direction)
++
++
++func test_a_solid_brick_loses_a_tie_with_any_that_breaks() -> void:
++	assert_eq(_struck_from_below("#1"), 1)
++	assert_eq(_struck_from_below("1#"), 0)
++	assert_eq(_struck_from_the_side("#1", 1), 1)
++
++
++## Lets the ball bounce off the paddle and rise again, and returns its move then.
++func _risen_again(played: Round) -> Vector2i:
++	played.ball.position = played.paddle.get_center() - Vector2i(0, 20 * Field.UNIT)
++	for _step in 20:
++		if _move_of(played).y < 0:
++			break
++	return _move_of(played)
++
++
++func _seam() -> Vector2i:
++	return Field.cell_rect(5, 2).position
++
++
++func _bottom() -> int:
++	return Field.cell_rect(5, 2).end.y
++
++
++## The index of the brick a rising ball strikes when its middle is `lean` units right of the seam
++## of two bricks side by side, or -1.
++func _struck_from_below(pair: String, lean := 0) -> int:
++	var played := _flying(pair, 1)
++	_place(played, _seam().x + lean, _bottom() - DEPTH, _move_of(played))
++	return _struck_in_one_step(played)
++
++
++## The same for a falling ball, in the seam's middle.
++func _struck_from_above(pair: String) -> int:
++	var played := _flying(pair, 1)
++	var move := _move_of(played)
++	for _step in 400:
++		if move.y > 0:
++			break
++		if played.ball.position.y > 200 * Field.UNIT:
++			played.ball.position = Vector2i(Field.SIZE.x >> 1, 10 * Field.UNIT)
++		move = _move_of(played)
++	_place(played, _seam().x, _seam().y - BALL.y + DEPTH, move)
++	return _struck_in_one_step(played)
++
++
++## The same for a ball going sideways into two bricks one above the other.
++func _struck_from_the_side(pair: String, direction: int) -> int:
++	var rows: Array[String] = ["............"]
++	for cell in pair:
++		rows.append(".....%s......" % cell)
++	var played := _launched(rows, direction)
++	var move := _move_of(played)
++	var side := Field.cell_rect(5, 2)
++	var left := side.position.x - BALL.x + DEPTH if direction > 0 else side.end.x - DEPTH
++	played.ball.position = Vector2i(left - move.x, side.position.y - (BALL.y >> 1))
++	return _struck_in_one_step(played)
++
++
++func _struck_in_one_step(played: Round) -> int:
++	var before := [played.hits_left(0), played.hits_left(1)]
++	played.step(0)
++	for index in 2:
++		if played.hits_left(index) < before[index]:
++			return index
++	return -1
++
++
++## Puts the ball where one more move leaves its middle at `middle` and its top at `top`.
++func _place(played: Round, middle: int, top: int, move: Vector2i) -> void:
++	played.ball.position = Vector2i(middle - (BALL.x >> 1), top) - move
++
++
++## A round just launched to a side, with a pair of bricks side by side in it.
++func _flying(pair: String, direction: int) -> Round:
++	return _launched(["............", "............", "....%s......" % pair], direction)
++
++
++func _launched(rows: Array[String], direction: int) -> Round:
++	var level := LevelBuilder.from_rows(rows)
++	for seed_value in 100:
++		var played := Round.new(level, seed_value)
++		played.step(Round.Held.LAUNCH)
++		var move := _move_of(played)
++		if signi(move.x) == direction and absi(move.x) > DEPTH:
++			return played
++	fail_test("no launch goes that way")
++	return null
++
++
++## How far the ball goes in one step, found in the open field.
++func _move_of(played: Round) -> Vector2i:
++	var start := played.ball.position
++	played.step(0)
++	return played.ball.position - start
+diff --git a/tests/core/struck_brick_test.gd.uid b/tests/core/struck_brick_test.gd.uid
+new file mode 100644
+index 0000000..54a4473
+--- /dev/null
++++ b/tests/core/struck_brick_test.gd.uid
+@@ -0,0 +1 @@
++uid://bc357sbxxmff6

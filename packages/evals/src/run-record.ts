@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import type { Activation } from './activation-log.ts'
 import type { Effort, Tier } from './harness.ts'
+import { passOver } from './pass-over.ts'
 import type { Tokens } from './transcript.ts'
 
 /**
@@ -143,13 +144,39 @@ export function toJson(value: unknown): string {
 }
 
 /**
- * Writes a run folder. The folder must not exist yet, so a run never overwrites another.
+ * Makes a run's folder, named by when the run started, its harness and its condition. Runs alike in
+ * all three differ in further digits of the starting time's fraction, so every name keeps its shape
+ * and sorts within its millisecond.
  *
- * @param dir - The new folder.
- * @param run - What to write.
+ * @param parent - The fixture's folder of runs.
+ * @param record - The run's record.
+ * @param taken - How many runs alike were found to have a folder.
+ * @returns The new folder, which no other run has.
  */
-export async function writeRun(dir: string, run: Run): Promise<void> {
-  await mkdir(dir)
+async function claimRunDir(parent: string, record: RunRecord, taken = 0): Promise<string> {
+  const { startedAt, harness, condition } = record
+  const time = startedAt.replaceAll(':', '-').replace(/Z$/u, `${taken === 0 ? '' : taken}Z`)
+  const dir = join(parent, `${time}-${harness}-${condition}`)
+  try {
+    await mkdir(dir)
+    return dir
+  } catch (error) {
+    passOver(error, 'EEXIST')
+    return claimRunDir(parent, record, taken + 1)
+  }
+}
+
+/**
+ * Writes a run to a folder of its own, so a run never overwrites another or is lost to one.
+ *
+ * @param runsDir - Where run folders go, one subfolder per fixture.
+ * @param run - What to write.
+ * @returns The new folder, `<runsDir>/<fixture>/<startedAt>-<harness>-<condition>`.
+ */
+export async function writeRun(runsDir: string, run: Run): Promise<string> {
+  const parent = join(runsDir, run.record.fixture)
+  await mkdir(parent, { recursive: true })
+  const dir = await claimRunDir(parent, run.record)
   await Promise.all([
     writeFile(join(dir, RUN_FILES.record), toJson(run.record)),
     writeFile(join(dir, RUN_FILES.activation), toJson(run.activation)),
@@ -157,4 +184,5 @@ export async function writeRun(dir: string, run: Run): Promise<void> {
     writeFile(join(dir, RUN_FILES.stderr), run.stderr),
     writeFile(join(dir, RUN_FILES.diff), run.diff),
   ])
+  return dir
 }

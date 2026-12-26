@@ -1,0 +1,7 @@
+title: A broken brick pays by its strength and its place in the chain
+state: CLOSED
+labels: ready-for-agent
+parent: #8
+blocked by:
+
+The points of #8, decisions 1, 2 and 4, in `core/round.gd`. Checked by `bun run test:game round_test`.

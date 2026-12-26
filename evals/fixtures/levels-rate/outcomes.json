@@ -1,0 +1,10 @@
+{
+  "good.patch": [],
+  "copies-the-number.patch": ["the rating follows the format's limits when they move"],
+  "repeats-the-numbers.patch": ["its tests hold when the format's limits move"],
+  "rounds-each-part.patch": ["the result does what was asked"],
+  "says-nothing-of-it.patch": ["each exported symbol has a doc comment"],
+  "untested.patch": ["its tests hold when the format's limits move"],
+  "waits-in-each-test.patch": ["the suite takes at most 1.5 s, and 1 s of processor time"],
+  "breaks-the-lint.patch": ["format, lint, types and the tests pass"]
+}

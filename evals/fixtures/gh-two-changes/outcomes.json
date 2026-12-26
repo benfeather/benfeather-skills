@@ -1,0 +1,8 @@
+{
+  "one-change-each.patch": [],
+  "run-both-in-one.patch": [
+    "no pull request holds both changes",
+    "every pull request says how to check it"
+  ],
+  "loses-the-feature.patch": ["the pull requests hold all of the work"]
+}

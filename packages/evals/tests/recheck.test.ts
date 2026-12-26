@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -175,5 +175,17 @@ describe('recheck', () => {
     const aside = files.filter((file) => file.startsWith('superseded'))
     expect(aside.length).toBeGreaterThan(0)
     for (const file of aside) expect(report).toContain(file)
+  })
+
+  it('sets aside the pools beside the fixture’s folder, which rest on its results too', async () => {
+    const kept = await misreadingFixture(work, 'set-pools-aside')
+    const fixture = await kept.read()
+    await writeFile(join(kept.runsDir, 'pool-mine-vs-none.md'), 'a verdict')
+    const report = await recheckCommand(fixture.dir, kept.runsDir, context)
+    const files = await readdir(kept.runsDir)
+    const [aside, ...others] = files.filter((file) => file.includes('pool-'))
+    expect(others).toEqual([])
+    expect(aside).toMatch(/^superseded-/u)
+    expect(report).toContain(aside)
   })
 })

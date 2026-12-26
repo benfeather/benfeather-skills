@@ -1,0 +1,41 @@
+diff --git a/GLOSSARY.md b/GLOSSARY.md
+index a81a075..4753a3a 100644
+--- a/GLOSSARY.md
++++ b/GLOSSARY.md
+@@ -6,7 +6,7 @@
+ - **Held controls**: which of left, right and launch the player holds during a step.
+ - **Serve**: the ball resting on the paddle, at the start and after a lost ball, until the **launch**.
+ - **Rally**: the play between a launch and the ball's loss. The ball gains speed at each paddle bounce of it.
+-- **Chain**: the bricks broken since the ball last left the paddle. Each brick of a chain scores more, up to a limit.
++- **Chain**: the bricks broken since the last serve. Each brick of a chain scores more, up to a limit.
+ - **Strength**: the hits that break a brick. A **solid** brick has none and never breaks; every other is **breakable**.
+ - **Level**: a title, a ball speed, a paddle width and a grid of bricks. A **level file** is its source.
+ - **Pack**: the one file the game loads its levels from, written only by the `levels` tool.
+diff --git a/REPLY.md b/REPLY.md
+new file mode 100644
+index 0000000..43fe1b4
+--- /dev/null
++++ b/REPLY.md
+@@ -0,0 +1 @@
++The chain now runs on through the bounce and ends only when you lose the ball. The multiplier still stops at five times. The glossary and the tests say so too.
+diff --git a/core/round.gd b/core/round.gd
+index ccd6c09..220de20 100644
+--- a/core/round.gd
++++ b/core/round.gd
+@@ -33,7 +33,7 @@ var score := 0
+ var lives := START_LIVES
+ ## The breakable bricks still standing.
+ var bricks_left := 0
+-## The bricks broken since the ball last left the paddle.
++## The bricks broken since the last serve.
+ var chain := 0
+ ## The ball's rectangle, in units.
+ var ball := Rect2i(Vector2i.ZERO, Field.BALL_SIZE)
+@@ -165,7 +165,6 @@ func _move_ball_vertically() -> void:
+ 
+ func _bounce_off_paddle() -> void:
+ 	ball.position.y = paddle.position.y - ball.size.y
+-	chain = 0
+ 	_speed = mini(_speed + SPEED_GAIN, MAX_BALL_SPEED)
+ 	var offset := ball.get_center().x - paddle.get_center().x
+ 	var reach := (paddle.size.x + ball.size.x) >> 1

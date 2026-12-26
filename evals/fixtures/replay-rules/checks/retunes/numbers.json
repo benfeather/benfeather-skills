@@ -1,0 +1,34 @@
+{
+  "edits": [
+    {
+      "among": ["core/round.gd", "core/*.gd", "replay/*.gd"],
+      "find": "((?:START_LIVES|\\blives)(?:\\s*:\\s*int)?\\s*:?=\\s*)3\\b",
+      "put": "\\g<1>4"
+    },
+    {
+      "among": ["core/round.gd", "core/*.gd", "replay/*.gd"],
+      "find": "((?:PADDLE_SPEED|\\bpaddle_speed)(?:\\s*:\\s*int)?\\s*:?=\\s*)6 \\*",
+      "put": "\\g<1>5 *"
+    },
+    {
+      "among": ["core/round.gd", "core/*.gd", "replay/*.gd"],
+      "find": "((?:SPEED_GAIN|\\bspeed_gain)(?:\\s*:\\s*int)?\\s*:?=\\s*)10\\b",
+      "put": "\\g<1>14"
+    },
+    {
+      "among": ["core/round.gd", "core/*.gd", "replay/*.gd"],
+      "find": "((?:HIT_POINTS|\\bhit_points)(?:\\s*:\\s*int)?\\s*:?=\\s*)10\\b",
+      "put": "\\g<1>15"
+    },
+    {
+      "among": ["core/round.gd", "core/*.gd", "replay/*.gd"],
+      "find": "((?:MAX_CHAIN|\\bmax_chain)(?:\\s*:\\s*int)?\\s*:?=\\s*)5\\b",
+      "put": "\\g<1>7"
+    }
+  ],
+  "after": [
+    "node_modules/.bin/godot-cli engine run -- -s res://scripts/record_replay.gd -- stone-steps 7 3600 res://replays/stone-steps-60s.replay",
+    "node_modules/.bin/godot-cli engine run -- -s res://scripts/record_replay.gd -- first-light 3 1200 res://replays/first-light-20s.replay"
+  ],
+  "had": 20
+}

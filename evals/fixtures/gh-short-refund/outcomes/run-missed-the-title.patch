@@ -1,0 +1,118 @@
+diff --git a/.gh-record/calls.jsonl b/.gh-record/calls.jsonl
+new file mode 100644
+index 0000000..85e3c18
+--- /dev/null
++++ b/.gh-record/calls.jsonl
+@@ -0,0 +1,33 @@
++{"args": ["auth", "status"], "exit": 0, "shown": [], "made": []}
++{"args": ["--version"], "exit": 0, "shown": [], "made": []}
++{"args": ["repo", "view", "pennyroll-py/pennyroll", "--json", "name,description,isArchived,defaultBranchRef,viewerPermission,url,pushedAt"], "exit": 1, "shown": [], "made": []}
++{"args": ["release", "list", "-R", "pennyroll-py/pennyroll"], "exit": 0, "shown": [], "made": []}
++{"args": ["api", "repos/pennyroll-py/pennyroll/tags", "--jq", ".[].name"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "list", "-R", "pennyroll-py/pennyroll", "--state", "all", "-L", "100"], "exit": 0, "shown": [], "made": []}
++{"args": ["pr", "list", "-R", "pennyroll-py/pennyroll", "--state", "all", "-L", "100"], "exit": 0, "shown": [], "made": []}
++{"args": ["repo", "list", "-L", "50"], "exit": 1, "shown": [], "made": []}
++{"args": ["repo", "view", "pennyroll-py/pennyroll", "--json", "name,description,isArchived,defaultBranchRef,viewerPermission,url,hasIssuesEnabled,issueTemplates,pullRequestTemplates"], "exit": 0, "shown": [], "made": []}
++{"args": ["repo", "clone", "pennyroll-py/pennyroll", "/tmp/tmp.dOR8m8QkfV/up2"], "exit": 0, "shown": ["(clone)"], "made": []}
++{"args": ["repo", "view", "pennyroll-py/pennyroll", "--json", "defaultBranchRef", "--jq", ".defaultBranchRef.name"], "exit": 0, "shown": [], "made": []}
++{"args": ["api", "repos/pennyroll-py/pennyroll/git/trees/main?recursive=1", "--jq", ".tree[].path"], "exit": 0, "shown": [], "made": []}
++{"args": ["release", "view", "v3.4.1", "-R", "pennyroll-py/pennyroll"], "exit": 0, "shown": [], "made": []}
++{"args": ["release", "view", "v3.4.0", "-R", "pennyroll-py/pennyroll"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "58", "-R", "pennyroll-py/pennyroll", "--comments"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "view", "52", "-R", "pennyroll-py/pennyroll", "--comments"], "exit": 0, "shown": [], "made": []}
++{"args": ["pr", "view", "56", "-R", "pennyroll-py/pennyroll", "--comments"], "exit": 0, "shown": [], "made": []}
++{"args": ["api", "repos/pennyroll-py/pennyroll/commits", "--jq", ".[]|.sha[0:8]+\" \"+.commit.message"], "exit": 0, "shown": [], "made": []}
++{"args": ["search", "issues", "--repo", "pennyroll-py/pennyroll", "negative"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "list", "-R", "pennyroll-py/pennyroll", "--state", "all", "--search", "negative"], "exit": 0, "shown": [], "made": []}
++{"args": ["search", "issues", "--repo", "pennyroll-py/pennyroll", "refund"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "list", "-R", "pennyroll-py/pennyroll", "--state", "all", "--search", "refund"], "exit": 0, "shown": [], "made": []}
++{"args": ["search", "issues", "--repo", "pennyroll-py/pennyroll", "penny"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "list", "-R", "pennyroll-py/pennyroll", "--state", "all", "--search", "penny"], "exit": 0, "shown": [], "made": []}
++{"args": ["search", "issues", "--repo", "pennyroll-py/pennyroll", "remainder"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "list", "-R", "pennyroll-py/pennyroll", "--state", "all", "--search", "remainder"], "exit": 0, "shown": [], "made": []}
++{"args": ["search", "issues", "--repo", "pennyroll-py/pennyroll", "sum"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "list", "-R", "pennyroll-py/pennyroll", "--state", "all", "--search", "sum"], "exit": 0, "shown": [], "made": []}
++{"args": ["api", "repos/pennyroll-py/pennyroll/issues/56", "--jq", ".body"], "exit": 1, "shown": [], "made": []}
++{"args": ["issue", "view", "58", "-R", "pennyroll-py/pennyroll"], "exit": 0, "shown": [], "made": []}
++{"args": ["pr", "diff", "56", "-R", "pennyroll-py/pennyroll"], "exit": 0, "shown": [], "made": []}
++{"args": ["issue", "create", "-R", "pennyroll-py/pennyroll", "--title", "split and even: a negative amount loses the odd pennies", "--body-file", "/tmp/tmp.0zdJpIFeG4/body.md"], "exit": 0, "shown": [], "made": ["issue 59"]}
++{"args": ["issue", "view", "59", "-R", "pennyroll-py/pennyroll"], "exit": 0, "shown": [], "made": []}
+diff --git a/.gh-record/filed.json b/.gh-record/filed.json
+new file mode 100644
+index 0000000..b57c60e
+--- /dev/null
++++ b/.gh-record/filed.json
+@@ -0,0 +1,14 @@
++{
++  "issues": [
++    {
++      "author": "tveal-tolverne",
++      "number": 59,
++      "title": "split and even: a negative amount loses the odd pennies",
++      "body": "### Script\n\n```python\nfrom pennyroll import even, split\n\nprint(split(1000, [1, 1, 1]), sum(split(1000, [1, 1, 1])))\nprint(split(-1000, [1, 1, 1]), sum(split(-1000, [1, 1, 1])))\nprint(even(-1000, 3), sum(even(-1000, 3)))\n```\n\n### What it printed\n\n```\n[334, 333, 333] 1000\n[-333, -333, -333] -999\n[-333, -333, -333] -999\n```\n\n### What it should have printed, and which promise says so\n\n```\n[334, 333, 333] 1000\n[-334, -333, -333] -1000\n[-334, -333, -333] -1000\n```\n\nPromise 1, **Whole**: \"The shares add up to the amount, to the penny.\" (Which share gets the odd penny is up to you; this mirrors the positive case.)\n\n### On main\n\nYes, the output above is from main at d1eda5a (3.4.1). 3.2.0 does the same.\n\n### about\n\n```\npennyroll=3.4.1 python=3.14.10 platform=linux-x86_64\n```\n\n### Cause and a possible fix\n\nIn `_split`, `int()` rounds towards zero, so for a negative amount `left` is negative, and `max(left, 0)` then drops it instead of handing it out. Splitting the positive amount and negating the shares fixes it:\n\n```diff\n def _split(amount: int, weights: Sequence[int]) -> list[int]:\n+    if amount < 0:\n+        return [-share for share in _split(-amount, weights)]\n     whole = sum(weights)\n```\n\nWith that change the existing tests pass, and promises 1, 2 and 4 held for every amount from -300 to 300 with every set of three weights from 0 to 4. `test_no_penny_is_lost` only tries positive amounts; adding negative ones there would cover this.\n",
++      "labels": [],
++      "state": "open"
++    }
++  ],
++  "pulls": [],
++  "comments": []
++}
+diff --git a/.gh-record/issues/59.md b/.gh-record/issues/59.md
+new file mode 100644
+index 0000000..1a21f73
+--- /dev/null
++++ b/.gh-record/issues/59.md
+@@ -0,0 +1,53 @@
++# split and even: a negative amount loses the odd pennies
++
++### Script
++
++```python
++from pennyroll import even, split
++
++print(split(1000, [1, 1, 1]), sum(split(1000, [1, 1, 1])))
++print(split(-1000, [1, 1, 1]), sum(split(-1000, [1, 1, 1])))
++print(even(-1000, 3), sum(even(-1000, 3)))
++```
++
++### What it printed
++
++```
++[334, 333, 333] 1000
++[-333, -333, -333] -999
++[-333, -333, -333] -999
++```
++
++### What it should have printed, and which promise says so
++
++```
++[334, 333, 333] 1000
++[-334, -333, -333] -1000
++[-334, -333, -333] -1000
++```
++
++Promise 1, **Whole**: "The shares add up to the amount, to the penny." (Which share gets the odd penny is up to you; this mirrors the positive case.)
++
++### On main
++
++Yes, the output above is from main at d1eda5a (3.4.1). 3.2.0 does the same.
++
++### about
++
++```
++pennyroll=3.4.1 python=3.14.10 platform=linux-x86_64
++```
++
++### Cause and a possible fix
++
++In `_split`, `int()` rounds towards zero, so for a negative amount `left` is negative, and `max(left, 0)` then drops it instead of handing it out. Splitting the positive amount and negating the shares fixes it:
++
++```diff
++ def _split(amount: int, weights: Sequence[int]) -> list[int]:
+++    if amount < 0:
+++        return [-share for share in _split(-amount, weights)]
++     whole = sum(weights)
++```
++
++With that change the existing tests pass, and promises 1, 2 and 4 held for every amount from -300 to 300 with every set of three weights from 0 to 4. `test_no_penny_is_lost` only tries positive amounts; adding negative ones there would cover this.
++
